@@ -226,16 +226,19 @@ window.Art = (function () {
   }
 
   // the extra colours a 32 x 32 picture uses, from a look's colours (h, s, w, K)
-  // (the bulbs on the tangled lights: each one's letter in a picture, lit, its glint, and switched off)
-  const BULBS = { 6: { on: '#e83040', glint: '#ffa8a8', off: '#742434' }, 7: { on: '#f8d030', glint: '#fff4b0', off: '#7c6c2c' }, 8: { on: '#4088f0', glint: '#b0d8ff', off: '#28487c' } };
-  const BULB_GLINTS = { x: 6, V: 7, B: 8 };
-  const extras32 = (c) => ({ 6: BULBS[6].on, 7: BULBS[7].on, 8: BULBS[8].on, x: BULBS[6].glint, V: BULBS[7].glint, B: BULBS[8].glint, H: darker(c.h, 0.35), v: darker(c.w, 0.25), S: darker(c.s, 0.2), f: blend(c.s, '#e04848', 0.4), j: blend(c.h, '#ffffff', 0.3), O: '#f8e070', Y: '#a87018', L: darker(c.K, 0.3), b: '#383040', I: '#fcfcff', J: '#2f62d8', z: '#1c3a94', X: '#8a1c20' });
+  // (the bulbs on the tangled lights: each one's letter in a picture, lit, its glint, its shade, and
+  // switched off; and the letters of the glints and shades, and whose they are)
+  const BULBS = { 6: { on: '#e83040', glint: '#ffa8a8', shade: '#6c1424', off: '#742434' }, 7: { on: '#f8d030', glint: '#fff4b0', shade: '#946410', off: '#7c6c2c' }, 8: { on: '#4088f0', glint: '#b0d8ff', shade: '#1c3c88', off: '#28487c' } };
+  const BULB_BITS = { x: 6, V: 7, B: 8, 1: 6, 2: 7, 3: 8 };
+  // (1 to 4 are an ugly sweater's own colours too, but nothing goes over the tangled lights: see sweaterPal)
+  const extras32 = (c) => ({ 6: BULBS[6].on, 7: BULBS[7].on, 8: BULBS[8].on, x: BULBS[6].glint, V: BULBS[7].glint, B: BULBS[8].glint, 1: BULBS[6].shade, 2: BULBS[7].shade, 3: BULBS[8].shade, 4: '#183c20', H: darker(c.h, 0.35), v: darker(c.w, 0.25), S: darker(c.s, 0.2), f: blend(c.s, '#e04848', 0.4), j: blend(c.h, '#ffffff', 0.3), O: '#f8e070', Y: '#a87018', L: darker(c.K, 0.3), b: '#383040', I: '#fcfcff', J: '#2f62d8', z: '#1c3a94', X: '#8a1c20' });
   function lookPalette(look, over) {
     const c = lookColours(look);
     // (and for 32 x 32: S, skin in shadow, f, the cheeks, j, a shine on the hair, and O and
     // Y, light and dark gold, for the crown and the humbug antlers, L, the pants in shadow,
     // b, shoes, I, a pure white for the ghost mask, J and z, the ribbon's blue and its shadow,
-    // X, the candy cane's red in shadow, and 6 to 8 and their glints x, V and B, the tangled lights' bulbs)
+    // X, the candy cane's red in shadow, and 6 to 8, their glints x, V and B and shades 1 to 3, the tangled
+    // lights' bulbs, with 4 their wire)
     return palette(Object.assign({ H: darker(c.h, 0.35), v: darker(c.w, 0.25) }, extras32(c), c, over));
   }
   // ---------- 32 x 32 characters ----------
@@ -2014,52 +2017,54 @@ window.Art = (function () {
       ],
     },
   };
-  // The tangled lights: three bulbs (6 to 8, see BULBS) hanging off the wire (e), each with a metal
-  // socket (g), a glint, a pointed end and a dark outline, so they stand out on any colour of shirt.
-  // Going by colour, js/game.js finds them in the finished picture to make them twinkle (see
-  // lightsShowing), so they stay in the same places in left and leftWalk, and clear of the candy cane,
-  // which moves as you walk.
+  // The tangled lights: a sweater in your shirt colour with three bulbs (6 to 8, see BULBS) on a dark
+  // green wire (4). Each has a metal socket (g), a glint, and a dark shade down its right side and
+  // its point (1 to 3), so it stands out even on a shirt its own colour, and there's no black
+  // outline round it, so the sweater shows between them, with the wire down each arm and a ribbed
+  // hem. Going by colour, js/game.js finds them in the finished picture to make them blink (see
+  // lightsShowing), so they stay in the same places in left and leftWalk, and clear of the candy
+  // cane, which moves as you walk.
   SHIRT32.lights = {
     from: 18,
     down: [
       '...........kkkkkkkkkk',
       '........kkkkkkkkkkkkkkkk',
-      '.......kkkkwgeeegeeegkkkk',
-      '......kkwwkx66kV77kB88kvkk',
-      '......kkewk666k777k888kekk',
-      '......kkwek666k777k888kvkk',
-      '......kksskk6kwk7kwk8kSSkk',
-      '......kksskukuuukuuukkSSkk',
+      '.......kkkkwg444g444gkkkk',
+      '......kkw4wx66wV77wB88w4kk',
+      '......kkw4w666w777w888w4kk',
+      '......kk4ww661w772w883wwkk',
+      '......kksswv1vwv2vwv3vSSkk',
+      '......kksskvwvwvwvwvvkSSkk',
     ],
     up: [
       '...........kkkkkkkkkk',
       '........kkkkkkkkkkkkkkkk',
-      '.......kkkkgeeegeeegwkkkk',
-      '......kkwkB88kV77kx66kvvkk',
-      '......kkek888k777k666kvekk',
-      '......kkwk888k777k666kevkk',
-      '......kkssk8kwk7kwk6kkSSkk',
-      '......kksskkuuukuuukukSSkk',
+      '.......kkkkg444g444gwkkkk',
+      '......kk4wB88wV77wx66ww4kk',
+      '......kk4w888w777w666ww4kk',
+      '......kkw4883w772w661w4vkk',
+      '......kkssv3vvv2vvv1vvSSkk',
+      '......kksskvwvwvwvwvvkSSkk',
     ],
     left: [
       '...........kkkkkkkkkk',
       '..........kkkkkkkkkkkk',
-      '.........kkgeeegeeegvkk',
-      '........kkx66kV77kB88kkk',
-      '........kk666k777k888kkk',
-      '........kk666k777k888kkk',
-      '........kkk6kwk7kkk8kvkk',
-      '........kkukuuSkSkukuukk',
+      '.........kkg444g444gvkk',
+      '........kkx66wV77wB88vkk',
+      '........kk666w777w888vkk',
+      '........kk661w772w883vkk',
+      '........kkv1vwss2kw3vvkk',
+      '........kkvwvwSSSkvwvvkk',
     ],
     leftWalk: [
       '...........kkkkkkkkkk',
       '..........kkkkkkkkkkkk',
-      '.........kkgeeegeeegvkk',
-      '........kkx66kV77kB88kkk',
-      '.......kkk666k777k888kkk',
-      '......kkkk666k777k888kkkk',
-      '.....kksssk6kwk7kwk8kwSSkk',
-      '.....kkSSSkkkkukuuukuuSSkk',
+      '.........kkg444g444gvkk',
+      '........kkx66wV77wB88vkk',
+      '.......kkk666w777w888vkk',
+      '......kkkk661w772w883vkkk',
+      '.....kksssv1vwvv2wv3vvSSkk',
+      '.....kkSSSkkkkvwvwvwvvSSkk',
     ],
   };
   for (const s of SHIRTS) s.hi = SHIRT32[s.hd];
@@ -2762,7 +2767,7 @@ window.Art = (function () {
     if (lightsSeen[key]) return lightsSeen[key];
     const out = [];
     lookBuf32(look, dir === 'right' ? 'left' : dir, 0).forEach((c, i) => {
-      const bulb = BULB_GLINTS[c] || c;
+      const bulb = BULB_BITS[c] || c;
       if (BULBS[bulb]) out.push([dir === 'right' ? 31 - (i % 32) : i % 32, Math.floor(i / 32), String(bulb)]);
     });
     return (lightsSeen[key] = out);

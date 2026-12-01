@@ -2010,15 +2010,22 @@ From November 27 to December 31 (by your device's date) the office does Christma
   tag with your name on it. Press A on the tree to open it: it's the **tangled lights**, a sweater in
   your shirt colour knotted up in Christmas lights, and it asks whether you want to put it on now. From
   then on it's one of your shirts in the character editor, for good. Three big bulbs, red, yellow and
-  blue, hang across your chest and go off and on a colour at a time. The cord, a thin wire not quite a
-  tile long with one more bulb on it and a plug on the end, trails along the floor behind you,
-  stopping where you stop. Other players see all of that. In a mini-game, which only draws
-  your 32 x 32 picture, it's the sweater with the bulbs all on and no cord. Nothing goes over it: an
+  blue, hang across your chest on a dark green wire, with your sweater showing round them, the wire
+  running down your arms and a ribbed hem. They blink like real lights: as you walk the colours chase
+  along the string and down the cord, when you stand still they fade slowly in and out one after
+  another, and every 10 to 25 seconds the whole lot cuts out and stutters back on. Each lit bulb
+  throws a soft pool of its colour on the floor round your feet. It's faint with the lights on, but
+  in the dark (Damir's office, the rave, or a lair with its lights low) the pool is bigger and the
+  bulbs shine through. The cord, a thin wire not quite a tile long with one more bulb on it and a
+  plug on the end, trails along the floor behind you, stopping where you stop. Other players see
+  all of that. In the character editor the bulbs fade in and out with no glow, and in a mini-game,
+  which only draws your 32 x 32 picture, it's the sweater with the bulbs all on and no cord. Nothing goes over it: an
   ugly sweater doesn't cover it, so you aren't asked to pick one while it's on, and it goes over the
   bib of a pair of overalls. Having been given it by hand doesn't open your present for you: it's still
   there until you do. Before the 25th the presents just say not to open them, and after the 31st the
-  tree is gone, so this is the one Christmas item you can miss. It's `openPresent`, `lightsCord` and
-  `lightsTwinkle` in `js/game.js`, and `SHIRT32.lights` in `js/art.js`.
+  tree is gone, so this is the one Christmas item you can miss. It's `openPresent`, `lightsCord`,
+  `bulbLevel` (the blinking), `lightsTwinkle`, `lightsGlow` and `lightsInDark` in `js/game.js`, and
+  `SHIRT32.lights` and `BULBS` in `js/art.js`.
 - The music changes too: indoors the office tune gives way to Deck the Halls, outside
   it's Jingle Bells, and out on the ice a slow skating waltz.
 - The first time your name comes in during that year's Christmas event (remembered in this
@@ -2326,7 +2333,7 @@ nothing gets saved for real, and you're in the `test` world, away from live play
 - Add `&unlock=santa` (or `candycane`, `lights`, `ghostmask`, `ribbon`, `cup`, `champion`, `lair`, `lairpiece`, or several with commas) to a
   `#play` link to bring up the message you get when that becomes yours, with the picture of you in it.
   Add `&have=candycane&look=m20000000300` to be holding the candy cane, and `&have=lights&look=m20008200000`
-  to be in the tangled lights.
+  to be in the tangled lights (add `&visit=ada` too to see them shine in a lair with the lights low).
 - Add `&sweater=moose` (or `gingerbread`, `reindeer`, `snowflake`, `tree`, `candycane`,
   `santa`, `snowman`, `hvac`, `none`) to a `#play` link to pick your ugly sweater, and
   `&sweaters` to open the sweater picker. In October add `&halloween=0` too, or you're in
