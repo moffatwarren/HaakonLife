@@ -104,11 +104,16 @@
   // the title, so each time they get there they start out in both. They're also special items
   // (see "special items"): a name whose number for one is 1 can wear it whether it's the
   // champion or not, saved in their look like any other, and keeps it when the title moves on.
-  const CHAMP = { hat: Art.CROWN, flair: Art.STAR_TRAIL }, CHAMP_BIT = { hat: 1, flair: 2 };
-  let crowned = false; // the title
+  //
+  // Whoever has played the most (1st on the Hall of Fame's MOST PLAYED page) gets the bunny slippers
+  // in just the same way, with a title and a bit of champOff of their own.
+  const CHAMP = { hat: Art.CROWN, flair: Art.STAR_TRAIL, shoes: Art.SLIPPERS }, CHAMP_BIT = { hat: 1, flair: 2, shoes: 4 };
+  let crowned = false, topPlayed = false; // the two titles
+  const holds = (part) => (part === 'shoes' ? topPlayed : part in CHAMP && crowned);
+  const heldNow = () => Object.fromEntries(Object.keys(CHAMP).map((part) => [part, holds(part)]));
   const champLook = (look) => {
     const worn = Object.assign({}, look, { champOff: 0 });
-    if (crowned) for (const part in CHAMP) if (!(look.champOff & CHAMP_BIT[part])) worn[part] = CHAMP[part];
+    for (const part in CHAMP) if (holds(part) && !(look.champOff & CHAMP_BIT[part])) worn[part] = CHAMP[part];
     return worn;
   };
   // Whoever has set Linda free the most wears their ghost mask haunted, and whoever has been
@@ -5296,35 +5301,56 @@
   }
   // Whether a name is the Office Champion right now, from every board as the Hall of
   // Fame has them: null if none of the boards can be had. A New Hire never is. seen, if
-  // it's there, gets the boards as well (see awaySeen).
-  function crownCheck(name, seen) {
+  // it's there, gets the boards as well (see awaySeen), and most is mostPlayed's answer, if it's
+  // already been asked for.
+  function crownCheck(name, seen, most = mostPlayed().catch(() => null)) {
     if (!name || name === 'New Hire' || !(BOARD_URL || boardDemo)) return Promise.resolve(false);
-    return Promise.all([fameAll(name), mostPlayed().catch(() => null)]).then(([boards, played]) => {
+    return Promise.all([fameAll(name), most]).then(([boards, played]) => {
       if (!boards) return null;
       if (seen) seen(boards);
       const top = fameStandings(boards, Object.keys(boards), played)[0];
       return !!top && top.id === boardKey(name);
     }, () => null);
   }
-  // What the boards say about a name and the title (true, false, or null if they can't say,
+  // Whether a name has played the most, going by mostPlayed's answer: null if it couldn't be had.
+  function playedTop(name, played) {
+    if (!name || name === 'New Hire') return false;
+    return played && (!!played.length && played[0].id === boardKey(name));
+  }
+  // What the boards say about a name and a title (true, false, or null if they can't say,
   // which only counts as you come in). You get the title or lose it there and then, and you're
-  // told about getting it, once each time you get there (kept in this browser).
-  function champHeard(name, on, comingIn) {
+  // told about getting it, once each time you get there (kept in this browser). title: whether you
+  // had it (was), what sets it, its bits of champOff, where being told is kept, and the telling.
+  function titleHeard(name, on, comingIn, title) {
     if (on === null && !comingIn) return;
     // (the title's changing hands while you play, so what you chose last time doesn't count;
     // as you come in, editStart sees to that, with the look saved under your name)
-    if (!comingIn && !!on !== crowned && myLook.champOff) { myLook = Object.assign({}, myLook, { champOff: 0 }); lookKeep(); }
-    setCrowned(!!on);
-    const told = 'champ.told.' + boardKey(name);
+    if (!comingIn && !!on !== title.was && myLook.champOff & title.bits) { myLook = Object.assign({}, myLook, { champOff: myLook.champOff & ~title.bits }); lookKeep(); }
+    title.set(!!on);
+    const told = title.told + boardKey(name);
     if (on === false) store.set(told, '');
     if (!on || store.get(told)) return;
     store.set(told, '1');
-    questEarned.unshift({ what: 'You\'re number 1! Crown (HEAD), Star trail (FLAIR)', champ: true, told: champSay });
+    if (title.news.champ) questEarned.unshift(title.news); else questEarned.push(title.news);
     if (mode === 'play') questTell();
+  }
+  const CHAMP_BITS = CHAMP_BIT.hat | CHAMP_BIT.flair, PLAYED_BITS = CHAMP_BIT.shoes;
+  function champHeard(name, on, comingIn) {
+    titleHeard(name, on, comingIn, { was: crowned, set: setCrowned, bits: CHAMP_BITS, told: 'champ.told.',
+      news: { what: 'You\'re number 1! Crown (HEAD), Star trail (FLAIR)', champ: true, told: champSay } });
+  }
+  // (a test address has a most played of its own, so what it's told you there stays apart)
+  function playedHeard(name, on, comingIn) {
+    titleHeard(name, on, comingIn, { was: topPlayed, set: setTopPlayed, bits: PLAYED_BITS, told: (BOARD_POSTS ? '' : 'test.') + 'played.told.',
+      news: { what: 'Bunny slippers (SHOES)', told: playedSay } });
   }
   function champSay() {
     sfx('cup');
     ui.push(Dialog('You\'re number 1! You\'ve taken the top spot in the Hall of Fame, and that makes you the Office Champion. The crown and the star trail are yours for as long as you stay on top. If you don\'t want to wear them, change them under Edit character in the Start menu.', { above: itemPanel(['crown', 'startrail']) }));
+  }
+  function playedSay() {
+    sfx('cup');
+    ui.push(Dialog('You\'ve played more than anybody! You practically live here now, so you might as well be comfortable. The bunny slippers are yours for as long as you stay on top. If you don\'t want to wear them, change them under Edit character in the Start menu.', { above: itemPanel(['slippers']) }));
   }
   // A score of yours has just gone up: has that done it?
   let champWatching = false;
@@ -5340,6 +5366,12 @@
   function setCrowned(on) {
     if (on === crowned) return;
     crowned = on;
+    if (!hw.worn) sprites = mySprites();
+  }
+  // The same for having played the most.
+  function setTopPlayed(on) {
+    if (on === topPlayed) return;
+    topPlayed = on;
     if (!hw.worn) sprites = mySprites();
   }
   // On top of a quest's board, or not any more (see questTop).
@@ -5935,6 +5967,7 @@
         // (and it might have changed who's on top since you came in)
         if (me && name !== 'New Hire') {
           champHeard(name, !!standings.length && standings[0].id === me, false);
+          playedHeard(name, playedTop(name, played), false);
           for (const key in questTop) if (boards[key].length) setQuestTop(key, boards[key][0].id === me);
         }
         latest = keys.flatMap((k) => boards[k].map((r, i) => Object.assign({ key: k, rank: i }, r)))
@@ -6030,7 +6063,7 @@
       });
       scrollMarks('MOST PLAYED', PROWS, 59, 61 + PROWS * 12 - 3);
       ctx.fillStyle = col.mid; ctx.fillRect(14, 184, SW - 28, 1);
-      if (me) ctext(mine < 0 ? 'You\'re not on the list yet.' : mine === 0 ? 'You hold the crown!'
+      if (me) ctext(mine < 0 ? 'You\'re not on the list yet.' : mine === 0 ? 'You hold the crown, and the bunny slippers!'
         : 'You\'re ' + nth(mine + 1) + '. Next up is ' + sentence(played[mine - 1].name), 190);
       ctext(played.length + (played.length === 1 ? ' name' : ' names'), 204, '#686878');
     }
@@ -22595,9 +22628,11 @@
   // which of their three pictures someone's on, w through a stride (two steps), or -1 standing still
   const strideFrame = (w) => (w < 0 ? 0 : [1, 0, 2, 0][Math.floor(w * 4) & 3]);
   // The same picture on skates: white boots with steel along the bottom row, wherever there's a
-  // foot in it. Made once for each.
+  // foot in it. Made once for each. (They go on instead of your shoes, so it's the picture in plain
+  // ones that's painted.)
   const skatePics = new WeakMap();
   function onSkates(img) {
+    img = img.plain || img;
     let cv = skatePics.get(img);
     if (cv) return cv;
     cv = document.createElement('canvas');
@@ -22622,8 +22657,9 @@
   // gap between its legs keeps them.
   const limbCuts = new WeakMap();
   function limbsOf(sheet) {
-    const img = freed(sheet.down[0], true); // (a Santa hat's tail is drawn on its own, as ever)
-    let cut = limbCuts.get(img);
+    // (a Santa hat's tail is drawn on its own, as ever, and slippers go with the legs, off a body in plain shoes)
+    const shod = freed(sheet.down[0], true), img = shod.plain || shod;
+    let cut = limbCuts.get(shod);
     if (cut) return cut;
     const k = img.hi || 1, W = img.width, waist = 13 * k, body = document.createElement('canvas');
     body.width = W; body.height = img.height; body.hi = img.hi;
@@ -22655,17 +22691,17 @@
     }
     // the legs come off where the outline between them starts, each taking that outline with it
     // and a little of the hip above, which stays on the body in front of it to swing behind
-    const H = img.height, mid = W / 2, w = mid + 1 - 4 * k;
+    const H = img.height, mid = W / 2, lx = (shod !== img && reader(shod)(3 * k, H - 1).on ? 3 : 4) * k, w = mid + 1 - lx;
     let split = waist;
     while (split < H && !(at(mid - 1, split).on && at(mid - 1, split).line && at(mid, split).on && at(mid, split).line)) split++;
     if (split < H) {
       for (const s of [-1, 1]) {
-        const sx = s < 0 ? 4 * k : mid - 1;
-        cut.legs.push({ s, img, k, sx, sy: split - k, w, rows: H - split + k, x: (sx + w / 2) / k, y: split / k - 0.5, pics: {} });
+        const sx = s < 0 ? lx : mid - 1;
+        cut.legs.push({ s, img: shod, k, sx, sy: split - k, w, rows: H - split + k, x: (sx + w / 2) / k, y: split / k - 0.5, pics: {} });
       }
       c.clearRect(4 * k, split, W - 8 * k, H - split);
     }
-    limbCuts.set(img, cut);
+    limbCuts.set(shod, cut);
     return cut;
   }
   // An arm out of limbsOf at len pixels long, hanging down and outlined, its top row carried on
@@ -25309,16 +25345,16 @@
   }
 
   // ---------- special items ----------
-  // The head things, shirts and pants nobody starts with (the ones marked `item` in
+  // The head things, shirts, shoes and so on nobody starts with (the ones marked `item` in
   // js/art.js) belong to a name, not a browser. Each has a number of its own in the database,
   // at items/<world>/<name>/<item> (the world and the name as for looks, above): 1 means it's
   // theirs, 0 means it isn't, and no number means it's never been given to them. The Santa
   // hat comes from coming in over Christmas (santaAward), the candy cane from the elf in the parking
   // lot (elfTalk), the tangled lights from opening the present (openPresent), the antlers and the Sweeper from winning the Christmas Cup (cupAward), and the
   // ghost mask and ribbon from the quests (questAward and questPrize), and those only ever add a 1
-  // where there's no number. The crown and the star
-  // trail never come from the game this way: the champion wears them without a number (see
-  // CHAMP), so a number is only for giving them to somebody for good. Change
+  // where there's no number. The crown, the star
+  // trail and the bunny slippers never come from the game this way: whoever's on top wears them
+  // without a number (see CHAMP), so a number is only for giving them to somebody for good. Change
   // them on the Data tab to give one to somebody or take it away: what the database says
   // goes, so a 0 is never turned back into a 1, and anything you're wearing comes off as you
   // come in if its number isn't 1 (see editStart). This browser keeps a copy for when the
@@ -25402,11 +25438,11 @@
     store.set('avatar', Art.lookCode(myLook));
     lookSave(playerName, myLook);
   }
-  // Put a special item on there and then, instead of the champion's crown if it's a head
-  // thing, and save that as your look.
+  // Put a special item on there and then, instead of anything a title has you in there (the
+  // champion's crown if it's a head thing, say), and save that as your look.
   function wearNow(part, i) {
     myLook = Object.assign({}, myLook, { [part]: i });
-    if (crowned && part in CHAMP) myLook.champOff |= CHAMP_BIT[part];
+    if (holds(part)) myLook.champOff |= CHAMP_BIT[part];
     lookKeep();
     if (!hw.worn) sprites = mySprites();
   }
@@ -25435,7 +25471,7 @@
   }
   const itemName = (item) => {
     const { part, i } = ITEMS[item];
-    return { hat: LK.hats, shirt: LK.shirts, pants: LK.pants, extra: LK.extras, flair: LK.flairs }[part][i].name;
+    return { hat: LK.hats, shirt: LK.shirts, pants: LK.pants, extra: LK.extras, flair: LK.flairs, shoes: LK.shoes }[part][i].name;
   };
   // The picture above a message about something that's just become yours (Dialog's above, or
   // ask's): you with it on, as you'd really look in it, walking on the spot and turning round
@@ -25445,7 +25481,7 @@
     for (const item of list) {
       const { part, i } = ITEMS[item];
       look[part] = i;
-      if (crowned && part in CHAMP) look.champOff |= CHAMP_BIT[part]; // (or the crown would cover it)
+      if (holds(part)) look.champOff |= CHAMP_BIT[part]; // (or the crown would cover it)
     }
     const worn = wornLook(look), sheet = lookSprites(worn, mySweater()), from = tick;
     const title = list.map(itemName).join(' + '), w = Math.max(120, title.length * 6 + 16), h = 136, x = (SW - w) >> 1, y = 16;
@@ -26321,7 +26357,7 @@
     ['eotm', 'ribbon', 'Ribbon (EXTRAS)', 'For being Employee of the Month, the ribbon is yours to keep! It\'s under EXTRAS, in Edit character in the Start menu.', 'You pin the ribbon on. You feel very employed.'],
   ];
   // what's just been found on the boards, to tell you about: in the editor, then as you walk
-  // in (and the same for having got to number 1: see champHeard)
+  // in (and the same for having got to number 1, or played the most: see titleHeard)
   let questEarned = [];
   // &top=linda,eotm has you on top of those boards, whoever you are, for testing
   const questTopTest = /[#&]top=/.test(location.hash);
@@ -26380,16 +26416,18 @@
     { label: 'PANTS', key: 'pants', name: (i) => LK.pants[i].name },
     { label: 'PANTS COLOUR', key: 'pantsC', swatch: (i) => [LK.pantsColours[i][1]], name: (i) => LK.pantsColours[i][0] },
     { label: 'EXTRAS', key: 'extra', name: (i) => LK.extras[i].name },
+    { label: 'SHOES', key: 'shoes', name: (i) => LK.shoes[i].name },
     { label: 'FLAIR', key: 'flair', name: (i) => LK.flairs[i].name },
   ];
-  const editY = (i) => 38 + i * 14;
+  const EDIT_GAP = 13, editY = (i) => 38 + i * EDIT_GAP;
   // row: the part being changed (EDIT_ROWS.length is the RANDOM / DONE buttons, btn the
   // one picked); wait: ticks left to hold on while your saved look is being looked up;
   // back: opened from the Start menu, so it goes back to where you were; news: anything
   // you've earned since you were last here, until you press something
-  // under: the look to save under whichever of the champion's things are picked (see CHAMP);
-  // champ: this started out showing them as you wear them, so leaving one out is your choice
-  const edit = { row: 0, btn: 1, look: null, under: null, champ: false, wait: 0, ask: null, back: false, news: '' };
+  // under: the look to save under whichever of a title's things are picked (see CHAMP);
+  // held: the parts whose title you had as this started, so it showed them as you wear them and
+  // leaving one out is your choice
+  const edit = { row: 0, btn: 1, look: null, under: null, held: {}, wait: 0, ask: null, back: false, news: '' };
   const editValue = (r, look) => (r.key === 'g' ? (look.g === 'female' ? 1 : 0) : look[r.key]);
   function editSet(r, v) {
     if (r.key === 'g') edit.look.g = v ? 'female' : 'male';
@@ -26398,26 +26436,31 @@
   // Start on your look (called as the name screen closes), and ask the database for the
   // one saved under your name, which takes over if there is one, and whether you're the
   // Office Champion, who starts with the crown and the star trail on, unless they've chosen
-  // not to wear them. It holds on for both, for as long as the boards could take to answer.
+  // not to wear them, or have played the most, and so the bunny slippers. It holds on for them all,
+  // for as long as the boards could take to answer.
   // It asks after your special items too, and takes off any that aren't yours (see "special items").
   function editStart() {
-    Object.assign(edit, { row: 0, btn: 1, look: Object.assign({}, myLook), under: Object.assign({}, myLook), champ: false, wait: 320, news: '' });
+    Object.assign(edit, { row: 0, btn: 1, look: Object.assign({}, myLook), under: Object.assign({}, myLook), held: {}, wait: 320, news: '' });
     const ask = edit.ask = {}, name = playerName;
     const saved = lookLoad(name).then((look) => {
       if (edit.ask !== ask || edit.wait <= 0) return; // (too late: you might have changed something by now)
       if (look) edit.look = look;
     });
     let boards = null;
-    const crown = crownCheck(name, (all) => { awaySeen(name, all); boards = all; }).then((on) => { if (playerName === name) champHeard(name, on, true); return on; });
+    const most = mostPlayed().catch(() => null);
+    const crown = crownCheck(name, (all) => { awaySeen(name, all); boards = all; }, most).then((on) => { if (playerName === name) champHeard(name, on, true); return on; });
+    const played = most.then((rows) => { const on = playedTop(name, rows); if (playerName === name) playedHeard(name, on, true); return on; });
     const owned = itemsCheck(name, true);
     Promise.all([saved, owned]).then(() => { if (edit.ask === ask) itemsOff(edit.look); });
-    Promise.all([saved, crown, owned]).then(([, on]) => {
+    Promise.all([saved, crown, played, owned]).then(([, on, top]) => {
       if (edit.ask !== ask) return;
       lairAward(name, boards); // (what your best scores already earn you for your Secret Lair)
       if (edit.wait > 0) { // (if it's too late, you might have changed something by now)
-        if (on === false) edit.look.champOff = 0; // (you've lost the title, so next time you start in both)
+        // (you've lost a title, so next time you start in everything that goes with it)
+        if (on === false) edit.look.champOff &= ~CHAMP_BITS;
+        if (top === false) edit.look.champOff &= ~PLAYED_BITS;
         edit.under = Object.assign({}, edit.look);
-        edit.champ = crowned;
+        edit.held = heldNow();
         edit.look = champLook(edit.look);
       }
       edit.news = questNews();
@@ -26427,7 +26470,7 @@
   // From the Start menu: start on you as you are now (with nothing to look up, it was all
   // asked when you came in), then the same screens as coming in, and back to where you were.
   function editAgain() {
-    Object.assign(edit, { row: 0, btn: 1, look: champLook(myLook), under: Object.assign({}, myLook), champ: crowned, wait: 0, ask: null, back: true, news: '' });
+    Object.assign(edit, { row: 0, btn: 1, look: champLook(myLook), under: Object.assign({}, myLook), held: heldNow(), wait: 0, ask: null, back: true, news: '' });
     startFade(() => { mode = 'edit'; });
   }
   function editBack() {
@@ -26436,13 +26479,13 @@
     mode = 'play';
     questTell(); // (in case you got to number 1 while you were in there)
   }
-  // the choices a row has, in order: the crown and the star trail are for the champion (and
-  // anyone whose number for them is 1, like any special item), the mask and ribbon are one choice each whoever you are (the top of a quest's board just
+  // the choices a row has, in order: the crown and the star trail are for the champion and the
+  // bunny slippers for whoever's played the most (and anyone whose number for them is 1, like any special item), the mask and ribbon are one choice each whoever you are (the top of a quest's board just
   // looks grander in them: see questLook), and any row leaves out the special items, unless they're yours (or
   // you're already wearing them)
   function editChoices(r) {
     return [...Array(r.n || LOOK_COUNT[r.key]).keys()].filter((i) => {
-      if (i === CHAMP[r.key] && crowned) return true;
+      if (i === CHAMP[r.key] && holds(r.key)) return true;
       if ((r.key === 'hat' && i === Art.HAUNTED_MASK) || (r.key === 'extra' && i === Art.GOLD_RIBBON)) return false;
       const item = itemAt(r.key, i);
       return !item || items[item] === 1 || edit.look[r.key] === i;
@@ -26456,10 +26499,10 @@
     if (fade) return;
     myLook = Object.assign(Art.lookFix(edit.look), { champOff: edit.under.champOff });
     for (const part in CHAMP) {
-      // (a champion's are never saved, and nor is one somebody's lost: see CHAMP. It's only saved
-      // for someone who isn't the champion and has it for good.)
-      if (myLook[part] === CHAMP[part] && (edit.champ || items[itemAt(part, CHAMP[part])] !== 1)) { myLook[part] = edit.under[part]; myLook.champOff &= ~CHAMP_BIT[part]; }
-      else if (edit.champ) myLook.champOff |= CHAMP_BIT[part];
+      // (a title's are never saved, and nor is one somebody's lost: see CHAMP. It's only saved
+      // for someone who hasn't the title and has it for good.)
+      if (myLook[part] === CHAMP[part] && (edit.held[part] || items[itemAt(part, CHAMP[part])] !== 1)) { myLook[part] = edit.under[part]; myLook.champOff &= ~CHAMP_BIT[part]; }
+      else if (edit.held[part]) myLook.champOff |= CHAMP_BIT[part];
     }
     sprites = mySprites();
     store.set('avatar', Art.lookCode(myLook));
@@ -26490,7 +26533,7 @@
   function editPoint(x, y, button) {
     if (edit.wait > 0) return null;
     if (button === 'b') return 'b';
-    const n = EDIT_ROWS.length, i = Math.floor((y - 35) / 14);
+    const n = EDIT_ROWS.length, i = Math.floor((y - 35) / EDIT_GAP);
     if (i >= 0 && i < n && x >= 112 && x < 310) {
       edit.row = i;
       if (button && x >= 192 && x < 210) { pressed.add('left'); return null; }
@@ -26511,6 +26554,7 @@
     if (r && r.key === 'flair' && worn.flair === Art.STAR_TRAIL) return crowned ? 'Stars follow you while you stay on top!' : 'Stars follow you wherever you go!';
     if (r && r.key === 'flair' && worn.flair === Art.SWEEPER) return 'A beaten humbug sweeps up after you!';
     if (r && r.key === 'flair' && worn.flair === Art.CARD_STORM) return 'Your cards go wherever you go!';
+    if (r && r.key === 'shoes' && worn.shoes === Art.SLIPPERS) return topPlayed ? 'Most played: they\'re yours while you stay on top!' : 'The bunny slippers are yours to keep!';
     if (r && r.key === 'hat' && worn.hat === Art.SANTA) return 'It jingles and shakes off snow as you walk!';
     if (r && r.key === 'hat' && worn.hat === Art.HAUNTED_MASK) return 'You\'ve set Linda free the most: it\'s haunted!';
     if (r && r.key === 'shirt' && worn.shirt === Art.LIGHTS) return 'Plugged into nothing, and they\'re on anyway!';
@@ -26544,7 +26588,7 @@
     // the parts, each with its choice between arrows
     EDIT_ROWS.forEach((r, i) => {
       const y = editY(i), sel = edit.row === i, c = sel ? col.light : col.dark, v = editValue(r, look);
-      if (sel) pickBar(112, y - 3, 198, 14, col.dark);
+      if (sel) pickBar(112, y - 3, 198, EDIT_GAP, col.dark);
       text(r.label, 116, y, 1, c);
       text('<', 198, y, 1, c); text('>', 300, y, 1, c);
       const name = r.name ? r.name(v) : '', sw = r.swatch ? r.swatch(v) : null;
@@ -27002,6 +27046,8 @@
     if (Art.lookFrom(q.get('look'))) myLook = Art.lookFrom(q.get('look'));
     // &crown=1 has you the Office Champion, in the crown and the star trail, whoever you are
     if (q.has('crown')) setCrowned(q.get('crown') !== '0');
+    // and &played=1 the one who's played the most, in the bunny slippers
+    if (q.has('played')) setTopPlayed(q.get('played') !== '0');
     // &top=linda,eotm has you on top of those boards (&look= them on for the haunted mask and the gold ribbon)
     if (questTopTest) for (const key of (q.get('top') || '').split(',')) if (key in questTop) questTop[key] = true;
     // &sweater=moose wears that ugly sweater (&sweater=none, none), at Christmas
@@ -27049,9 +27095,9 @@
       const who = playerName || store.get('name') || '';
       if (who) fameAll(who).then((boards) => { if (boards) awaySeen(who, boards); }, () => {});
     }
-    // &unlock=santa,candycane,lights,ghostmask,ribbon,cup,champion,lair,lairpiece brings up the message you get when
+    // &unlock=santa,candycane,lights,ghostmask,ribbon,cup,champion,slippers,lair,lairpiece brings up the message you get when
     // each of those becomes yours, for this visit only
-    const unlocks = { santa: santaTell, candycane: elfTell, lights: presentTell, ghostmask: questTold('ghostmask'), ribbon: questTold('ribbon'), cup: () => cupPrize('You won the Christmas Cup!'), champion: champSay,
+    const unlocks = { santa: santaTell, candycane: elfTell, lights: presentTell, ghostmask: questTold('ghostmask'), ribbon: questTold('ribbon'), cup: () => cupPrize('You won the Christmas Cup!'), champion: champSay, slippers: playedSay,
       // (stepping into your Secret Lair the first time, with three pieces you've earned, and one piece on its own)
       lair: () => lairWelcome(['mug', 'lucky7', 'helmet'].map((id) => LAIR_BY_ID[id])),
       lairpiece: () => { lairDue.add('chessking'); lairTell(); } };

@@ -45,11 +45,11 @@ window.Art = (function () {
   const UI = { light: COLORS.w, dark: COLORS.k, mid: COLORS.g };
 
   // ---------- your own character (the character editor) ----------
-  // A look is { g, skin, hair, hairC, hat, shirt, shirtC, pants, pantsC, extra, flair, champOff }: the body
+  // A look is { g, skin, hair, hairC, hat, shirt, shirtC, pants, pantsC, extra, flair, champOff, shoes }: the body
   // ('male' or 'female') and a place in each list below. It's saved and sent as a short
   // code (lookCode), one base-36 digit per part in LOOK_PARTS order, so only ever add to
   // the end of a list: moving something would change everyone's saved look. A head thing,
-  // shirt, pair of pants, extra or flair with `item` set is a special item, only for the names whose
+  // shirt, pair of pants, extra, flair or pair of shoes with `item` set is a special item, only for the names whose
   // number for that item is 1 (see "special items" in js/game.js).
   // In the pictures, h = hair (H a shade darker), s = skin, w = shirt (v a shade darker),
   // u = its accent, K = pants; anything else is the ordinary palette.
@@ -165,11 +165,22 @@ window.Art = (function () {
     { name: 'Card storm', item: 'cardstorm' },
   ];
   const STAR_TRAIL = FLAIRS.findIndex((f) => f.name === 'Star trail'), SWEEPER = FLAIRS.findIndex((f) => f.item === 'sweeper'), CARD_STORM = FLAIRS.findIndex((f) => f.item === 'cardstorm');
-  // Not a part you pick from a list: which of the Office Champion's things they've chosen not
-  // to wear, 1 for the crown plus 2 for the star trail (see champLook in js/game.js).
-  const CHAMP_OFF = [0, 1, 2, 3];
+  // Not a part you pick from a list: which of the things that go with being on top they've chosen
+  // not to wear, 1 for the crown plus 2 for the star trail plus 4 for the bunny slippers (see
+  // champLook in js/game.js).
+  const CHAMP_OFF = [0, 1, 2, 3, 4, 5, 6, 7];
+  // Shoes, over the plain pair every one of PANTS32 has on (see SHOES32).
+  const SHOES = [
+    { name: 'Office shoes', hd: 'plain' },
+    { name: 'Sneakers', hd: 'sneakers' },
+    { name: 'Work boots', hd: 'boots' },
+    // for whoever has played the most while they're on top (see champLook in js/game.js), and for
+    // good for a name whose number for it is 1
+    { name: 'Bunny slippers', hd: 'slippers', item: 'slippers' },
+  ];
+  const SLIPPERS = SHOES.findIndex((s) => s.item === 'slippers');
   const LOOK_PARTS = [['skin', SKINS], ['hair', HAIRS], ['hairC', HAIR_COLOURS], ['hat', HATS],
-    ['shirt', SHIRTS], ['shirtC', SHIRT_COLOURS], ['pants', PANTS], ['pantsC', PANTS_COLOURS], ['extra', EXTRAS], ['flair', FLAIRS], ['champOff', CHAMP_OFF]];
+    ['shirt', SHIRTS], ['shirtC', SHIRT_COLOURS], ['pants', PANTS], ['pantsC', PANTS_COLOURS], ['extra', EXTRAS], ['flair', FLAIRS], ['champOff', CHAMP_OFF], ['shoes', SHOES]];
   // the special items and where they are, like { santa: { part: 'hat', i: 10 } }
   const LOOK_ITEMS = {};
   for (const [part, list] of LOOK_PARTS) list.forEach((e, i) => { if (e.item) LOOK_ITEMS[e.item] = { part, i }; });
@@ -231,13 +242,14 @@ window.Art = (function () {
   const BULBS = { 6: { on: '#e83040', glint: '#ffa8a8', shade: '#6c1424', off: '#742434' }, 7: { on: '#f8d030', glint: '#fff4b0', shade: '#946410', off: '#7c6c2c' }, 8: { on: '#4088f0', glint: '#b0d8ff', shade: '#1c3c88', off: '#28487c' } };
   const BULB_BITS = { x: 6, V: 7, B: 8, 1: 6, 2: 7, 3: 8 };
   // (1 to 4 are an ugly sweater's own colours too, but nothing goes over the tangled lights: see sweaterPal)
-  const extras32 = (c) => ({ 6: BULBS[6].on, 7: BULBS[7].on, 8: BULBS[8].on, x: BULBS[6].glint, V: BULBS[7].glint, B: BULBS[8].glint, 1: BULBS[6].shade, 2: BULBS[7].shade, 3: BULBS[8].shade, 4: '#183c20', H: darker(c.h, 0.35), v: darker(c.w, 0.25), S: darker(c.s, 0.2), f: blend(c.s, '#e04848', 0.4), j: blend(c.h, '#ffffff', 0.3), O: '#f8e070', Y: '#a87018', L: darker(c.K, 0.3), b: '#383040', I: '#fcfcff', J: '#2f62d8', z: '#1c3a94', X: '#8a1c20' });
+  const extras32 = (c) => ({ 6: BULBS[6].on, 7: BULBS[7].on, 8: BULBS[8].on, x: BULBS[6].glint, V: BULBS[7].glint, B: BULBS[8].glint, 1: BULBS[6].shade, 2: BULBS[7].shade, 3: BULBS[8].shade, 4: '#183c20', H: darker(c.h, 0.35), v: darker(c.w, 0.25), S: darker(c.s, 0.2), f: blend(c.s, '#e04848', 0.4), j: blend(c.h, '#ffffff', 0.3), O: '#f8e070', Y: '#a87018', L: darker(c.K, 0.3), b: '#383040', I: '#fcfcff', J: '#2f62d8', z: '#1c3a94', X: '#8a1c20', '#': '#f8a8c8', '+': '#ffd4e4', '%': '#d878a4', '&': '#b03c70' });
   function lookPalette(look, over) {
     const c = lookColours(look);
     // (and for 32 x 32: S, skin in shadow, f, the cheeks, j, a shine on the hair, and O and
     // Y, light and dark gold, for the crown and the humbug antlers, L, the pants in shadow,
     // b, shoes, I, a pure white for the ghost mask, J and z, the ribbon's blue and its shadow,
-    // X, the candy cane's red in shadow, and 6 to 8, their glints x, V and B and shades 1 to 3, the tangled
+    // X, the candy cane's red in shadow, '#', '+', '%' and '&', the bunny slippers' fur, its highlight
+    // and shade and the pink of their ears, and 6 to 8, their glints x, V and B and shades 1 to 3, the tangled
     // lights' bulbs, with 4 their wire)
     return palette(Object.assign({ H: darker(c.h, 0.35), v: darker(c.w, 0.25) }, extras32(c), c, over));
   }
@@ -2246,6 +2258,69 @@ window.Art = (function () {
     },
   };
   for (const p of PANTS) p.hi = PANTS32[p.hd];
+  // The shoes, by their hd name. `dye` is for a pair the same shape as the plain ones: for each row
+  // of the picture, what the colours there turn into (the plain ones are b and g, on rows 30 and 31).
+  // Anything else is rows laid over the legs from row `from`, looking down, up and left, and each of
+  // those mid-stride (the other stride is the same mirrored, but for left).
+  const SHOES32 = {
+    plain: {},
+    sneakers: { dye: { 30: { b: 'I', g: 'r' }, 31: { b: 'G', g: 'G' } } },
+    boots: { dye: { 29: { s: 'N', K: 'N', S: 'n', L: 'n' }, 30: { b: 'n', g: 'N' }, 31: { b: 't', g: 't' } } },
+    // pink and fluffy, too big, with a bunny's face on each toe, ears that flop as you walk, and a
+    // white tail at the heel
+    slippers: {
+      from: 26,
+      down: [
+        '.........kk.kk....kk.kk',
+        '........k#&k#&k..k#&k#&k',
+        '.......kk#&k#&kkkk#&k#&kk',
+        '......kk+######kk+#####%kk',
+        '......kk#k###k#kk#k###k%kk',
+        '......kk%##&##%kk##&##%%kk',
+      ],
+      downWalk: [
+        '.......kk.kk.....kkkkkkk',
+        '.......k#&k#&k..kk#&k#&kk',
+        '.......kk#&k#&kkkk+#####%kk',
+        '......kk+######kk#k###k%kk',
+        '......kk#k###k#kk##&##%%kk',
+        '......kk%##&##%kkkkkkkkkk',
+      ],
+      up: [
+        '',
+        '',
+        '.......kkkkkkkkkkkkkkkkkk',
+        '......kk+##I###kk+##I##%kk',
+        '......kk##III##kk##IIG#%kk',
+        '......kk%##G##%kk###G#%%kk',
+      ],
+      upWalk: [
+        '',
+        '................kkkkkkkk',
+        '.......kkkkkkkkkk+##I##%kk',
+        '......kk+##I###kk##IIG#%kk',
+        '......kk##III##kk###G#%%kk',
+        '......kk%##G##%kkkkkkkkkk',
+      ],
+      left: [
+        '...........kkkk',
+        '.........kk##&k',
+        '.......kkk##&kk.kkkkkk',
+        '......kk+#k###%kk%%%%%kk',
+        '.....kk+######%kk%%%%%IIk',
+        '.....kk&######%kk%%%%%IIk',
+      ],
+      leftWalk: [
+        '',
+        '..........kkkkk..kkkkk',
+        '......kkkkk##&k.kk##&k',
+        '.....kk+#k##&kkkk#k##kk',
+        '....kk+######%kk#####%IIk',
+        '....kk&######%kk&####%IIk',
+      ],
+    },
+  };
+  for (const s of SHOES) s.hi = SHOES32[s.hd];
   // The ugly Christmas sweaters, by their key in SWEATERS: on the same body as the shirts
   // (rows 20-25), in the sweater's own colours ('1' to '5', the knit first) and '0', the
   // knit in shadow (see sweaterPal): a motif on the front, a band across the back.
@@ -2705,10 +2780,11 @@ window.Art = (function () {
       if (ch === '_') b[(y0 + j) * 32 + i] = null; else if (ch !== '.') b[(y0 + j) * 32 + i] = ch;
     }));
   }
+  const mirror32 = (rows) => rows.map((r) => [...r.padEnd(32, '.')].reverse().join(''));
   const BALD = HAIRS.findIndex((h) => h.hd === 'bald');
   // One picture of a look at 32 x 32, as a buffer: dir is 'down', 'up' or 'left', and step 0
-  // standing, 1 mid-stride or 2 the other stride (which only flips the legs, so a bow or a
-  // side part stays put). noHat leaves the head thing and any extra off (under a costume). sweater (a key
+  // standing, 1 mid-stride or 2 the other stride (which only flips the legs and shoes, so a bow or a
+  // side part stays put). noHat leaves the head thing, any extra and the shoes off (under a costume). sweater (a key
   // in SWEATERS) wears that in place of the shirt, over the top of any overalls. loose leaves off
   // the part of the head thing that's drawn on its own so it can move, if it has one.
   function lookBuf32(look, dir, step, noHat, sweater, loose) {
@@ -2721,7 +2797,13 @@ window.Art = (function () {
     lay32(b, top[view], top.from || 20);
     if (!sw && !shirt.over && pants.hi.top) lay32(b, pants.hi.top[view], 20);
     const side = dir === 'left', legs = pants.hi[side ? (step > 0 ? 'leftWalk' : 'left') : step > 0 ? 'downWalk' : 'down'];
-    lay32(b, step === 2 && !side ? legs.map((r) => [...r.padEnd(32, '.')].reverse().join('')) : legs, 26);
+    lay32(b, step === 2 && !side ? mirror32(legs) : legs, 26);
+    const shoes = !noHat && SHOES[look.shoes], on = shoes && shoes.hi;
+    if (on && on.dye) for (const row in on.dye) for (let i = row * 32; i < row * 32 + 32; i++) b[i] = on.dye[row][b[i]] || b[i];
+    if (on && on.from) {
+      const rows = on[side ? view : step > 0 ? dir + 'Walk' : dir];
+      lay32(b, step === 2 && !side ? mirror32(rows) : rows, on.from);
+    }
     if (!noHat && hat.big) lay32(b, hat.hi[dir], 0); // (a big head thing goes behind the head)
     lay32(b, HEAD32[dir], 0);
     lay32(b, hair.hi[dir], 0);
@@ -2797,6 +2879,8 @@ window.Art = (function () {
       // (a head thing with a part that moves: the same picture without it, for drawing with that part)
       const hat = HATS[body.hat];
       if (!loose && hat && hat.hi && hat.hi.loose) cv.loose = make(dir, step, flip, body, true);
+      // (in anything but the plain shoes: the same picture in those, for putting skates on)
+      if (body.shoes) cv.plain = make(dir, step, flip, Object.assign({}, body, { shoes: 0 }), loose);
       return cv;
     };
     // (and with no hair, showing the whole of both sleeves: see armsOf in js/game.js)
@@ -7887,8 +7971,8 @@ window.Art = (function () {
 
   return {
     LOOKS, UI, COSTUMES, DECOR_CH, renderFloor, renderFloorPart, renderSprites, renderCostume, renderDog, renderReindeer, renderElf, lightsShowing, BULBS, LIGHTS, renderMini, renderTileAs,
-    LOOK: { skins: SKINS, hairs: HAIRS, hairColours: HAIR_COLOURS, hats: HATS, shirts: SHIRTS, shirtColours: SHIRT_COLOURS, pants: PANTS, pantsColours: PANTS_COLOURS, extras: EXTRAS, flairs: FLAIRS },
-    LOOK_PARTS: LOOK_PARTS.map(([k, list]) => [k, list.length]), LOOK_ITEMS, CROWN, SANTA, ANTLERS, GHOST_MASK, HAUNTED_MASK, RIBBON, GOLD_RIBBON, CANDY_CANE, STAR_TRAIL, SWEEPER, CARD_STORM, BIG_COLS, BAUBLE32, SANTA_END32, SWEEPER32, lookFix, lookCode, lookFrom, lookLike, lookColours, renderLook, lookPixels, renderLookCostume,
+    LOOK: { skins: SKINS, hairs: HAIRS, hairColours: HAIR_COLOURS, hats: HATS, shirts: SHIRTS, shirtColours: SHIRT_COLOURS, pants: PANTS, pantsColours: PANTS_COLOURS, extras: EXTRAS, flairs: FLAIRS, shoes: SHOES },
+    LOOK_PARTS: LOOK_PARTS.map(([k, list]) => [k, list.length]), LOOK_ITEMS, CROWN, SANTA, ANTLERS, GHOST_MASK, HAUNTED_MASK, RIBBON, GOLD_RIBBON, CANDY_CANE, STAR_TRAIL, SWEEPER, CARD_STORM, SLIPPERS, BIG_COLS, BAUBLE32, SANTA_END32, SWEEPER32, lookFix, lookCode, lookFrom, lookLike, lookColours, renderLook, lookPixels, renderLookCostume,
     SWEATERS,
   };
 })();

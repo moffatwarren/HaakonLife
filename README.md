@@ -154,7 +154,8 @@ needs to be (see **Testing**), and if not, nothing goes up and GitHub emails you
   CLOSE three times. Your pick is saved in this browser. It's only for walking round: names
   and speech bubbles stay their usual size, and every game looks the same whatever it's set to.
 - The parts are in "your own character" in `js/art.js`: the colours, then the hair,
-  head things, shirts, pants and extras, each drawn as rows of pixels, and flair. Only ever add to the end
+  head things, shirts, pants, extras and shoes, each drawn as rows of pixels, and flair. Everybody has
+  office shoes, sneakers and work boots to pick from. Only ever add to the end
   of a list, because a saved character is a list of places in them. Coworkers' colours
   are `LOOKS` at the top of the same file.
 
@@ -886,7 +887,11 @@ shows every leaderboard at once. Left and right flip between its pages:
 - **Most played**: everyone who plays, from most played to least (up and down scroll). It only
   shows each name's place, never how long they've played. Whoever is first has the crown, and it's one
   of the crowns on the Champions page like any board's, but time played earns no points and isn't in the
-  latest scores. The order comes from play time (see "Play time").
+  latest scores. They get **bunny slippers** too, under SHOES in the character editor: pink and
+  fluffy, with ears that flop as they walk. Those work just like the Office Champion's crown: they start
+  wearing them, with a message to say so, the next time they come in or look at the Hall of Fame,
+  they can change them for other shoes and back, and they lose them when somebody passes them.
+  The order comes from play time (see "Play time").
 - **Live Hold'em**: the live poker table's top ten, with each name's spring rolls won,
   spring rolls lost and the difference, in order of the difference. Underneath you see
   your place and your own totals. (Live Hold'em is on the casino page too, like the
@@ -1142,8 +1147,8 @@ kept in the same database, so the same name on a phone and a computer gets the s
 character. They're under `looks/live` (from haakonlife.com) or `looks/test` (from any
 other copy, so trying the editor out never changes anybody's real character), then the
 name, keyed the same way as its scores. A character is stored as a short code (`a`,
-like `f03411604`): one letter for the gender, then one digit per part (the last says which of
-the Office Champion's things they've chosen not to wear). Anyone can look
+like `f03411604`): one letter for the gender, then one digit per part (the second last says which of the Office
+Champion's things, and the bunny slippers, they've chosen not to wear, and the last is their shoes). Anyone can look
 one up or save over it, but not delete it, so like the scores, somebody could type
 your name and change your character. To reset one, delete its row on the Data tab.
 
@@ -1182,7 +1187,7 @@ name's rows in the database themselves, as they could to anybody's (see "Leaderb
 
 ### Special items
 
-The `items` part of the rules is for the head things, shirts, pants, extras and flair nobody starts with.
+The `items` part of the rules is for the head things, shirts, pants, extras, shoes and flair nobody starts with.
 Each one has a number of its own for each name, under `items/live` (from haakonlife.com) or `items/test`
 (from any other copy), then the name, keyed the same way as its scores:
 
@@ -1192,7 +1197,7 @@ items/live/warren/antlers: 0
 ```
 
 `santa` is the Santa hat, `candycane` the candy cane, `lights` the tangled lights, `antlers` the humbug antlers, `sweeper` the Sweeper, `crown` the crown,
-`startrail` the star trail, `ghostmask` the ghost mask, `ribbon` the ribbon, `goldbacks` the gold card backs, `cardcrown` the card crown, `cardstorm` the card storm and `owncard` your own card. 1 means it's theirs, so it's one of their choices in the character editor (gold backs and your own card aren't worn: the backs are simply on, and the card goes in your deck). 0 means it
+`startrail` the star trail, `slippers` the bunny slippers, `ghostmask` the ghost mask, `ribbon` the ribbon, `goldbacks` the gold card backs, `cardcrown` the card crown, `cardstorm` the card storm and `owncard` your own card. 1 means it's theirs, so it's one of their choices in the character editor (gold backs and your own card aren't worn: the backs are simply on, and the card goes in your deck). 0 means it
 isn't, and the game won't offer it to them, even at Christmas, from the elf, the present, the cup or a quest. No number
 means they've never been given it.
 
@@ -1204,7 +1209,8 @@ In the game the Santa hat comes from coming in over Christmas, the candy cane fr
 parking lot, the tangled lights from opening the present on Christmas Day, the antlers and the Sweeper from winning the Christmas Cup, the gold backs, card crown, card storm and your own card from winning cards in
 Morale Madness, and the mask and the ribbon from the quests (see
 **Linda's list** and **Employee of the Month**), which add a 1 where there's no number. The game
-never sets a number for the crown or the star trail: the Office Champion wears them with no
+never sets a number for the crown, the star trail or the bunny slippers: the Office Champion, or whoever
+has played the most, wears them with no
 number, for as long as they're on top, so a number is only for giving them to somebody for good.
 Numbers belong to one name, so giving something to one person never changes what anybody else
 gets. If you give yourself the antlers and somebody else wins the cup, they still get theirs. To give an item to
@@ -1231,13 +1237,14 @@ So if you put a 1 on the Data tab for somebody, it's theirs straight away, and w
 in the game (by coming in over Christmas, getting it off the elf, opening the present, winning the
 cup or finishing the quest) they still get the message and the offer to wear it, once, on whichever device they're on.
 The game never decides to tell somebody by looking at their number. You can leave the marks alone.
-The crown and the star trail work the same way from the other side: being told you're the Office
-Champion doesn't go by your number either, and you're told again each time you get back to the top.
+The crown, the star trail and the bunny slippers work the same way from the other side: being told you're
+the Office Champion, or have played the most, doesn't go by your number either, and you're told again each
+time you get back to the top.
 
 To add one:
 
-1. **Mark it.** Draw it at 32 x 32 (in `HAT32`, `SHIRT32`, `PANTS32` or `EXTRA32` in `js/art.js`) and add it
-   to the end of `HATS`, `SHIRTS`, `PANTS` or `EXTRAS` under the same `hd` name, with `item: 'itsname'` (the
+1. **Mark it.** Draw it at 32 x 32 (in `HAT32`, `SHIRT32`, `PANTS32`, `EXTRA32` or `SHOES32` in `js/art.js`) and add it
+   to the end of `HATS`, `SHIRTS`, `PANTS`, `EXTRAS` or `SHOES` under the same `hd` name, with `item: 'itsname'` (the
    name its number goes by, up to 12 characters, which leaves room for `Told` on the end of its mark).
    Anything that isn't for everyone has to have this. It's what gives it a number on the Data tab, so
    it can be given and taken away, and it keeps it out of the character editor until a name's number
@@ -1258,6 +1265,12 @@ for each of the two strides: the candy cane makes its own from its rows (see `CA
 over everything, hair and all, so keep them clear of the face, and keep the
 whole thing inside the tile, outline included. Skates are painted on the bottom two rows of a person's
 picture, leaving anything dark alone, so end it there in its outline.
+
+Shoes go over the plain pair that's part of every pair of pants. A pair the same shape only needs a `dye`,
+which says what the colours on each row of the picture turn into, like the sneakers. Anything else is
+rows from row `from`, for each view standing (`down`, `up`, `left`) and mid-stride (`downWalk`, `upWalk`,
+`leftWalk`), like the bunny slippers: keep columns 15 and 16 dark between the feet, where snow angels take the
+legs apart. On skates the plain picture is used, so there's nothing to do for those.
 
 Flair isn't drawn in a character's picture, so to add some, put it at the end of `FLAIRS` in
 `js/art.js` (with `item: 'itsname'` if it's earned like the rest) and draw it in `js/game.js` for
@@ -2336,7 +2349,7 @@ nothing gets saved for real, and you're in the `test` world, away from live play
   `&santahat=1` to have the Santa hat for this visit. Add `&look=m100a00000000` to be wearing it,
   and walk around to see the tail swing. A `#play` address skips the name screen, so it's never
   given the hat by itself: to see that for real, use `#christmas=1` and come in through the title.
-- Add `&unlock=santa` (or `candycane`, `lights`, `ghostmask`, `ribbon`, `cup`, `champion`, `lair`, `lairpiece`, or several with commas) to a
+- Add `&unlock=santa` (or `candycane`, `lights`, `ghostmask`, `ribbon`, `cup`, `champion`, `slippers`, `lair`, `lairpiece`, or several with commas) to a
   `#play` link to bring up the message you get when that becomes yours, with the picture of you in it.
   Add `&have=candycane&look=m20000000300` to be holding the candy cane, and `&have=lights&look=m20008200000`
   to be in the tangled lights (add `&visit=ada` too to see them shine in a lair with the lights low).
@@ -2471,12 +2484,13 @@ first 5 coworkers as helped, and `&eotm=1` hands you the award, `&kikilist=1` gi
 `&havecards=all` or `&havecards=markv,steve` makes those cards yours in the card game, just for that visit, and `&havecards=33` makes the first 33 you can win yours, so that winning one more earns the gold backs (67 for the card crown, 101 for the card storm, 134 for your own card). `&have=owncard&game=deck` makes your own card yours, under YOU, and `&deck=youbruiser&game=cards&look=m100e0000000` (or any other version) gives you a deck with it in, to see it played. `&have=cardcrown&look=m100e0000000` wears the card crown, `&have=cardstorm&look=m10000000030` wears the card storm, and with `&have=goldbacks&game=cards` your cards have gold backs. `&have=ghostmask,ribbon` makes those special items yours for the character editor (`&santahat=1`
 the Santa hat), and `&top=linda,eotm` puts you on top of those boards, whoever you are.
 `&look=m100c00001` wears the mask and the ribbon, so with `&top=` that's them haunted and gold.
-`&crown=1` makes you the Office Champion, in the crown and the star trail.
+`&crown=1` makes you the Office Champion, in the crown and the star trail, and `&played=1` whoever has
+played the most, in the bunny slippers.
 `&away=1` brings up "Since you last came in" as if whoever's just above you on each board had
 gone past you since last time (it needs `&name=`, or a name saved in that browser).
 `&have=antlers,sweeper&look=m100b0000020` wears the humbug antlers and the Sweeper (walk a little for
 the humbug to turn up), and `&have=crown,startrail&look=m10090000010` wears the crown and the star trail
-without being the champion. Add `&zoom=2` for a closer look, which is handy for screenshots.
+without being the champion (`&have=slippers&look=m100000000003`, the bunny slippers). Add `&zoom=2` for a closer look, which is handy for screenshots.
 
 `&zoom=2` starts you zoomed in on your character (1 MID, 2 CLOSE, 0 FAR), as **Zoom** in the
 Start menu does, for this visit only.
