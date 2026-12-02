@@ -5741,7 +5741,7 @@
     const sx = x + 8, sy = y + 15;
     // (for the bulbs: when they last moved, and when they'll next flicker, every 10 to 25 seconds)
     if (moved) m.moved = tick;
-    if (m.flickAt === undefined) m.flickAt = tick + 300 + Math.floor(Math.random() * 900);
+    if (m.flickAt === undefined) m.flickAt = tick + 600 + Math.floor(Math.random() * 900);
     if (tick >= m.flickAt) { m.flick = tick; m.flickAt = tick + 600 + Math.floor(Math.random() * 900); }
     if (away || !m.cord) {
       const [dx, dy] = DIRS[faced(way)];
@@ -5819,17 +5819,17 @@
     ctx.globalAlpha = a0;
   }
   // The glow off them: a soft pool of each lit bulb's colour on the floor round their feet (x, y the
-  // top left of their picture), r pixels out and as strong as `a` when the bulb's full on. Only for
-  // somebody walking about, indoors or out (with a walk), not in the character editor or on the ice.
-  // Faint with the lights on; in the dark, lightsInDark puts it on again, brighter, over the dark.
-  function lightsGlow(x, y, dir, walk, r, a) {
+  // top left of their picture), r pixels out, as strong as `a` when the bulb's full on, and each
+  // `apart` from the next. Only for somebody walking about, indoors or out (with a walk), not in the
+  // character editor or a hockey game.
+  function lightsGlow(x, y, dir, walk, r, a, apart) {
     const up = faced(dir) === 'up';
     '678'.split('').forEach((b, i) => {
       const k = a * bulbLevel(b, walk);
       if (k < 0.01) return;
       const rgb = rgbOf(Art.BULBS[b].on).join(', ');
       ctx.save();
-      ctx.translate(x + 8 + (up ? 1 - i : i - 1) * 4, y + 15);
+      ctx.translate(x + 8 + (up ? 1 - i : i - 1) * apart, y + 15);
       ctx.scale(1, 0.62);
       const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
       g.addColorStop(0, 'rgba(' + rgb + ', ' + k + ')'); g.addColorStop(1, 'rgba(' + rgb + ', 0)');
@@ -5837,13 +5837,38 @@
       ctx.restore();
     });
   }
+  // That, under somebody in them, and whether they're somewhere dark (dim). It goes on before anybody's
+  // drawn, so it's only ever on the floor. With the lights on it has to be strong to show, and spread
+  // out, or the colours run together; in the dark, lightsInDark puts it on again over the dark.
+  function lightsFloor(worn, x, y, dir, walk, dim) {
+    if (!worn || worn.shirt !== Art.LIGHTS || !walk) return;
+    walk.dim = dim;
+    if (dim) lightsGlow(x, y, dir, walk, 15, 0.16, 4); else lightsGlow(x, y, dir, walk, 14, 0.65, 8);
+  }
+  // and with the lights on, a little halo round each bulb you can see on the sweater
+  function lightsHalo(worn, x, y, dir, walk) {
+    const at = {}, R = 3;
+    for (const [px, py, b] of Art.lightsShowing(worn, faced(dir))) {
+      const s = at[b] || (at[b] = { x: 0, y: 0, n: 0 });
+      s.x += px; s.y += py; s.n++;
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    for (const b in at) {
+      const hx = x + (at[b].x / at[b].n + 0.5) / 2, hy = y + (at[b].y / at[b].n + 0.5) / 2, rgb = rgbOf(Art.BULBS[b].on).join(', ');
+      const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, R);
+      g.addColorStop(0, 'rgba(' + rgb + ', ' + 0.5 * Math.max(0, bulbLevel(b, walk)) + ')'); g.addColorStop(1, 'rgba(' + rgb + ', 0)');
+      ctx.fillStyle = g; ctx.fillRect(hx - R, hy - R, R * 2, R * 2);
+    }
+    ctx.restore();
+  }
   // Somebody in the tangled lights somewhere dark (a room with the lights off, a lair with them
   // low, the rave): a bigger pool, the bulbs on the sweater and the cord shining through the dark,
   // all put on with 'lighter' after the dark, the way the lair's lamps are (see lairLight).
   function lightsInDark(worn, x, y, dir, walk) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    lightsGlow(x, y, dir, walk, 26, 0.32);
+    lightsGlow(x, y, dir, walk, 26, 0.32, 4);
     const lv = { 6: bulbLevel('6', walk), 7: bulbLevel('7', walk), 8: bulbLevel('8', walk) };
     for (const [px, py, b] of Art.lightsShowing(worn, faced(dir))) {
       ctx.globalAlpha = 0.75 * Math.max(0, lv[b]);
@@ -5862,10 +5887,7 @@
   }
   function wornBehind(worn, x, y, dir, walk, rx = 10.5) {
     if (!worn) return;
-    if (worn.shirt === Art.LIGHTS) {
-      if (walk) lightsGlow(x, y, dir, walk, 15, 0.16);
-      lightsCord(x, y, dir, walk);
-    }
+    if (worn.shirt === Art.LIGHTS) lightsCord(x, y, dir, walk);
     if (deckOn(worn)) deckOrbit(x, y, false, rx);
     if (worn.hat === Art.HAUNTED_MASK) hauntGhosts(x, y, false, rx);
     const big = bigHat(worn);
@@ -5874,7 +5896,10 @@
   }
   function wornOver(worn, x, y, dir, walk, rx = 10.5) {
     if (!worn) return;
-    if (worn.shirt === Art.LIGHTS) lightsTwinkle(worn, x, y, dir, walk);
+    if (worn.shirt === Art.LIGHTS) {
+      lightsTwinkle(worn, x, y, dir, walk);
+      if (walk && !walk.dim) lightsHalo(worn, x, y, dir, walk);
+    }
     if (worn.hat === Art.CROWN) crownSparkle(x, y);
     if (worn.hat === Art.HAUNTED_MASK) hauntGhosts(x, y, true, rx);
     if (worn.hat === Art.ANTLERS) humbugBaubles(x, y, dir, walk);
@@ -22836,6 +22861,7 @@
       items.push({ z: sc.puck.y * 16 - 12, puck: true });
     }
     items.sort((a, b) => a.z - b.z);
+    for (const it of items) if (it.worn) lightsFloor(it.worn, realPx(it.x - cx), realPx(it.y - cy - 4 - (it.angel ? it.angel.lie * 11 : 0)), it.dir, it.walk, false);
     for (const it of items) {
       if (it.sweeper) drawSweeper(it.sweeper, realPx(it.sweeper.at.x - cx), realPx(it.sweeper.at.y - cy - 4));
       else if (it.skater) drawSkater(it.skater, cx, cy);
@@ -26747,6 +26773,12 @@
     if (cup && P.floor === cup.floor) actors.push({ x: cup.x * 16, y: (cup.y + 1) * 16 - cup.img.height / (cup.img.hi || 1), z: cup.y * 16, img: cup.img });
     const z = (a) => (a.z === undefined ? a.y : a.z);
     actors.sort((a, b) => z(a) - z(b));
+    // (the tangled lights' pools on the floor, under everybody)
+    const dimRooms = MAPS.floors[P.floor].rooms.filter((r) => r.dark || r.rave), lairDim = P.floor === LAIR && lairShown().low;
+    for (const a of actors) {
+      const tx = Math.floor((a.x + 8) / 16), ty = Math.floor((a.y + 8) / 16);
+      if (a.worn) lightsFloor(a.worn, snap(a.x - cx), snap(a.y - cy - 4), a.dir, a.walk, !!lairDim || dimRooms.some((r) => tx >= r.x1 && tx <= r.x2 && ty >= r.y1 && ty <= r.y2));
+    }
     for (const a of actors) {
       const sx = snap(a.x - cx), sy = snap(a.y - cy - 4);
       if (!(sx > -a.img.width && sx < SW && sy > -a.img.height - 4 && sy < SH)) continue;
@@ -26775,12 +26807,7 @@
       if (r.dark) ctx.fillRect(r.x1 * 16 - cx, r.y1 * 16 - cy - 4, (r.x2 - r.x1 + 1) * 16, (r.y2 - r.y1 + 1) * 16 + 4);
     for (const r of MAPS.floors[P.floor].rooms) if (r.rave) drawRave(r, cx, cy);
     // (and the tangled lights shining through any of that)
-    const dimRooms = MAPS.floors[P.floor].rooms.filter((r) => r.dark || r.rave), lairDim = P.floor === LAIR && lairShown().low;
-    for (const a of actors) {
-      if (!a.worn || a.worn.shirt !== Art.LIGHTS || !a.walk) continue;
-      const tx = Math.floor((a.x + 8) / 16), ty = Math.floor((a.y + 8) / 16);
-      if (lairDim || dimRooms.some((r) => tx >= r.x1 && tx <= r.x2 && ty >= r.y1 && ty <= r.y2)) lightsInDark(a.worn, snap(a.x - cx), snap(a.y - cy - 4), a.dir, a.walk);
-    }
+    for (const a of actors) if (a.worn && a.worn.shirt === Art.LIGHTS && a.walk && a.walk.dim) lightsInDark(a.worn, snap(a.x - cx), snap(a.y - cy - 4), a.dir, a.walk);
     if (spooky) drawHalloween(cx, cy, 1);
     mpDrawTags(cx, cy, px, py);
   }

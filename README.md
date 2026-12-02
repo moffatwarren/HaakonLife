@@ -2014,8 +2014,8 @@ From November 27 to December 31 (by your device's date) the office does Christma
   running down your arms and a ribbed hem. They blink like real lights: as you walk the colours chase
   along the string and down the cord, when you stand still they fade slowly in and out one after
   another, and every 10 to 25 seconds the whole lot cuts out and stutters back on. Each lit bulb
-  throws a soft pool of its colour on the floor round your feet. It's faint with the lights on, but
-  in the dark (Damir's office, the rave, or a lair with its lights low) the pool is bigger and the
+  throws a soft pool of its colour on the floor round your feet, and has a little halo of its own. In
+  the dark (Damir's office, the rave, or a lair with its lights low) the pool is bigger and the
   bulbs shine through. The cord, a thin wire not quite a tile long with one more bulb on it and a
   plug on the end, trails along the floor behind you, stopping where you stop. Other players see
   all of that. In the character editor the bulbs fade in and out with no glow, and in a mini-game,
@@ -2024,7 +2024,7 @@ From November 27 to December 31 (by your device's date) the office does Christma
   bib of a pair of overalls. Having been given it by hand doesn't open your present for you: it's still
   there until you do. Before the 25th the presents just say not to open them, and after the 31st the
   tree is gone, so this is the one Christmas item you can miss. It's `openPresent`, `lightsCord`,
-  `bulbLevel` (the blinking), `lightsTwinkle`, `lightsGlow` and `lightsInDark` in `js/game.js`, and
+  `bulbLevel` (the blinking), `lightsTwinkle`, `lightsFloor`, `lightsHalo` and `lightsInDark` in `js/game.js`, and
   `SHIRT32.lights` and `BULBS` in `js/art.js`.
 - The music changes too: indoors the office tune gives way to Deck the Halls, outside
   it's Jingle Bells, and out on the ice a slow skating waltz.
