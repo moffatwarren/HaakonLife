@@ -5061,8 +5061,9 @@
   // ---------- play time ----------
   // How long each name has spent playing, kept in the database for you to look at (see "Play time"
   // in the README) as playtime/<world>/<name> = { name, s: the seconds all told, t: when it was last
-  // added to }. Only you get PLAY TIME in the start menu, but the rules let anybody read it straight
-  // from the database, since that menu has to.
+  // added to }. Only you get PLAY TIME in the start menu, with the times. Everybody gets the Hall of
+  // Fame's MOST PLAYED page, which only says who's where, never how long they've played: keep it that
+  // way. The rules let anybody read it straight from the database, since those two have to.
   //
   // Only time with the game in front of somebody counts. The tab has to be showing and its window
   // the one in use (on a phone, just showing), and somebody has to be there: the time since your
@@ -5121,17 +5122,23 @@
   // 3h 05m, 12m, 40s
   const playFmt = (s) => (s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm'
     : Math.floor(s / 3600) + 'h ' + String(Math.floor((s % 3600) / 60)).padStart(2, '0') + 'm');
-  // Everybody's play time, A to Z, with when they last played. (The test page makes some up.)
+  // Everybody's play time, in no order. (The test page makes some up, you among them.)
+  function playAll() {
+    const name = playerName || store.get('name') || '', ac = new AbortController(), timer = setTimeout(() => ac.abort(), 5000);
+    const got = boardDemo ? Promise.resolve(Object.fromEntries(DEMO_NAMES.concat(name || []).map((n, i) => [boardKey(n), { name: n, s: 400 + ((i * 7919) % 23) * 1777, t: Date.now() - i * 5400000 }])))
+      : PLAY_URL ? fetch(PLAY_URL.replace(/\/$/, '') + '.json', { signal: ac.signal }).then((r) => (r.ok ? r.json() : Promise.reject(new Error('play time ' + r.status))))
+      : Promise.reject(new Error('no database'));
+    return got.finally(() => clearTimeout(timer)).then((all) => Object.entries(all || {}).filter(([, r]) => r && typeof r.s === 'number' && r.s > 0)
+      .map(([id, r]) => ({ id, name: String(typeof r.name === 'string' ? r.name : id).slice(0, NAME_MAX), s: Math.floor(r.s), t: +r.t || 0 })));
+  }
+  // Everybody, from most played to least, for the Hall of Fame: just who they are, without the times.
+  const mostPlayed = () => playAll().then((rows) => rows.sort((a, b) => b.s - a.s || a.name.localeCompare(b.name)).map(({ id, name }) => ({ id, name })));
+  // Everybody's play time, A to Z, with when they last played.
   function PlayTimeList() {
     let rows = null, failed = false, scroll = 0, t = 0;
     const SHOWN = 11, rep = heldRepeat();
-    const got = boardDemo ? Promise.resolve(Object.fromEntries(DEMO_NAMES.map((n, i) => [boardKey(n), { name: n, s: 400 + ((i * 7919) % 23) * 1777, t: Date.now() - i * 5400000 }])))
-      : PLAY_URL ? fetch(PLAY_URL.replace(/\/$/, '') + '.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error('play time ' + r.status))))
-      : Promise.reject(new Error('no database'));
-    got.then((all) => {
-      rows = Object.entries(all || {}).filter(([, r]) => r && typeof r.s === 'number' && r.s > 0)
-        .map(([id, r]) => ({ name: String(typeof r.name === 'string' ? r.name : id).slice(0, NAME_MAX), s: Math.floor(r.s), t: +r.t || 0 }))
-        .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+    playAll().then((all) => {
+      rows = all.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
     }, () => { failed = true; });
     const room = () => (rows ? Math.max(0, rows.length - SHOWN) : 0);
     const right = (str, x, y, c) => text(str, x - str.length * 6, y, 1, c);
@@ -5184,7 +5191,8 @@
   // 10th), and holding 1st is a crown. The games are grouped by where you find them;
   // a board left out of FAME_GROUPS still turns up, under OTHER. The quests (Linda and
   // Employee of the Month) earn points and crowns the same way, on a QUESTS page of their own
-  // listing everyone who has done them.
+  // listing everyone who has done them. MOST PLAYED lists everyone by how much they've played, and
+  // being first is a crown too, but it's no board: it has no scores to show and earns no points.
   const FAME_GROUPS = [
     ['OFFICE', ['coffee', 'cookies', 'toss', 'lunch', 'candy', 'stack', 'simon', 'desk', 'jam', 'filter']],
     ['FITNESS ROOM', ['punch5', 'squat', 'run', 'pullreps', 'ball', 'laundry']],
@@ -5261,14 +5269,18 @@
     return { keys, groups: shown.concat([['OTHER', games.filter((k) => !grouped.has(k))]]) };
   }
   // Everyone in the running for Office Champion, best first, from every board in keys
-  // (boards[key], best first): points for each top ten, then crowns to break a tie.
-  function fameStandings(boards, keys) {
+  // (boards[key], best first): points for each top ten, then crowns to break a tie. Whoever's first
+  // in played (see mostPlayed; null if it couldn't be had) has a crown for it, but there are no
+  // points for time played.
+  function fameStandings(boards, keys, played) {
     const pts = Object.create(null); // (keyed by a name off the boards, which could be __proto__)
+    const of = (r) => pts[r.id] || (pts[r.id] = { id: r.id, name: r.name, points: 0, crowns: 0 });
     for (const k of keys) (boards[k] || []).slice(0, 10).forEach((r, i) => {
-      const s = pts[r.id] || (pts[r.id] = { id: r.id, name: r.name, points: 0, crowns: 0 });
+      const s = of(r);
       s.points += 10 - i;
       if (!i) s.crowns++;
     });
+    if (played && played.length) of(played[0]).crowns++;
     return Object.values(pts).sort((a, b) => b.points - a.points || b.crowns - a.crowns || a.name.localeCompare(b.name));
   }
   // Every board in the Hall of Fame (see fameBoards), each best first, as { key: rows }, with
@@ -5287,10 +5299,10 @@
   // it's there, gets the boards as well (see awaySeen).
   function crownCheck(name, seen) {
     if (!name || name === 'New Hire' || !(BOARD_URL || boardDemo)) return Promise.resolve(false);
-    return fameAll(name).then((boards) => {
+    return Promise.all([fameAll(name), mostPlayed().catch(() => null)]).then(([boards, played]) => {
       if (!boards) return null;
       if (seen) seen(boards);
-      const top = fameStandings(boards, Object.keys(boards))[0];
+      const top = fameStandings(boards, Object.keys(boards), played)[0];
       return !!top && top.id === boardKey(name);
     }, () => null);
   }
@@ -5910,16 +5922,16 @@
   function HallOfFame() {
     const name = playerName || store.get('name') || '', me = name ? boardKey(name) : null;
     const { keys, groups } = fameBoards();
-    let boards = null, failed = !(BOARD_URL || boardDemo), standings = [], latest = [], tab = 0, sel = 0, scroll = 0, t = 0;
+    let boards = null, played = null, failed = !(BOARD_URL || boardDemo), standings = [], latest = [], tab = 0, sel = 0, scroll = 0, t = 0;
     const LIVE = BOARDS.pokerlive.title;
-    const pages = () => ['CHAMPIONS', 'LATEST SCORES', 'QUESTS', LIVE].concat(groups.filter(([, k]) => k.length));
+    const pages = () => ['CHAMPIONS', 'LATEST SCORES', 'QUESTS', 'MOST PLAYED', LIVE].concat(groups.filter(([, k]) => k.length));
     const rankOf = (key) => (boards && me ? boards[key].findIndex((r) => r.id === me) : -1);
     if (!failed) {
-      Promise.all(keys.map((k) => boardAll(k, name).catch(() => null))).then((all) => {
+      Promise.all([Promise.all(keys.map((k) => boardAll(k, name).catch(() => null))), mostPlayed().catch(() => null)]).then(([all, most]) => {
         if (all.every((r) => r === null)) { failed = true; return; }
-        boards = {};
+        boards = {}; played = most;
         keys.forEach((k, i) => { boards[k] = all[i] || []; });
-        standings = fameStandings(boards, keys);
+        standings = fameStandings(boards, keys, played);
         // (and it might have changed who's on top since you came in)
         if (me && name !== 'New Hire') {
           champHeard(name, !!standings.length && standings[0].id === me, false);
@@ -5959,20 +5971,21 @@
       scrollMarks('CHAMPIONS', CROWS, 59, 62 + CROWS * 13 - 3);
       ctx.fillStyle = col.mid; ctx.fillRect(14, 184, SW - 28, 1);
       if (!me) return;
-      const played = keys.filter((k) => rankOf(k) >= 0), tens = played.filter((k) => rankOf(k) < 10);
+      const on = keys.filter((k) => rankOf(k) >= 0), tens = on.filter((k) => rankOf(k) < 10);
       const s = standings[mine];
       ctext(mine < 0 ? 'Make any top ten to start scoring.'
         : mine === 0 ? (standings[1] ? 'Office Champion! ' + standings[1].name + ' is ' + pts(s.points - standings[1].points) + ' behind.' : 'You are the Office Champion!')
           : 'You\'re ' + nth(mine + 1) + '. ' + pts(standings[mine - 1].points - s.points + 1) + ' more to pass ' + sentence(standings[mine - 1].name), 190);
-      ctext('Crowns ' + (s ? s.crowns : 0) + '   Top tens ' + tens.length + '   Played ' + played.length + ' of ' + keys.length, 204, '#686878');
+      ctext('Crowns ' + (s ? s.crowns : 0) + '   Top tens ' + tens.length + '   Played ' + on.length + ' of ' + keys.length, 204, '#686878');
     }
     // Everyone who has freed Linda or been Employee of the Month, most times first, side by side.
-    const QUESTS = [['linda', 20], ['eotm', 166]], QROWS = 9, CROWS = 8;
+    const QUESTS = [['linda', 20], ['eotm', 166]], QROWS = 9, CROWS = 8, PROWS = 10;
     // how far a page scrolls: not at all until the boards are in (and they may never be)
     function scrollRoom(page) {
       if (!boards) return 0;
       if (page === 'CHAMPIONS') return Math.max(0, standings.length - CROWS);
       if (page === 'QUESTS') return Math.max(0, ...QUESTS.map(([k]) => boards[k].length - QROWS));
+      if (page === 'MOST PLAYED') return Math.max(0, (played || []).length - PROWS);
       return 0;
     }
     // more names above or below (shown: how many rows fit, from top to bottom)
@@ -6001,6 +6014,25 @@
       const l = count('linda'), e = count('eotm');
       if (me) ctext(l || e ? 'You: freed Linda ' + l + 'x, Employee of the Month ' + e + 'x' : 'You haven\'t done either yet.', 190);
       ctext(boards.linda.length + ' freed Linda   ' + boards.eotm.length + ' made Employee of the Month', 204, '#686878');
+    }
+    // Everybody, from most played to least: only their place, never how long they've played.
+    function drawPlayed() {
+      if (!played) { ctext('Couldn\'t be read. Try again later.', 110); return; }
+      if (!played.length) { ctext('Nobody yet!', 110); return; }
+      ctext('Everyone, from most played to least', 46, '#686878');
+      const mine = me ? played.findIndex((r) => r.id === me) : -1;
+      played.slice(scroll, scroll + PROWS).forEach((r, n) => {
+        const i = scroll + n, y = 61 + n * 12, hi = i === mine, c = hi ? col.light : col.dark, place = nth(i + 1);
+        if (hi) pickBar(14, y - 2, SW - 28, 11, col.dark);
+        text(place, 128 - place.length * 6, y, 1, MEDALS[i] || c);
+        text(r.name, 140, y, 1, c);
+        if (!i) drawCrown(146 + r.name.length * 6, y + 1);
+      });
+      scrollMarks('MOST PLAYED', PROWS, 59, 61 + PROWS * 12 - 3);
+      ctx.fillStyle = col.mid; ctx.fillRect(14, 184, SW - 28, 1);
+      if (me) ctext(mine < 0 ? 'You\'re not on the list yet.' : mine === 0 ? 'You hold the crown!'
+        : 'You\'re ' + nth(mine + 1) + '. Next up is ' + sentence(played[mine - 1].name), 190);
+      ctext(played.length + (played.length === 1 ? ' name' : ' names'), 204, '#686878');
     }
     // The live poker table's top ten, with what each name has won and lost there, in order of the difference.
     function drawLive() {
@@ -6105,6 +6137,7 @@
         else if (page === 'CHAMPIONS') drawChampions();
         else if (page === 'LATEST SCORES') drawLatest();
         else if (page === 'QUESTS') drawQuests();
+        else if (page === 'MOST PLAYED') drawPlayed();
         else if (page === LIVE) drawLive();
         else drawGroup(page[1]);
         ctext(scrollRoom(page) ? 'Arrows: pages, scroll   Esc: close' : typeof page === 'string' ? 'Arrows: pages   Esc: close' : 'Arrows: browse   Space: full board', SH - 16, '#686878');

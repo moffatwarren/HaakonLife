@@ -113,7 +113,7 @@ needs to be (see **Testing**), and if not, nothing goes up and GitHub emails you
     except Enter (START) and Esc (B). A phone's keyboard being up doesn't resize the game (`layout`).
 - **Lists longer than the screen:** a list with more in it than fits has a slim scroll bar down its
   right side: the catalogue in your lair, OTHER LAIRS, a long menu (like the games to challenge someone
-  to), PLAY TIME, the Hall of Fame's Champions and Quests, the live sign-up sheets, the SDG app's parts and MY
+  to), PLAY TIME, the Hall of Fame's Champions, Quests and Most played, the live sign-up sheets, the SDG app's parts and MY
   CARDS (where it goes between the big card and the page). Its thumb is the part you can see. The
   arrow at each end is dark while there's more that way and faint once there isn't, and the one at
   the bottom bobs so you notice it. In the code it's `scrollBar` in `js/game.js`: give one to any
@@ -883,6 +883,10 @@ shows every leaderboard at once. Left and right flip between its pages:
   Office Champion points and a crown like any game's (so doing one can make you Office
   Champion), and they earn something to wear as well: see **Linda's list** and
   **Employee of the Month**.
+- **Most played**: everyone who plays, from most played to least (up and down scroll). It only
+  shows each name's place, never how long they've played. Whoever is first has the crown, and it's one
+  of the crowns on the Champions page like any board's, but time played earns no points and isn't in the
+  latest scores. The order comes from play time (see "Play time").
 - **Live Hold'em**: the live poker table's top ten, with each name's spring rolls won,
   spring rolls lost and the difference, in order of the difference. Underneath you see
   your place and your own totals. (Live Hold'em is on the casino page too, like the
@@ -1353,13 +1357,15 @@ playtime/live/warren: { name: "Warren", s: 45296, t: 1793925224727 }
 
 `s` is the seconds played all told (45296 is 12 hours, 34 minutes and 56 seconds), and `t` is when
 it was last added to, in milliseconds. The same name on a phone and a computer adds up to one total.
-Players aren't told about it in the game.
+In the game, players only see what order it puts everybody in, on the Hall of Fame's **Most played** page:
+never anybody's time, their own included.
 
 Warren sees it all in the game: Warren's start menu has **PLAY TIME** (`PLAY_TIME_FOR` in `js/game.js`,
 which only counts once Warren's password has been typed in that browser: see "Names with a password"). It
 lists every name A to Z, with how long they've played and when they last did, and the total for
-everyone underneath. Up and down scroll, and B, A or a click closes it. To do that the game has to be
-able to read the whole list, so the rules let anybody read `playtime` (the `.read` under `$world`).
+everyone underneath. Up and down scroll, and B, A or a click closes it. For that and the Most played page
+the game has to be able to read the whole list, so the rules let anybody read `playtime` (the `.read`
+under `$world`).
 Only Warren gets the menu, but somebody who knew how could read everybody's play time straight from
 the database, the way they can read the scores. OTHER LAIRS reads it too, for everybody's names
 (see **Other people's lairs**).
@@ -1384,8 +1390,8 @@ send adding more than 10 minutes. Delete a row on the Data tab to start a name a
 The nightly backup has it (see "Backups").
 
 If the database's rules were set up before play time was kept, add the `playtime` part above and
-press Publish again (and if they have it without the `.read` line, add that, or PLAY TIME says it
-can't read it). Until then each browser keeps adding up its own time, and sends it all, 10
+press Publish again (and if they have it without the `.read` line, add that, or PLAY TIME and the Most
+played page say they can't read it). Until then each browser keeps adding up its own time, and sends it all, 10
 minutes at a time, once the rules are there.
 
 ## Playing together
@@ -2490,7 +2496,8 @@ whoever is there leave through the portal in 120 ticks (2 seconds).
 is the live poker table's), and
 `game=fame` opens the Hall of Fame (in `tools/test.html` it's filled with made-up rows,
 with `&name=Sam` among them on some boards). `game=playtime` opens Warren's PLAY TIME list (made up
-too in `tools/test.html`; anywhere else it reads `playtime/test`).
+too in `tools/test.html`; anywhere else it reads `playtime/test`, as the Hall of Fame's Most played page
+does).
 
 To try a head-to-head game on your own, add `&vs=1` with `game=duel`, `jar`, `lego`,
 `dance`, `coffee`, `run`, `snake`, `simon` or `golf`. It plays against "Echo", a stand-in who
