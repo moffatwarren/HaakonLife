@@ -199,6 +199,7 @@
     const d = new Date();
     return (d.getMonth() === 10 && d.getDate() >= 27) || d.getMonth() === 11;
   })();
+  if (YARD >= 0 && !CHRISTMAS) miniCanvas[YARD] = Art.renderMini(MAPS.floors[YARD], false);
   // The desk phones ('!' tiles). They ring the whole time, except while you're on one.
   // Eugene's sends you to the plant; the one on the plant's reception desk calls you back.
   const phones = [];
@@ -791,8 +792,8 @@
     if (mode === 'play' && P.floor !== PLANT && inPhoneRoom()) return null; // nothing but the phone ringing in Eugene's office
     if (mode === 'play' && P.floor === PLANT) return 'plant';
     if (mode === 'play' && P.floor === CASINO) return 'poker';
-    // outside at Christmas, a waltz while you're on the ice; indoors, a carol
-    if (mode === 'play' && P.floor === YARD) return tileAt(YARD, P.x, P.y) === '~' ? 'skate' : 'jingle';
+    // outside at Christmas, a waltz while you're on the ice; indoors, a carol (the rest of the year, the office tune)
+    if (mode === 'play' && P.floor === YARD) return CHRISTMAS ? (tileAt(YARD, P.x, P.y) === '~' ? 'skate' : 'jingle') : 'office';
     return CHRISTMAS ? 'carol' : 'office';
   }
 
@@ -5713,7 +5714,7 @@
     if (!at) return;
     if (m.walking && tick % 12 === 0) {
       const b = broomAt(faced(at.dir), at.x + 8, at.y + 16, Math.sin(tick * 0.26));
-      for (let i = 0; i < 2; i++) SWEEP_DUST.push({ f, x: b.x + (Math.random() - 0.5) * 3, y: b.y + 1, vx: (Math.random() - 0.5) * 0.25, vy: -0.08 - Math.random() * 0.1, t: tick, life: 24, s: 1, c: f === YARD ? '#ffffff' : '#d8ccb4' });
+      for (let i = 0; i < 2; i++) SWEEP_DUST.push({ f, x: b.x + (Math.random() - 0.5) * 3, y: b.y + 1, vx: (Math.random() - 0.5) * 0.25, vy: -0.08 - Math.random() * 0.1, t: tick, life: 24, s: 1, c: f === YARD && CHRISTMAS ? '#ffffff' : '#d8ccb4' });
     } else if (!m.walking && tick % 80 === 0) SWEEP_DUST.push({ f, x: at.x + 4, y: at.y + 9, vx: 0.14, vy: -0.14, t: tick, life: 34, s: 1.5, c: '#f8f8f8' }); // (a huff)
   }
   function followTick() {
@@ -15844,6 +15845,7 @@
     cookies: ['', '', '...........kkkkk', '..........kccccBk', '.........kccccccBk', '........kBcchchcBBk', '.....kkkkBccccccBBkkkk', '....kccccBBcccchBcccBBk', '...kcccccccBBBBBccccccBk', '...kccccchcBwwwccccchcBkk', '.kkWccchccBBwwwccccccBBWWkk', 'kWWwBBcccBBBwwwBBchcBBBwwWWk', 'kWwwwBBBBBBwwwwwBBBBBBwwwwWk', 'kWwwwwwwwwwwwwwwwwwwwwwwOOOOOO', 'kWWWwwwwwwwwwwwwwwwwwwwwOOOOOO', '.kkWWWWWwwwwwwwwwwwwWWWWOggggO', '...kkkkWWWWWWWWWWWWWWkkkOOOOOO', '.......kkkkkkkkkkkkkk...OOOOOO'],
     easel: ['kZZZZZZZZZZZZZZZZZZZZZZZZZZZZk', 'kZZZZZZZZZZZZZZZZZZZZZZZZZZZZk', 'kZZOOOOOOOOOOOOOOOOOOOOOOOOZZk', 'kZZxxxxxxxxxxxxxxxxxxxxxxqqZZk', 'kZZxxxxxxxxxxxxxxxxxxxxxxqqZZk', 'kZZxxxxxxxxxxxxxxxxxxxxxxqqZZk', 'kZZxxxxXXXXXXXXXXXXXXXXxxqqZZk', 'kZZxxxxXXXXXXXXXXXXXXXXxxqqZZk', 'kZZxxxxXXXXXXXXXXXXXXXXxxqqZZk', 'kZZxxxxXXXXXXXXXXXXXXXXxxqqZZk', 'kZZxxxxXXXXXXXXXXXXXXXXxxqqZZk', 'kZZxxxxXXXXXXXXXXXXXXXXxxqqZZk', 'kZZxxxxXXXXXXXXXXXXXXXXxxqqZZk', 'kZZxxxxXXXXXXXXXXXXXXXXxxqqZZk', 'kZZxxxxXXXXXXXXXXXXXXXXxxqqZZk', 'kZZxxxxXXXXXXXXXXXXXXXXxxqqZZk', 'kZZxxxxXXXXXXXXXXXXXXXXxxqqZZk', 'kZZxxxxXXXXXXXXXXXXXXXXxxqqZZk', 'kZZxxxxXXXXXXXXXXXXXXXXxxqqZZk', 'kZZxxxxXXXXXXXXXXXXXXXXxxqqZZk', 'kZZxxxxXXXXXXXXXXXXXXXXxxqqZZk', 'kZZxxxxXXXXXXXXXXXXXXXXxxqqZZk', 'kZZxxxxXXXXXXXXXXXXXXXXxxqqZZk', 'kZZxxxxXXXXXXXXXXXXXXXXxxqqZZk', 'kZZxxxxxxooooooooooooxxxxqqZZk', 'kZZxxxxxxoqqqqqqqqqqoxxxxqqZZk', 'kZZxxxxxxooooooooooooxxxxqqZZk', 'kZZxxxxxxxxxxxxxxxxxxxxxxqqZZk', 'kZZZZZZZZZZZZZZZZZZZZZZZZZZZZk', 'kZZZZZZZZZZZZZZZZZZZZZZZZZZZZk', '.kkkkzzzzkkkkzzzzkkkkzzzzkkkk', '....kzzzzk..kzzzzk..kzzzzk', '....kzzzzk..kzzzzk..kzzzzk', '....kzzzzk..kzzzzk..kzzzzk', '....kzzzzk..kzzzzk..kzzzzk', '....kzzzzk..kzzzzk..kzzzzk', '....kzzzzk..kzzzzk..kzzzzk', '....kzzzzk..kzzzzk..kzzzzk', '....kzzzzk..kzzzzk..kzzzzk', '....kzzzzk..kzzzzk..kzzzzk', '....kzzzzk..kzzzzk..kzzzzk', '....kzzzzk..kzzzzk..kzzzzk', '....kzzzzk..kzzzzk..kzzzzk', '....kzzzzk..kzzzzk..kzzzzk', '....kzzzzk...kkkk...kzzzzk', '....kzzzzk..........kzzzzk'],
     pumpkin: ['........kEELk', '........kEEEk', '........kEEk', '......kkkEEkkk', '....kkAaaEEaaAkk', '..kkaaAaaaaaaAaAkk', '.kaaaaAaaaaaaAaaaAk', 'kaaaaaAaaaaaaAaaaaAk', 'kaaaayyaaaaaayyaaaAk', 'aaaayyyyaaaayyyyaaaA', 'aaaayyyyaaaayyyyaaaA', 'aaaaaaAaaaaaaAaaaaAA', 'AaaaaayaaaaaayaaaaAA', 'kaaaayyayyyyayyaaAAk', 'kAaaayyyyyyyyyyaAAAk', '.kAAaaAaaaaaaAaAAAk', '..kkAAAaaaaaAAAAkk', '....kkAAAAAAAAkk'],
+    deskTree: ['........kkkk........', '.......kOOook.......', '......kOOooook......', '.......kkLLkk.......', '......kLLlEEek......', '.....kLLl11EEek.....', '....kLLll11EEeek....', '.....kkllEEeekk.....', '....kLLllEEEEeek....', '...kLL22lEEEEeeek...', '..kLLl22lEE33EEeek..', '...kklllEEE33eekk...', '..kLLlllEEEEEEeeek..', '.kLLll11EEEE22eeeek.', 'kLLlll11EEEE22eeeeek', 'klllEEEEEEEEEEeeeeek', '.kkkkkkkknnnkkkkkkk.', '......kkRRRRkk......', '.....kRRrrrrmmk.....', '......kRrrrmmk......', '......krrrmmmk......', '.......kkkkkk.......'],
     batDown: ['', '', '............P..P', '.............PP', '............PPPP', '..........PPPrrPPPP', '.......PPPPPPPPPPPPPPP', '....PPPPPPPPPPPPPPPPPPPPP', '..PPPPPPPP...PP....PPPPPPPP', '..PP.PP.P...........P.PP.PP', '....P...................P', ''],
     batUp: ['', '..PP.....................PP', '..PPPP......P..P.......PPPP', '....PPPP.....PP......PPPP', '.....PPPPP..PPPP...PPPPP', '....P.PPPPPPPrrPPPPPPPP.P', '........PPPPPPPPPPPPP', '........P.PPPPPPPPP.P', '.............PP', '', '', ''],
     bulb: ['.KK', '.KK', '.bb', 'bwbb', 'bbbb', 'bbbb', '.bb'],
@@ -18970,7 +18972,7 @@
       }
       if (rec.t !== o.t) o.seen = now;
       if (rec.sn !== o.sn && (rec.s >= 0 || rec.w)) o.said = now;
-      if (rec.f === YARD) snowRecord(o, rec);
+      if (CHRISTMAS && rec.f === YARD) snowRecord(o, rec);
       Object.assign(o, rec);
     }
     if (MP_VER && mpHere().some((o) => o.v > MP_VER)) mp.newer = true;
@@ -19885,11 +19887,12 @@
   }
 
   // The fitness room's side doors and the parking lot's doors are the same two doors:
-  // walk into one and you come out of the other (only at Christmas; the rest of the year
-  // the fitness room's are just an exit).
+  // walk into one and you come out of the other (year-round; snow and Christmas props are
+  // only out during Christmas, and the rest of the year the rink is concrete).
+  const XMAS_YARD_TILES = 'hsYfbw*';
   function sideDoorTo(fi, x, y) {
     const Y = MAPS.yard;
-    if (!CHRISTMAS || !Y) return null;
+    if (!Y) return null;
     if (fi === Y.office.floor && x === Y.office.x && y >= Y.office.y && y < Y.office.y + 2) return [YARD, Y.x + y - Y.office.y, Y.y + 1, 'down'];
     if (fi === YARD && y === Y.y && x >= Y.x && x < Y.x + 2) return [Y.office.floor, Y.office.x + 1, Y.office.y + x - Y.x, 'right'];
     return null;
@@ -19903,6 +19906,86 @@
       if (curRoom) showBanner(curRoom.name);
     }, '#f8f8f8');
     return true;
+  }
+  // Outside Christmas, nobody is out in the parking lot: a small sign stands beside the rink
+  // gate (where the gatekeeper stood) for starting a 1v1 game against a coworker, and the
+  // rink is a concrete rink rather than an ice rink.
+  const rinkSign = (function () {
+    if (CHRISTMAS || YARD < 0) return null;
+    const f = MAPS.floors[YARD], rink = f.rooms.find((r) => r.name === 'Ice Rink');
+    if (!rink) return null;
+    rink.name = 'Hockey Rink';
+    let gy = rink.y1;
+    while (tileAt(YARD, rink.x2 + 1, gy) !== '~' && gy <= rink.y2) gy++;
+    return { floor: YARD, x: rink.x2 + 2, y: gy - 1 };
+  })();
+  function rinkSignTalk() {
+    sfx('select');
+    const foe = tableFoe() || npcs.find((n) => !n.ghost && !n.extra);
+    ask('1 on 1 hockey: three minutes, most goals wins. ' + (foe ? foe.name + ' is up for a game.' : 'Play a coworker one on one?'), ['PLAY 1 ON 1', 'NOT NOW'], (i) => {
+      if (i !== 0) return;
+      sfx('menu');
+      startFade(() => ui.push(HockeyGame(foe)), '#f8f8f8');
+    });
+  }
+  // Outside Christmas, a small Christmas tree sits on the right end of the reception desk
+  // (opposite Halloween's jack-o'-lantern), so all six winter mini-games stay playable year-round.
+  const deskTree = (function () {
+    const f = MAPS.floors[0], r = f.rooms.find((rm) => /Reception$/.test(rm.name));
+    let at = null;
+    for (let y = r ? r.y1 : 0; r && y <= r.y2; y++)
+      for (let x = r.x1; x <= r.x2; x++) if (f.tiles[y][x] === 'r' && (!at || y > at.y || (y === at.y && x > at.x))) at = { floor: 0, x, y };
+    return CHRISTMAS ? null : at;
+  })();
+  function drawDeskTreeAt(x, y) {
+    const k = (tick >> 5) % 3, cols = ['#f84848', '#f8e040', '#4898f8'];
+    ctx.drawImage(pic('deskTree', { 1: cols[k], 2: cols[(k + 1) % 3], 3: cols[(k + 2) % 3] }), x, y);
+  }
+  const XMAS_DESK_GAMES = [['chop', ChopGame], ['mallow', MallowGame], ['spruce', SpruceGame], ['snowman', SnowmanGame], ['cocoa', CocoaGame], ['snowball', SnowballGame]];
+  const WINTER_ICONS = {
+    chop: (r) => { // a chopping block with an axe stuck in it
+      r(5, 13, 14, 9, '#7a4c28'); r(6, 13, 3, 9, '#a87840'); r(16, 13, 3, 9, '#5c3820');
+      r(5, 12, 14, 3, '#dcae70'); r(8, 13, 8, 1, '#b88848');
+      for (let i = 0; i < 10; i++) r(12 + (i >> 1), 11 - i, 2, 2, '#c89058');
+      r(7, 7, 8, 5, '#8890a0'); r(7, 7, 8, 2, '#c8ccd8');
+    },
+    mallow: (r, o) => { // a toasted marshmallow on a stick over flames
+      r(2, 9, 14, 2, '#a87840');
+      r(12, 6, 8, 7, '#f4ecd8'); r(12, 11, 8, 2, '#d89040'); r(13, 6, 6, 1, '#ffffff');
+      o(14, 19, 4, '#e8501c'); o(14, 19, 2, '#f8c040'); r(13, 15, 2, 3, '#f8a030');
+    },
+    spruce: (r) => { // a decorated spruce with a star
+      r(10, 18, 4, 4, '#6a3c20');
+      for (let y = 5; y < 19; y++) {
+        const hw = Math.min(9, 1 + ((y - 4) * 2 / 3 | 0));
+        r(12 - hw, y, hw * 2, 1, '#2c6a34'); r(12 - hw, y, Math.max(1, hw >> 1), 1, '#58a848');
+      }
+      r(11, 2, 2, 3, '#f8e040'); r(10, 3, 4, 1, '#f8e040');
+      r(9, 10, 2, 2, '#f84848'); r(14, 12, 2, 2, '#4898f8'); r(8, 15, 2, 2, '#f8d040'); r(13, 16, 2, 2, '#f84848');
+    },
+    snowman: (r, o) => { // a snowman in a top hat and red scarf
+      o(12, 17, 5, '#c0cee2'); o(11, 17, 4, '#f4f8fc');
+      o(12, 11, 4, '#c0cee2'); o(11, 11, 3, '#f4f8fc');
+      r(8, 13, 8, 2, '#d83030'); r(13, 14, 2, 4, '#b82828');
+      r(10, 9, 1, 1, '#181820'); r(13, 9, 1, 1, '#181820'); r(12, 10, 4, 1, '#e8802c');
+      r(8, 6, 8, 2, '#282830'); r(9, 2, 6, 4, '#282830'); r(9, 5, 6, 1, '#d83030');
+    },
+    cocoa: (r, o) => { // a mug of hot chocolate with whipped cream and a candy cane
+      r(14, 3, 3, 7, '#f8f8f8'); r(14, 3, 3, 1, '#d83030'); r(14, 5, 3, 1, '#d83030'); r(14, 7, 3, 1, '#d83030'); r(16, 2, 2, 2, '#d83030');
+      r(4, 9, 13, 13, '#d83030'); r(4, 9, 3, 13, '#f06050'); r(14, 9, 3, 13, '#a02020');
+      r(17, 12, 4, 2, '#d83030'); r(19, 12, 2, 7, '#a02020'); r(17, 17, 4, 2, '#a02020');
+      o(8, 9, 3, '#f8f8f8'); o(12, 9, 3, '#f8f8f8'); o(10, 7, 3, '#ffffff');
+    },
+    snowball: (r, o) => { // a snowball
+      o(12, 12, 9, '#b4c2d8'); o(11, 11, 8, '#f4f8fc'); o(9, 9, 3, '#ffffff');
+      r(15, 14, 2, 1, '#b4c2d8'); r(11, 17, 2, 1, '#b4c2d8');
+    },
+  };
+  function deskTreeTalk() {
+    sfx('select');
+    ask('A small Christmas tree left over from the holidays. Which winter game?', XMAS_DESK_GAMES.map(([k]) => BOARDS[k].title).concat(['NOT NOW']), (i) => {
+      if (i >= 0 && i < XMAS_DESK_GAMES.length) { sfx('menu'); ui.push(XMAS_DESK_GAMES[i][1]()); }
+    }, { icon: (i, x, y) => { if (i < XMAS_DESK_GAMES.length) listIcon(WINTER_ICONS[XMAS_DESK_GAMES[i][0]], x, y); } });
   }
 
   // Some coworkers have gone outside and are standing around the lot: one minding the
@@ -20088,6 +20171,16 @@
     '#': ['The office. It looks warm in there.'],
     ' ': ['Snowy woods. It is very quiet in there.'],
   };
+  const YARD_PLAIN_INFO = {
+    c: ['A coworker\'s car, parked neatly between the lines.', 'A clean sedan with a Haakon sticker on the back window.',
+      'Somebody left a travel mug on the dashboard.'],
+    L: ['A tall lamp post overlooking the rink.'],
+    B: ['The boards around the concrete rink. Scuffed up from plenty of games.'],
+    n: ['A hockey net. Check the sign by the gate for a one-on-one game, or the booth for a live match.'],
+    G: ['The sign-up booth for live games, with nobody in it today.'],
+    '#': ['The office.'],
+    ' ': ['Quiet woods around the edge of the lot.'],
+  };
   // The winter games (below), at the props they're played at. The hot chocolate stand's
   // is in yardTalk, since it pours you one as well.
   const YARD_GAMES = {
@@ -20098,33 +20191,38 @@
     '*': ['A big pile of plowed snow, just right for a fort. Across the lot, somebody is already packing snowballs.', 'SNOWBALL FIGHT', SnowballGame],
   };
   function yardTalk(t, tx, ty) {
-    if (t === 'h') {
-      sfx('select');
-      ask('The hot chocolate stand. Free for Haakon staff! Whoever was pouring has gone on break, and there\'s a line.', ['HAVE ONE', 'WORK THE STAND', 'NO THANKS'], (i) => {
-        if (i === 1) { sfx('menu'); ui.push(CocoaGame()); return; }
-        if (i !== 0) return;
-        xmas.cocoa++;
-        sfx('cup');
-        say(xmas.cocoa === 1 ? 'A hot chocolate with a mountain of whipped cream. Warm hands at last.'
-          : xmas.cocoa < 4 ? 'Another hot chocolate. Extra marshmallows this time.'
-            : 'Hot chocolate number ' + xmas.cocoa + '. The line behind you is starting to look worried.');
-      });
-      return;
-    }
+    if (rinkSign && tx === rinkSign.x && ty === rinkSign.y) { rinkSignTalk(); return; }
     if (MP_WS && t === 'G') { sfx('select'); ui.push(SignUp('hockey')); return; }
-    if (YARD_GAMES[t]) {
-      const [msg, opt, Game] = YARD_GAMES[t];
-      sfx('select');
-      ask(msg, [opt, 'NOT NOW'], (i) => { if (i === 0) { sfx('menu'); ui.push(Game()); } });
-      return;
+    if (CHRISTMAS) {
+      if (t === 'h') {
+        sfx('select');
+        ask('The hot chocolate stand. Free for Haakon staff! Whoever was pouring has gone on break, and there\'s a line.', ['HAVE ONE', 'WORK THE STAND', 'NO THANKS'], (i) => {
+          if (i === 1) { sfx('menu'); ui.push(CocoaGame()); return; }
+          if (i !== 0) return;
+          xmas.cocoa++;
+          sfx('cup');
+          say(xmas.cocoa === 1 ? 'A hot chocolate with a mountain of whipped cream. Warm hands at last.'
+            : xmas.cocoa < 4 ? 'Another hot chocolate. Extra marshmallows this time.'
+              : 'Hot chocolate number ' + xmas.cocoa + '. The line behind you is starting to look worried.');
+        });
+        return;
+      }
+      if (YARD_GAMES[t]) {
+        const [msg, opt, Game] = YARD_GAMES[t];
+        sfx('select');
+        ask(msg, [opt, 'NOT NOW'], (i) => { if (i === 0) { sfx('menu'); ui.push(Game()); } });
+        return;
+      }
+      // a clear patch of deep snow, and you're stood in it too
+      if (t === '.' && deepSnow(P.fx, P.fy)) {
+        sfx('select');
+        ask('Deep, soft snow, just right for lying in.', ['SNOW ANGEL', 'NOT NOW'], (i) => { if (i === 0) startAngel(); });
+        return;
+      }
+    } else if (XMAS_YARD_TILES.includes(t)) {
+      return false;
     }
-    // a clear patch of deep snow, and you're stood in it too
-    if (t === '.' && deepSnow(P.fx, P.fy)) {
-      sfx('select');
-      ask('Deep, soft snow, just right for lying in.', ['SNOW ANGEL', 'NOT NOW'], (i) => { if (i === 0) startAngel(); });
-      return;
-    }
-    const msgs = YARD_INFO[t];
+    const msgs = (CHRISTMAS ? YARD_INFO : YARD_PLAIN_INFO)[t];
     if (!msgs) return false;
     sfx('select'); say(msgs[(tx * 3 + ty * 5) % msgs.length]);
   }
@@ -22189,7 +22287,7 @@
   }
   // a hockey game's sound for one of js/hockey.js's events; mine: a stride is yours
   function hockeySfx(e, mine) {
-    if (e.e === 'stride') { if (mine) sfx('skate'); }
+    if (e.e === 'stride') { if (mine && CHRISTMAS) sfx('skate'); }
     else if (e.e === 'shot') sfx('slap', e.power);
     else if (e.e === 'hit' || e.e === 'shove') sfx('hit', e.e === 'hit' ? 40 : 0);
     else if (e.e === 'boards') sfx('boards');
@@ -22227,9 +22325,9 @@
       const a = g.score[0], b = g.score[1], ot = g.ot ? ' in overtime' : '';
       startFade(() => {
         hockey = null;
-        npc.dir = OPPOSITE[P.dir];
+        if (npc.floor === YARD) npc.dir = OPPOSITE[P.dir];
         const says = (line) => npc.name + ': ' + line;
-        say(says(quit ? 'Calling it a night? Fair enough. The ice will be here.'
+        say(says(quit ? 'Calling it a night? Fair enough. The ' + (CHRISTMAS ? 'ice' : 'rink') + ' will be here.'
           : a > b ? 'Good game! ' + a + ' to ' + b + ot + '. You\'ve got hands.'
             : b + ' to ' + a + ot + '! Rematch whenever you like.'));
       }, '#f8f8f8');
@@ -22278,7 +22376,7 @@
         if (g.phase === 'ready' && g.ot) msg(['Overtime!', 'Next goal wins']);
         else if (g.phase === 'ready' && g.clock === HOCKEY.LENGTH) {
           // the controls, off to one side so the puck and both players show at the drop
-          const hints = ['Arrows: skate', 'Space: shoot', 'Hold Space: slapshot', 'X: body check'].map((l) => (buttonHints() ? touchHint(l) : l));
+          const hints = [CHRISTMAS ? 'Arrows: skate' : 'Arrows: move', 'Space: shoot', 'Hold Space: slapshot', 'X: body check'].map((l) => (buttonHints() ? touchHint(l) : l));
           box(4, 84, 136, 16 + hints.length * 16);
           hints.forEach((l, i) => text(l, 4 + ((136 - l.length * 6) >> 1), 96 + i * 16));
         }
@@ -22315,7 +22413,7 @@
     const tb = mp.table = { t: table || 'hockey' + size / 2, j: !!join, view: null, out: null, asked: false, feed: (v) => got(v) };
     const R = HOCKEY.rink(MAPS.floors[YARD]);
     // ", or play <whoever's minding the gate> one on one", for when there's no live game for you
-    const orSolo = () => (gateKeeper ? ', or play ' + gateKeeper.name + ' one on one' : '');
+    const orSolo = () => (gateKeeper ? ', or play ' + gateKeeper.name + ' one on one' : ', or check the sign by the gate for a one-on-one game');
     // snaps: the game's views so far, oldest first. est: the game tick the newest is
     // probably at by now. lag: how far behind est they're drawn. late: the furthest est has
     // lately run past the newest view (fading slowly). heard: the newest view whose sounds
@@ -22526,8 +22624,9 @@
     function leave() {
       wsSend({ k: 'stand', t: tb.t });
       sfx('select');
-      gone(rink && tb.view && tb.view.ph === 'play' ? 'You head off the ice. The computer takes your spot.'
-        : gn >= 0 ? 'Good games out there! The ice will be here.' : '');
+      const surface = CHRISTMAS ? 'ice' : 'rink';
+      gone(rink && tb.view && tb.view.ph === 'play' ? 'You head off the ' + surface + '. The computer takes your spot.'
+        : gn >= 0 ? 'Good games out there! The ' + surface + ' will be here.' : '');
     }
     const name = (j) => {
       const w = scene && scene.who[j];
@@ -22552,7 +22651,7 @@
             full: 'Both teams in that game are full now. Have another look at the sign-up sheet' + orSolo() + '.',
             ended: 'That game has finished. Have another look at the sign-up sheet' + orSolo() + '.',
             many: 'The rink is booked solid right now. Try again in a bit' + orSolo() + '.',
-            off: 'Live hockey isn\'t set up on the game server yet.' + (gateKeeper ? ' ' + gateKeeper.name + ' will play you one on one, though.' : ''),
+            off: 'Live hockey isn\'t set up on the game server yet.' + (gateKeeper ? ' ' + gateKeeper.name + ' will play you one on one, though.' : ' Check the sign by the gate for a one-on-one game, though.'),
           }[tb.out] || 'You lost your spot. The connection to the game server dropped.');
           return;
         }
@@ -22647,7 +22746,7 @@
         } else if (sc.gp === 'ready' && sc.ot) msg(['Overtime!', 'Next goal wins']);
         else if (sc.gp === 'ready' && sc.clk === HOCKEY.LENGTH && !sc.fo) {
           // the controls, off to one side so the puck and everyone show at the drop
-          const hints = ['Arrows: skate', 'Space: shoot', 'Hold Space: slapshot', 'X: pass or check'].map((l) => (buttonHints() ? touchHint(l) : l));
+          const hints = [CHRISTMAS ? 'Arrows: skate' : 'Arrows: move', 'Space: shoot', 'Hold Space: slapshot', 'X: pass or check'].map((l) => (buttonHints() ? touchHint(l) : l));
           box(4, 84, 136, 16 + hints.length * 16);
           hints.forEach((l, i) => text(l, 4 + ((136 - l.length * 6) >> 1), 96 + i * 16));
         }
@@ -22657,7 +22756,7 @@
           msg([by === sc.me ? 'You score!' : by >= 0 ? name(by) + ' scores!' : tm === my ? 'Your team scores!' : 'They score!'], 'GOAL!');
         } else if (sc.gp === 'buzzer') msg([sc.sc[0] === sc.sc[1] ? 'Tied: overtime!' : ''], 'TIME!');
         // the controls for someone who's joined a game that's on, out of the way along the bottom
-        if (intro > 0 && v.ph === 'play') { box(0, SH - 34, SW, 18); ctext('Arrows: skate  Space: shoot  X: pass or check', SH - 28); }
+        if (intro > 0 && v.ph === 'play') { box(0, SH - 34, SW, 18); ctext((CHRISTMAS ? 'Arrows: skate' : 'Arrows: move') + '  Space: shoot  X: pass or check', SH - 28); }
         // someone's gone, and the computer's playing them, or someone's joined
         if (left && left.t < 240 && v.ph === 'play') {
           const l = name(left.j) + (left.came ? ' has joined the game.' : ' left. The computer has them.');
@@ -22736,7 +22835,7 @@
   // how far the screen is into the next update (0 to 1), so a snowball can be drawn between them
   let drawAlpha = 0;
   const realPx = (v) => Math.round(v * 2) / 2;
-  const iceAt = (px, py) => tileAt(YARD, Math.round(px / 16), Math.round(py / 16)) === '~';
+  const iceAt = (px, py) => CHRISTMAS && tileAt(YARD, Math.round(px / 16), Math.round(py / 16)) === '~';
   // which of their three pictures someone's on, w through a stride (two steps), or -1 standing still
   const strideFrame = (w) => (w < 0 ? 0 : [1, 0, 2, 0][Math.floor(w * 4) & 3]);
   // The same picture on skates: white boots with steel along the bottom row, wherever there's a
@@ -22969,7 +23068,7 @@
       ctx.save();
       ctx.translate(realPx(fx), realPx(fy - 3));
       ctx.rotate((s.fall || 1) * Math.PI / 2);
-      ctx.drawImage(onSkates(sheet.down[0]), -8, -8);
+      ctx.drawImage(CHRISTMAS ? onSkates(sheet.down[0]) : sheet.down[0], -8, -8);
       ctx.restore();
       for (let i = 0; i < 3; i++) {
         const a = tick / 9 + i * 2.1, sx = realPx(fx + Math.cos(a) * 7), sy = realPx(fy - 11 + Math.sin(a) * 2);
@@ -22982,7 +23081,8 @@
     const f = s.push ? [1, 0, 2, 0][(tick >> 4) & 3] : 0;
     const worn = s.me ? meWorn() : s.look ? s.look.look : null; // (a hockey player's costume stays in the locker room)
     wornBehind(worn, realPx(fx - 8), realPx(fy - 15), dir);
-    ctx.drawImage(onSkates(freed(sheet[dir][f], worn)), realPx(fx - 8), realPx(fy - 15));
+    const bodyImg = freed(sheet[dir][f], worn);
+    ctx.drawImage(CHRISTMAS ? onSkates(bodyImg) : bodyImg, realPx(fx - 8), realPx(fy - 15));
     wornOver(worn, realPx(fx - 8), realPx(fy - 15), dir);
     if (!behind) drawStick(s.stick, s.ang, fx, fy);
   }
@@ -22990,7 +23090,7 @@
   const skaterSheet = (s) => (s.me ? sprites : s.npc ? s.npc.sprites : lookSprites(s.look.look, s.look.xs));
 
   function drawYard() {
-    const lot = lotArt || (lotArt = LotArt.paint(MAPS.floors[YARD]));
+    const lot = lotArt || (lotArt = LotArt.paint(MAPS.floors[YARD], CHRISTMAS));
     // (you're only not P.free for a moment, coming out of the doors)
     const [px, py] = mePx();
     const sc = hockey && hockey.scene();
@@ -23003,7 +23103,7 @@
     viewAt = sc ? null : { floor: YARD, cx, cy, z: zoomed ? zoomed.z : 1, vx: zoomed ? zoomed.vx : 0, vy: zoomed ? zoomed.vy : 0 };
     ctx.drawImage(lot.ground, cx, cy, SW, SH, 0, 0, SW, SH);
     if (sc && lot.gate) ctx.drawImage(lot.gate.img, lot.gate.x - cx, lot.gate.y - cy);
-    if (!sc) snowGround(cx, cy);
+    if (CHRISTMAS && !sc) snowGround(cx, cy);
     drawGlowPix(cx, cy);
     if (!sc) drawWalkMark(cx, cy);
 
@@ -23051,9 +23151,9 @@
       else ctx.drawImage(it.img || it.frames[Math.floor(tick / it.every) % it.frames.length], it.x - cx, it.y - cy);
     }
     drawSweepDust(cx, cy);
-    if (!sc) snowAir(cx, cy);
-    lotLights(lot, cx, cy);
-    snowfall(tick, sc ? 24 : 44, cx, cy);
+    if (CHRISTMAS && !sc) snowAir(cx, cy);
+    if (CHRISTMAS) lotLights(lot, cx, cy);
+    if (CHRISTMAS) snowfall(tick, sc ? 24 : 44, cx, cy);
     // names over other players' heads, and what anyone's saying
     const now = Date.now(), at = zoomOff();
     for (const o of others) {
@@ -23074,7 +23174,7 @@
     };
     if (mp.bubble) overHead(mp.bubble.str, px, py - tagLift(meWorn()));
     for (const [str, x, y] of said) overHead(str, x, y);
-    snowSplat();
+    if (CHRISTMAS) snowSplat();
   }
   // The view goes with the puck more than with you, so you can end up off the screen (or under
   // the scoreboard). Then an arrow in the colour of your ring points at you from just inside the
@@ -24643,6 +24743,10 @@
   function walkable(fi, x, y) {
     const t = tileAt(fi, x, y);
     if (doorShut(fi, x, y) || propAt(fi, x, y)) return false;
+    if (fi === YARD && !CHRISTMAS) {
+      if (rinkSign && x === rinkSign.x && y === rinkSign.y) return false;
+      if (XMAS_YARD_TILES.includes(t)) return true;
+    }
     return WALKABLE.includes(t) || (t === 'C' && curtainOpen === fi) || (t === '$' && !eotm);
   }
 
@@ -24768,6 +24872,7 @@
   function useTile(tx, ty) {
     const t = tileAt(P.floor, tx, ty);
     if (deskPumpkin && P.floor === deskPumpkin.floor && tx === deskPumpkin.x && ty === deskPumpkin.y) { deskPumpkinTalk(); return; }
+    if (deskTree && P.floor === deskTree.floor && tx === deskTree.x && ty === deskTree.y) { deskTreeTalk(); return; }
     if (cup && P.floor === cup.floor && tx === cup.x && ty === cup.y) { cupTalk(); return; }
     if (P.floor === cookies.floor && tx === cookies.x && ty === cookies.y) {
       sfx('select');
@@ -24953,7 +25058,8 @@
   // (see js/lot.js), so you're kept this far from its middle rather than
   // walking in under them.
   const SPRUCE_R = 1.8;
-  const spruces = YARD < 0 ? [] : MAPS.floors[YARD].tiles.flatMap((row, y) => [...row].flatMap((ch, x) => (ch === 'Y' ? [[x, y]] : [])));
+  const spruces = YARD < 0 || !CHRISTMAS ? [] : MAPS.floors[YARD].tiles.flatMap((row, y) => [...row].flatMap((ch, x) => (ch === 'Y' ? [[x, y]] : [])));
+  const onIce = (fi, x, y) => CHRISTMAS && fi === YARD && tileAt(fi, x, y) === '~';
   // Push you back out from under any spruce you've walked into, sliding round it, and give
   // how hard you ran into it (pixels a tick), or 0.
   function offBranches() {
@@ -25017,7 +25123,7 @@
   // somewhere you can go on the way, on the floor you're on (the other bathroom, and its door, aren't)
   function walkOK(x, y, ice) {
     if (!walkable(P.floor, x, y) || tileAt(P.floor, x, y) === 'S' || sideDoorTo(P.floor, x, y)) return false;
-    if (!ice && tileAt(P.floor, x, y) === '~') return false;
+    if (!ice && onIce(P.floor, x, y)) return false;
     if (genderBlock(x, y, 0, 0) || (tileAt(P.floor, x, y) === 'D' && Object.values(DIRS).some(([dx, dy]) => genderBlock(x, y, dx, dy)))) return false;
     return !(P.floor === YARD && spruces.some(([tx, ty]) => Math.hypot(tx - x, ty - y) < SPRUCE_R + 0.05));
   }
@@ -25074,7 +25180,7 @@
     }
     const end = use ? null : [gx, gy];
     // (off the rink if there's any other way, unless that's where you are or where you're going)
-    const iceToo = tileAt(P.floor, P.x, P.y) === '~' || tileAt(P.floor, gx, gy) === '~';
+    const iceToo = onIce(P.floor, P.x, P.y) || onIce(P.floor, gx, gy);
     let m = walkMap(end, avoid, iceToo);
     // (the nearest of tiles you can get to: one off the edge of the map isn't, and nor is one round the other side)
     const best = (tiles) => tiles.filter(([x, y]) => x >= 0 && y >= 0 && x < m.w && y < m.h).map(([x, y]) => y * m.w + x)
@@ -25115,7 +25221,7 @@
     }
     let [tx, ty] = w.path[0], dx = tx - P.fx, dy = ty - P.fy, d = Math.hypot(dx, dy);
     // (skating, you can't stop on the spot, so near enough is near enough)
-    const ice = tileAt(P.floor, P.x, P.y) === '~';
+    const ice = onIce(P.floor, P.x, P.y);
     while (w.path.length > 1 && d < (ice ? 0.5 : 0.15)) { w.path.shift(); [tx, ty] = w.path[0]; dx = tx - P.fx; dy = ty - P.fy; d = Math.hypot(dx, dy); }
     if (w.path.length === 1 && d < (ice ? 0.4 : 0.08)) { walkArrive(); return none; }
     // stuck (somebody's in the way): find a way round them, or after a few goes give up (but not
@@ -25267,7 +25373,7 @@
   // freeStep). The rink's in the way unless you're on it or it's where you're going, as for walkPlan.
   function lineClear(to) {
     const n = Math.max(1, Math.ceil(Math.hypot(to[0] - P.fx, to[1] - P.fy) / 0.1)), R = FREE_R + 0.02, known = new Map();
-    const ice = tileAt(P.floor, P.x, P.y) === '~' || tileAt(P.floor, Math.round(to[0]), Math.round(to[1])) === '~';
+    const ice = onIce(P.floor, P.x, P.y) || onIce(P.floor, Math.round(to[0]), Math.round(to[1]));
     // (each tile your corners go over: true to go on, false in the way, 'out' a door outside)
     const ok = (x, y) => {
       const k = x + ',' + y;
@@ -25312,14 +25418,14 @@
     // stopping to do something
     const act = pressed.has('start') ? openStartMenu : pressed.has('map') ? () => { sfx('menu'); ui.push(MapView()); } : pressed.has('a') ? interact : null;
     if (act) { P.vx = P.vy = 0; P.glide = false; walkTo = mouseHold = null; act(); return; }
-    // B throws a snowball the way you're facing (snowTick lets it go)
-    if (P.floor === YARD && pressed.has('b') && !P.throwing) P.throwing = { t: tick, a: P.face };
+    // B throws a snowball the way you're facing at Christmas (snowTick lets it go)
+    if (CHRISTMAS && P.floor === YARD && pressed.has('b') && !P.throwing) P.throwing = { t: tick, a: P.face };
     let { x: ix, y: iy } = steer();
     if (ix || iy) walkTo = mouseHold = null; // (a key, or the stick, takes over from the mouse)
     else if (walkTo) ({ x: ix, y: iy } = walkStep());
     const push = Math.hypot(ix, iy);
     if (push > 1) { ix /= push; iy /= push; }
-    const pushing = push > 0.05, ice = tileAt(P.floor, P.x, P.y) === '~', s = Math.hypot(P.vx, P.vy);
+    const pushing = push > 0.05, ice = onIce(P.floor, P.x, P.y), s = Math.hypot(P.vx, P.vy);
     if (pushing) { P.face = Math.atan2(ix, iy); P.dir = wayOf(ix, iy); }
     if (!ice) {
       // on foot you get going, and stop, almost at once
@@ -25406,7 +25512,7 @@
       if (mode === 'play') { mouseTo(MODE_MOUSE.play); worldHold(); }
       updatePlayer();
       updateNpcs();
-      if (mode === 'play' && P.floor === YARD) snowTick();
+      if (CHRISTMAS && mode === 'play' && P.floor === YARD) snowTick();
     }
     if (mode === 'play' && !fade) ringPhone();
     mpUpdate();
@@ -26902,6 +27008,7 @@
       for (const e of easels[P.floor]) drawEaselAt(e.x * 16 - cx, e.y * 16 - cy);
     if (cookies.floor === P.floor) drawCookiesAt(cookies.x * 16 - cx, cookies.y * 16 - cy);
     if (deskPumpkin && deskPumpkin.floor === P.floor) drawPumpkinAt(deskPumpkin.x * 16 - cx + 3, deskPumpkin.y * 16 - cy + 1, true);
+    if (deskTree && deskTree.floor === P.floor) drawDeskTreeAt(deskTree.x * 16 - cx + 3, deskTree.y * 16 - cy - 1);
     if (!stapler.found && stapler.floor === P.floor) drawStaplerAt(stapler.x * 16 - cx, stapler.y * 16 - cy);
     for (const k of portals[P.floor]) {
       const x = k.x * 16 - cx, y = k.y * 16 - cy;
@@ -27177,8 +27284,8 @@
     // &plant=1 wakes you up in the Kingston plant; &phone=1 stands you at Eugene's phone,
     // and &call=1 answers it
     if (q.has('plant')) placePlayer(MAPS.plant.floor, MAPS.plant.x, MAPS.plant.y, MAPS.plant.dir);
-    // &yard=1 stands you outside the parking lot's doors (at Christmas, or with &christmas=1)
-    if (q.has('yard') && CHRISTMAS) placePlayer(YARD, MAPS.yard.x, MAPS.yard.y + 1, 'down');
+    // &yard=1 stands you outside the parking lot's doors
+    if (q.has('yard') && MAPS.yard) placePlayer(YARD, MAPS.yard.x, MAPS.yard.y + 1, 'down');
     if ((q.has('phone') || q.has('call')) && phone) placePlayer(phone.floor, ...phoneSpot());
     // &lair=1 stands you in your Secret Lair, just inside its doorway, or with &x=&y= there (&lair=all:
     // with every piece yours, for this visit), and &decorate=1 opens DECORATE there

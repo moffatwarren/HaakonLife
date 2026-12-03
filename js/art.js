@@ -7952,16 +7952,23 @@ window.Art = (function () {
   }
 
   // Tiny overview map (1 pixel per tile) for the MAP screen.
-  function renderMini(floor) {
+  function renderMini(floor, christmas = true) {
     const H = floor.tiles.length, W = floor.tiles[0].length;
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d'), img = ctx.createImageData(W, H), pal = palette();
+    let lotX1 = 0, lotY1 = 0, wallH = 0;
+    if (floor.outdoor && !christmas) {
+      while (wallH < H && floor.tiles[wallH][0] === '#') wallH++;
+      for (let y = wallH + 1; y < H; y++)
+        for (let x = 0; x < W; x++) if (floor.tiles[y][x] === ',') { if (x > lotX1) lotX1 = x; if (y > lotY1) lotY1 = y; }
+    }
     for (let y = 0; y < H; y++)
       for (let x = 0; x < W; x++) {
-        const t = floor.tiles[y][x];
-        const out = floor.outdoor ? ' .,~'.indexOf(t) : -1; // the parking lot's woods, snow, lot and ice
-        const c = out >= 0 ? 'eWGi'[out] : t === ' ' ? 'w' : t === '#' ? 'k' : t === 'S' || t === 'E' ? 'r' : t === 'X' ? 'u' : '.,:_;-D$'.includes(t) ? 'G' : 'g';
+        let t = floor.tiles[y][x];
+        if (floor.outdoor && !christmas && 'hsYfbw*'.includes(t)) t = t === '*' && x <= lotX1 && y <= lotY1 ? ',' : '.';
+        const out = floor.outdoor ? ' .,~'.indexOf(t) : -1; // the parking lot's woods, snow/grass, lot and ice/concrete
+        const c = out >= 0 ? (christmas ? 'eWGi' : 'eEGW')[out] : t === ' ' ? 'w' : t === '#' ? 'k' : t === 'S' || t === 'E' ? 'r' : t === 'X' ? 'u' : '.,:_;-D$'.includes(t) ? 'G' : 'g';
         const rgb = pal[c], i = (y * W + x) * 4;
         img.data[i] = rgb[0]; img.data[i + 1] = rgb[1]; img.data[i + 2] = rgb[2]; img.data[i + 3] = 255;
       }

@@ -264,9 +264,9 @@ Walk up to these and press A:
   coworkers on one of five tracks, or live against other players; see **Haakon Grand Prix** below
 - **Haakon Brawl** (the blue arcade cabinet beside it): a fighting game on a stage you can be knocked off. Take on
   coworkers one after another in the gauntlet, or fight other players live; see **Haakon Brawl** below
-- **Hockey** (the parking lot's rink, at Christmas): one on one against a coworker, or live against other players; see Christmas below
+- **Hockey** (the parking lot's rink): one on one against a coworker (at Christmas, from whoever's minding the gate; the rest of the year, from a small sign beside the gate), or live against other players at the sign-up booth; see Christmas below
 - **Humbug Sweeper** (any office computer, from Christmas 2026 on): clear a field of snow, in one of three sizes, without digging up a humbug, against the clock, and never having to guess; see Christmas below
-- **Winter games** (around the parking lot, at Christmas): chopping wood, toasting marshmallows, decorating the big spruce, building a snowman, working the hot chocolate stand and a snowball fight; see Christmas below
+- **Winter games** (around the parking lot at Christmas, or from the small Christmas tree on the reception desk the rest of the year): chopping wood, toasting marshmallows, decorating the big spruce, building a snowman, working the hot chocolate stand and a snowball fight; see Christmas below
 - **Forklift** (Kingston plant, in the warehouse): Forklift Rush. The truck at the dock
   calls for one kind of pallet at a time (fan, coil, damper or motor); drive the forks
   into it to pick it up, and into the trailer to load it (or into an empty rack bay to
@@ -2320,15 +2320,33 @@ From November 27 to December 31 (by your device's date) the office does Christma
   you've joined. After the final score,
   everyone still there goes back to the lobby, on the same teams, for another.
 
+The rest of the year (outside November 27 to December 31):
+
+- A **small Christmas tree** sits on the right end of the reception desk (opposite Halloween's
+  jack-o'-lantern). Press A on it to pick any of the six winter games (wood chopping,
+  marshmallows, deck the spruce, snowman, hot chocolate stand or snowball fight), each with
+  a little picture beside its name (`WINTER_ICONS`). The scores go on the same leaderboards.
+- The **parking lot** stays open through the fitness room's side doors, but all the snow,
+  falling snow, snowballs, snow angels, Christmas lights, wreaths, Christmas props (hot
+  chocolate stand, snowman, big spruce, fire pit, benches, woodpile and snowbanks), coworkers
+  and critters are gone: it's green grass, clean cars and green pines, with the office tune
+  playing.
+- The rink is a **concrete hockey rink** ("Hockey Rink") rather than ice: walking onto it
+  walks normally without skates or gliding. The **sign-up booth** beside the gate still starts
+  live multiplayer hockey, and a **small sign** beside the gate starts a one-on-one hockey
+  game against a coworker.
+
 The parking lot is painted by `js/lot.js`, in the same pixels as the office: 16 to a tile
 (32 at double resolution), a 2-pixel outline round everything and the light from the top
 left. It's laid out from the Parking Lot's rows in `js/maps.js`, so moving a car or a lamp
 post there moves it here too. It's all painted once, the first time you go out. Everything
-lying flat or no taller than its own tiles goes on one big picture (the snow, the asphalt,
-the office, the rink, the cars), and anything you can walk behind (the lamp posts, the
-trees, the snowman, the hot chocolate stand, the flames) is a picture of its own that
-`drawYard` in `js/game.js` sorts in with the people by where their feet are. It's always
-dusk out there, with the windows, lamps and strings of lights all on, and snow coming down.
+lying flat or no taller than its own tiles goes on one big picture (the snow or grass, the
+asphalt, the office, the rink, the cars), and anything you can walk behind (the lamp posts,
+the trees, the sign-up booth, and at Christmas the snowman, the hot chocolate stand and the
+flames, or the small 1v1 sign the rest of the year) is a picture of its own that `drawYard`
+in `js/game.js` sorts in with the people by where their feet are. At Christmas it's dusk out
+there, with the windows, lamps and strings of lights all on, and snow coming down; the rest
+of the year it's daylight, with green grass and a concrete rink.
 
 Everyone is drawn with the same sprites as in the office, each placed from where they
 really are, to the nearest real pixel, and on the ice they're on skates (`onSkates` paints white boots and steel over their feet). Coworkers
@@ -2373,8 +2391,9 @@ nothing gets saved for real, and you're in the `test` world, away from live play
 **Christmas outside its dates**
 
 - `index.html#christmas=1`: the whole game with Christmas switched on.
-- `index.html#play&christmas=1&yard=1`: start outside the parking lot's doors.
-- `#christmas=0` switches it off during the holidays.
+- `index.html#play&yard=1`: start outside the parking lot's doors (add `&christmas=1` or `&christmas=0` to pick the season).
+- `#christmas=0` switches it off during the holidays (puts the small Christmas tree on the
+  reception desk and turns the parking lot into its year-round concrete-rink version).
 - Add `&champion=Ada` to make the Christmas Cup's season over with Ada as its champion (add
   `&name=Ada` to be Ada, and you're told you've won and offered the humbug antlers and the
   Sweeper, for this visit only; any other name sees the banner instead).

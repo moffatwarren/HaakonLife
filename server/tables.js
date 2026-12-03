@@ -42,8 +42,11 @@ export class Table {
     const run = () => {
       for (let k = 0; k < 4 && !this.closed && performance.now() >= next; k++) { this.step(); next += ms; }
       if (this.closed) return; // (put away by that tick)
-      if (performance.now() >= next) next = performance.now() + ms; // too far behind to catch up
-      this.timer = setTimeout(run, next - performance.now());
+      // (the time read once: read again, it could be a hair past next by then, which makes the
+      // wait below a tiny bit less than zero, and Node warns about that in the log)
+      const now = performance.now();
+      if (now >= next) next = now + ms; // too far behind to catch up
+      this.timer = setTimeout(run, next - now);
     };
     this.timer = setTimeout(run, ms);
   }
