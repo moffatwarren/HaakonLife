@@ -4886,8 +4886,9 @@
     snake: { title: 'SNAKE' }, galaxy: { title: 'GALAXY GUARD' }, pong: { title: 'BEAT THE TV AT PONG', unit: times, count: true }, chess: { title: 'CHESS CHECKMATES', unit: times, count: true }, checkers: { title: 'CHECKERS WINS', unit: times, count: true }, parts: { title: 'PARTS SORTING' }, cable: { title: 'CABLE TIDY' },
     engrave: { title: 'ENGRAVER', unit: '%' }, ball: { title: 'EXERCISE BALL', unit: 's' },
     desk: { title: 'FRONT DESK' }, jam: { title: 'PAPER JAM' }, laundry: { title: 'LAUNDRY' },
-    forms: { title: 'JHONNA\'S FORMS' }, trophy: { title: 'NATHAN\'S TROPHIES' }, legolines: { title: 'JOE\'S BRICK BATTLE' },
-    legosolo: { title: 'LEGO BUILDING', unit: ' lines' },
+    forms: { title: 'JHONNA\'S FORMS' }, trophy: { title: 'NATHAN\'S TROPHIES' }, brickpts: { title: 'JOE\'S BRICK BATTLE' },
+    // (the old `legolines` and `legosolo` boards counted lines, before there were points for them)
+    legopts: { title: 'LEGO BUILDING' },
     // Jenn's Cookie Showdown: the most cookies you've eaten before Nik or Dmitriy got ahead of you
     cookies: { title: 'COOKIE SHOWDOWN', unit: (n) => n + (n === 1 ? ' cookie' : ' cookies') },
     // These six once had a most you could score, so the best players all tied on it: the old
@@ -5202,8 +5203,8 @@
     ['OFFICE', ['coffee', 'cookies', 'toss', 'lunch', 'candy', 'stack', 'simon', 'desk', 'jam', 'filter']],
     ['FITNESS ROOM', ['punch5', 'squat', 'run', 'pullreps', 'ball', 'laundry']],
     ['SCREENS AND CODY\'S CASINO', ['pong', 'snake', 'galaxy', 'brawl', 'poker', 'pokerlive', 'blackjack', 'slots']],
-    ['BOARDROOM AND 2ND FLOOR', ['fan', 'coil', 'damper', 'parts', 'cable', 'cprpts', 'engrave', 'golf9', 'legosolo']],
-    ['COWORKERS AND DOGS', ['dark', 'dancepts', 'trophy', 'forms', 'wokpieces', 'carrotpts', 'legolines', 'catchrun']],
+    ['BOARDROOM AND 2ND FLOOR', ['fan', 'coil', 'damper', 'parts', 'cable', 'cprpts', 'engrave', 'golf9', 'legopts']],
+    ['COWORKERS AND DOGS', ['dark', 'dancepts', 'trophy', 'forms', 'wokpieces', 'carrotpts', 'brickpts', 'catchrun']],
     ['BOARD AND CARD GAMES', ['chess', 'checkers', 'cards', 'cardwins']],
     ['HAAKON GRAND PRIX', ['racelake', 'racemaple', 'racesnow', 'raceprairie', 'raceplant']],
     ['KINGSTON PLANT', ['forklift', 'paint']],
@@ -13462,8 +13463,11 @@
   // ---------- Joe's Lego brick battle: falling-brick puzzle, you against Joe ----------
   // Both of you get the same bricks in the same order. Fill a row to clear it; clear
   // two or more at once and grey bricks push up from the bottom of Joe's baseplate
-  // (2 rows -> 1, 3 -> 2, 4 -> 4), and his clears do the same to you. Whoever's bricks
-  // reach the top first loses. The bricks fall faster every 15 seconds.
+  // (2 rows -> 1, 3 -> 2, 4 -> 4, and twice the rows up to 4 with a T-spin), and his clears do
+  // the same to you. Whoever's bricks reach the top first loses. The bricks fall faster every 15
+  // seconds. Up turns, A drops, B holds a brick for later, and START is the menu.
+  // Points, turning and T-spins go by the usual modern rules for falling bricks (tetris.wiki's
+  // Scoring, Super Rotation System and T-Spin pages): see KICKS, spinOf and scoreClear.
   // LegoGame(true) is the shelf's game: no Joe, one baseplate, and you clear as many rows as you can.
   // LegoGame(false, vs) is against another player (see "other players"): the same bricks in
   // the same order from the match's shared random numbers. Each of you plays your own
@@ -13493,7 +13497,23 @@
       Z: ['#d02818', '#f07858', '#8a1a10'], J: ['#1e5ac8', '#6890e0', '#123c88'],
       L: ['#f08a20', '#f8c070', '#a85a10'], G: ['#9aa0a8', '#c8ccd8', '#60646c'],
     };
-    const SEND = [0, 0, 1, 2, 4];
+    const SEND = [0, 0, 1, 2, 4], SPIN_SEND = [0, 2, 4, 4];
+    // Where a brick tries to go as it turns (clockwise, from each rotation), the first that fits:
+    // [right, down] from where it is. The last one is a big jump, which always makes a full T-spin.
+    const KICKS = [
+      [[0, 0], [-1, 0], [-1, -1], [0, 2], [-1, 2]], [[0, 0], [1, 0], [1, 1], [0, -2], [1, -2]],
+      [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]], [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]],
+    ];
+    const I_KICKS = [
+      [[0, 0], [-2, 0], [1, 0], [-2, 1], [1, -2]], [[0, 0], [-1, 0], [2, 0], [-1, -2], [2, 1]],
+      [[0, 0], [2, 0], [-1, 0], [2, -1], [-1, 2]], [[0, 0], [1, 0], [-2, 0], [1, 2], [-2, -1]],
+    ];
+    // points for clearing 0 to 4 rows, times the speed you're at: plainly, with a small T-spin, with
+    // a T-spin, and extra if it leaves the baseplate empty
+    const CLEAR = [0, 100, 300, 500, 800], MINI = [100, 200, 400], SPIN = [400, 800, 1200, 1600], EMPTY = [0, 800, 1200, 1800, 2000];
+    const ROWS_NAME = ['', 'SINGLE', 'DOUBLE', 'TRIPLE', 'QUADRUPLE'];
+    const CALM = 40; // ticks more than usual before the score can be put away, since Space is also what drops a brick
+    const LOCK = 30, RESETS = 15; // ticks a brick sits before it sticks, and how often moving it starts that again
     const foe = vs ? vs.name : 'Joe';
     const joe = vs ? vs.sprites : spritesFor('Joe');
     // one shared bag of pieces, so neither of you gets luckier bricks
@@ -13538,11 +13558,13 @@
     const players = (solo ? [0] : [0, 1]).map((i) => ({
       ai: i === 1, board: empty(), cur: null, next: 0, fall: 0, lockT: 0, das: 0,
       clearing: null, pending: 0, lines: 0, sent: 0, dead: false, plan: null, wait: 0, dropping: false,
+      hold: null, canHold: true, low: 0, resets: 0, turned: 0, // (turned: 1 if turning is the last thing it did, 2 by a big jump)
+      score: 0, combo: -1, b2b: false, pop: null,
     }));
     const [you, them] = players;
     // against a player, only your own baseplate is played here; theirs is what they last sent
     const mine = vs ? [you] : players;
-    let state = 'ready', t = 0, frames = 0, record = false, won = false;
+    let state = 'ready', t = 0, frames = 0, record = false, won = false, menu = -1;
     let sentPic = '', picT = 0;
     const gravity = () => Math.max(6, 42 - Math.floor(frames / 900) * 4);
     const level = () => 1 + Math.min(9, Math.floor(frames / 900));
@@ -13566,27 +13588,80 @@
         p.pending = 0;
         sfx('bump');
       }
-      const k = piece(p.next++);
+      p.canHold = true;
+      enter(p, piece(p.next++));
+    }
+    // a brick comes in at the top
+    function enter(p, k) {
       p.cur = { k, r: 0, x: k === 'O' ? 4 : 3, y: 0 };
-      p.fall = 0; p.lockT = 0; p.dropping = false; p.plan = null; p.wait = 0;
+      p.fall = 0; p.lockT = 0; p.low = 0; p.resets = 0; p.turned = 0;
+      p.dropping = false; p.plan = null; p.wait = 0;
       if (p.dead || !fits(p.board, k, 0, p.cur.x, p.cur.y)) { p.dead = true; p.cur = null; }
+    }
+    // put the brick by for later, for the one put by before (or the next one), once a brick
+    function holdIt(p) {
+      if (!p.canHold) return false;
+      const k = p.hold || piece(p.next++);
+      p.hold = p.cur.k; p.canHold = false;
+      enter(p, k);
+      return true;
+    }
+    // Moving or turning a brick that's sitting on something gives it a bit longer before it
+    // sticks, so you can slide and spin it in. A row further down, it has all of them again.
+    function touched(p) {
+      if (p.lockT && p.resets < RESETS) { p.lockT = 0; p.resets++; }
     }
     function move(p, dx, dy) {
       const c = p.cur;
       if (!c || !fits(p.board, c.k, c.r, c.x + dx, c.y + dy)) return false;
-      c.x += dx; c.y += dy;
+      c.x += dx; c.y += dy; p.turned = 0;
+      if (dx) touched(p);
+      else if (c.y > p.low) { p.low = c.y; p.lockT = 0; p.resets = 0; }
       return true;
     }
     function rotate(p) {
-      const c = p.cur, r = (c.r + 1) % 4;
-      // nudge it off a wall or another brick if it won't turn where it is
-      for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [-2, 0], [2, 0], [0, -1]]) {
-        if (fits(p.board, c.k, r, c.x + dx, c.y + dy)) { c.r = r; c.x += dx; c.y += dy; return true; }
-      }
-      return false;
+      const c = p.cur, r = (c.r + 1) % 4, kicks = c.k === 'O' ? [[0, 0]] : (c.k === 'I' ? I_KICKS : KICKS)[c.r];
+      const i = kicks.findIndex(([dx, dy]) => fits(p.board, c.k, r, c.x + dx, c.y + dy));
+      if (i < 0) return false;
+      c.r = r; c.x += kicks[i][0]; c.y += kicks[i][1];
+      p.turned = i === 4 ? 2 : 1;
+      touched(p);
+      return true;
+    }
+    // A T-spin: a T that was turned into place, with at least three of the four corners round its
+    // middle taken (walls and the floor count). It's only a small one ('mini') if one of the two
+    // beside its point is free, unless it got there by the big jump. '' if it isn't one.
+    function spinOf(p) {
+      const c = p.cur;
+      if (c.k !== 'T' || !p.turned) return '';
+      const at = (dx, dy) => {
+        const x = c.x + dx, y = c.y + dy;
+        return x < 0 || x >= COLS || y >= ROWS || (y >= 0 && !!p.board[y][x]) ? 1 : 0;
+      };
+      const ring = [at(0, 0), at(2, 0), at(2, 2), at(0, 2)]; // clockwise: the two beside its point are r and r + 1
+      if (ring[0] + ring[1] + ring[2] + ring[3] < 3) return '';
+      return p.turned === 2 || (ring[c.r] && ring[(c.r + 1) % 4]) ? 'spin' : 'mini';
+    }
+    // The points for a brick that's just stuck: n rows cleared, spin as spinOf has it, and whether
+    // that empties the baseplate. Four rows or a T-spin that clears something is worth half as much
+    // again straight after another one (only a plain 1, 2 or 3 rows breaks that up), and each clear
+    // in a row after the first adds 50 more than the last.
+    function scoreClear(p, n, spin, empty) {
+      const lv = level(), hard = n === 4 || (spin && n > 0), back = hard && p.b2b;
+      let pts = (spin === 'spin' ? SPIN : spin ? MINI : CLEAR)[n] * lv;
+      if (back) pts = Math.floor(pts * 1.5);
+      if (n) p.b2b = !!hard;
+      p.combo = n ? p.combo + 1 : -1;
+      if (p.combo > 0) pts += 50 * p.combo * lv;
+      if (empty) pts += (back && n === 4 ? 3200 : EMPTY[n]) * lv;
+      if (!pts) return;
+      p.score += pts;
+      const what = spin ? (spin === 'mini' ? 'MINI ' : '') + 'T-SPIN' : ROWS_NAME[n];
+      const also = [spin ? ROWS_NAME[n] : '', empty ? 'ALL CLEAR!' : '', back ? 'BACK TO BACK' : '', p.combo > 0 ? 'COMBO ' + p.combo : ''].filter(Boolean);
+      p.pop = { lines: [what, ...also.slice(0, 2)].concat(vs ? [] : '+' + pts), t: 0 }; // (points only count where there's a board)
     }
     function lock(p) {
-      const c = p.cur;
+      const c = p.cur, spin = spinOf(p);
       for (const [cx, cy] of ROTS[c.k][c.r]) {
         if (c.y + cy < 0) p.dead = true;
         else p.board[c.y + cy][c.x + cx] = c.k;
@@ -13595,19 +13670,21 @@
       if (p.dead) return;
       const rows = [];
       p.board.forEach((row, y) => { if (row.every((x) => x)) rows.push(y); });
-      if (!rows.length) { if (!p.ai) sfx('blip'); spawn(p); return; }
+      scoreClear(p, rows.length, spin, rows.length > 0 && p.board.every((row, y) => rows.includes(y) || row.every((x) => !x)));
+      if (!rows.length) { if (!p.ai) sfx(spin ? 'cup' : 'blip'); spawn(p); return; }
       p.clearing = { rows, t: 0 };
       p.lines += rows.length;
       if (!solo) {
-        let send = SEND[rows.length];
+        let send = (spin === 'spin' ? SPIN_SEND : SEND)[rows.length];
         const cancel = Math.min(send, p.pending);
         p.pending -= cancel; send -= cancel;
         if (vs) { if (send) vs.send({ e: 'g', c: send }); } else (p === you ? them : you).pending += send;
         p.sent += send;
       }
-      sfx(rows.length >= 2 ? 'cup' : 'blip', true);
+      sfx(rows.length >= 2 || spin ? 'cup' : 'blip', true);
     }
-    function drop(p) { while (move(p, 0, 1)); lock(p); }
+    // straight down: 2 points a row (it's 1 for each row you hold Down for)
+    function drop(p) { while (move(p, 0, 1)) p.score += 2; lock(p); }
 
     // Joe weighs up every landing spot for his brick: low, flat and no gaps
     // underneath. He doesn't always pick the best one.
@@ -13666,30 +13743,38 @@
       let soft = false;
       if (p.ai) { joeThink(p); soft = p.dropping; }
       else {
-        if (pressed.has('a')) { if (rotate(p)) sfx('select'); }
-        if (pressed.has('up')) { drop(p); return; }
-        for (const d of ['left', 'right']) {
+        const on = menu < 0; // (with the menu up, the keys are for that)
+        if (on && pressed.has('b') && holdIt(p)) { sfx('select'); return; }
+        if (on && pressed.has('up') && rotate(p)) sfx('select');
+        if (on && pressed.has('a')) { drop(p); return; }
+        if (on) for (const d of ['left', 'right']) {
           if (pressed.has(d)) { move(p, d === 'left' ? -1 : 1, 0); p.das = 0; }
           else if (held[d] && ++p.das >= 12 && (p.das - 12) % 3 === 0) move(p, d === 'left' ? -1 : 1, 0);
         }
-        soft = held.down;
+        soft = on && held.down;
       }
       const c = p.cur;
       if (!fits(p.board, c.k, c.r, c.x, c.y + 1)) {
-        if (++p.lockT >= (soft ? 4 : 30)) lock(p);
+        // (holding Down doesn't make yours stick any sooner, so you can still turn it under something)
+        if (++p.lockT >= (soft && p.ai ? 4 : LOCK)) lock(p);
         return;
       }
-      p.lockT = 0;
-      if (++p.fall >= (soft ? Math.min(2, gravity()) : gravity())) { p.fall = 0; move(p, 0, 1); }
+      if (++p.fall >= (soft ? Math.min(2, gravity()) : gravity())) { p.fall = 0; if (move(p, 0, 1) && soft) p.score++; }
     }
 
     function finish() {
-      state = 'done'; t = 0;
-      if (solo) { record = saveBest('legosolo', you.lines); sfx('buzz'); return; }
+      state = 'done'; t = 0; menu = -1;
+      if (solo) {
+        // (Linda's list and the lair's giant brick go by rows, as the board used to)
+        questNote('legosolo', you.lines);
+        if (you.lines > getBest('legosolo')) store.set('best.legosolo', you.lines);
+        record = saveBest('legopts', you.score); sfx('buzz');
+        return;
+      }
       won = them.dead && !you.dead;
       if (vs) { if (you.dead) vs.send({ e: 'x' }); sfx(won ? 'cup' : 'buzz'); return; }
       questNote('lego', won ? 1 : 0);
-      record = saveBest('legolines', you.lines);
+      record = saveBest('brickpts', you.score);
       sfx(won ? 'cup' : 'buzz');
     }
 
@@ -13716,17 +13801,25 @@
       }
     }
 
+    const HINTS = ['Up: turn', 'Space: drop', 'X: hold', 'Enter: menu'];
+    function drawMenu() {
+      if (menu < 0) return;
+      box(96, 92, 128, 40);
+      ['KEEP BUILDING', 'GIVE UP'].forEach((o, i) => { text(o, 118, 100 + i * 16); if (i === menu) text('>', 110, 100 + i * 16); });
+    }
+
     mine.forEach(spawn);
     const self = {
-      music: 'lego', doing: solo ? 'lego' : 'bricks',
+      music: 'lego', doing: solo ? 'lego' : 'bricks', escStart: true, // (B holds a brick: Esc brings up the menu)
       update() {
         t++;
+        const any = pressed.has('a') || pressed.has('b') || pressed.has('start');
         if (vs) {
           for (let m; (m = vs.take());) hear(m);
           if (vs.gone && state !== 'done' && state !== 'gone') { state = 'gone'; t = 0; }
           if (state === 'done' && you.dead && t % 90 === 89) vs.send({ e: 'x' }); // (in case it went astray)
           if (state === 'gone' || state === 'done') {
-            if (t > 30 && (pressed.has('a') || pressed.has('b'))) {
+            if (t > 30 + CALM && any) {
               remove(self); vs.end();
               say(state === 'gone' ? whoLeft(vs, foe, ' has gone.') + ' Nobody wins this one.'
                 : won ? 'You beat ' + foe + ' at the brick battle!' : foe + ' beat you at the brick battle.');
@@ -13736,23 +13829,33 @@
         }
         if (state === 'ready') { if (t > 75) { state = 'play'; t = 0; } return; }
         if (state === 'done') {
-          if (t > 30 && (pressed.has('a') || pressed.has('b'))) {
+          if (t > 30 + CALM && any) {
             remove(self);
-            if (solo) { say('You cleared ' + you.lines + (you.lines === 1 ? ' line' : ' lines') + ' in ' + secs() + ' seconds.' + (record ? ' A new record!' : '') + ' You put every brick back exactly where Joe had it. Probably.'); return; }
+            if (solo) { say('You scored ' + you.score + ', with ' + you.lines + (you.lines === 1 ? ' line' : ' lines') + ' in ' + secs() + ' seconds.' + (record ? ' A new record!' : '') + ' You put every brick back exactly where Joe had it. Probably.'); return; }
             say(won ? 'Joe: "My bricks! My beautiful bricks!" He bows to the new master builder.'
               : 'Joe: "Still the master builder!" He snaps another brick onto his tower.');
           }
           return;
         }
-        if (pressed.has('b')) {
-          remove(self);
-          if (vs) { vs.end(); say('You knock your bricks over and walk away.'); return; }
-          say(solo ? 'You tip the bricks back into the tub before Joe notices.' : 'Joe: "Ha! Knew you would crack." He starts sorting his bricks by colour.');
-          return;
-        }
+        // the menu: the game stops for it, unless it's against another player (shut: it's just been
+        // put away, but the keys stay the menu's for the rest of this tick)
+        const shut = menu >= 0 && any;
+        if (menu >= 0) {
+          if (pressed.has('up') || pressed.has('down')) { menu = 1 - menu; sfx('select'); }
+          if (pressed.has('a') && menu === 1) {
+            remove(self);
+            if (vs) { vs.end(); say('You knock your bricks over and walk away.'); return; }
+            say(solo ? 'You tip the bricks back into the tub before Joe notices.' : 'Joe: "Ha! Knew you would crack." He starts sorting his bricks by colour.');
+            return;
+          }
+          if (any) sfx('select');
+        } else if (pressed.has('start')) { menu = 0; sfx('menu'); }
+        if (menu >= 0 && !vs) { if (shut) menu = -1; return; }
         frames++;
         if (solo && ++rise >= riseEvery()) { rise = 0; you.pending++; }
         mine.forEach(step);
+        if (shut) menu = -1;
+        for (const p of players) if (p.pop && ++p.pop.t > 100) p.pop = null;
         // send your baseplate when it's changed, at most ten times a second
         if (vs && ++picT >= 6) {
           const pic = picture(), key = JSON.stringify(pic);
@@ -13763,7 +13866,7 @@
       draw() {
         box(0, 0, SW, SH);
         text(solo ? 'Lego Building' : 'Lego Brick Battle', 16, 10);
-        const b = 'Best ' + getBest(solo ? 'legosolo' : 'legolines') + ' lines';
+        const b = 'Best ' + getBest(solo ? 'legopts' : 'brickpts');
         if (!vs) text(b, SW - 16 - b.length * 6, 10);
         const brick = (x, y, k, s, alpha) => {
           ctx.globalAlpha = alpha || 1;
@@ -13778,13 +13881,14 @@
           // the baseplate, studs and all
           ctx.fillStyle = col.dark; ctx.fillRect(X - 2, BY - 2, COLS * C + 4, ROWS * C + 4);
           fine(X - 2, BY - 2, COLS * C + 4, 0.5, '#585868'); fine(X - 2, BY - 2, 0.5, ROWS * C + 4, '#585868'); ctx.drawImage(finePlate(i), X, BY);
-          p.board.forEach((row, y) => row.forEach((k, x) => {
+          const stopped = menu >= 0 && !vs; // (the bricks are out of sight while the game's stopped, so you can't plan ahead)
+          if (!stopped) p.board.forEach((row, y) => row.forEach((k, x) => {
             if (!k) return;
             if (p.clearing && p.clearing.rows.includes(y) && (p.clearing.t >> 1) & 1) {
               ctx.fillStyle = '#f8f8f8'; ctx.fillRect(X + x * C, BY + y * C, C, C);
             } else brick(X + x * C, BY + y * C, k, C);
           }));
-          if (p.cur) {
+          if (p.cur && !stopped) {
             const c = p.cur;
             if (p === you) { // where your brick will land
               let gy = c.y;
@@ -13800,14 +13904,19 @@
             ctx.fillRect(mx, BY + ROWS * C - h, 4, h);
             fine(mx, BY + ROWS * C - h, 1, h, 'rgba(255,255,255,0.35)'); fine(mx + 3, BY + ROWS * C - h, 1, h, 'rgba(0,0,0,0.2)'); for (let n = C; n < h; n += C) fine(mx, BY + ROWS * C - n, 4, 0.5, 'rgba(0,0,0,0.3)');
           }
-          // next brick, in the middle
-          const NX = solo ? 40 : i ? 164 : 118, NY = 54;
-          ctx.fillStyle = col.dark; ring(NX, NY, 38, 30);
-          fine(NX + 1, NY + 1, 36, 28, '#eceef4'); fine(NX + 1, NY + 1, 36, 1, '#c8ccd8'); fine(NX + 1, NY + 2, 0.5, 27, '#c8ccd8');
-          const k = piece(p.next), cells = ROTS[k][0];
-          const w = Math.max(...cells.map((q) => q[0])) + 1, hgt = Math.max(...cells.map((q) => q[1])) + 1;
-          const ox = NX + ((38 - w * 7) >> 1), oy = NY + ((30 - hgt * 7) >> 1) - (k === 'I' ? 3 : 0);
-          for (const [cx, cy] of cells) brick(ox + cx * 7, oy + cy * 7, k, 7);
+          // next brick, in the middle, and the one you're holding under it (faded until you can swap it again)
+          const slot = (NX, NY, k, alpha) => {
+            ctx.fillStyle = col.dark; ring(NX, NY, 38, 30);
+            fine(NX + 1, NY + 1, 36, 28, '#eceef4'); fine(NX + 1, NY + 1, 36, 1, '#c8ccd8'); fine(NX + 1, NY + 2, 0.5, 27, '#c8ccd8');
+            if (!k || stopped) return;
+            const cells = ROTS[k][0];
+            const w = Math.max(...cells.map((q) => q[0])) + 1, hgt = Math.max(...cells.map((q) => q[1])) + 1;
+            const ox = NX + ((38 - w * 7) >> 1), oy = NY + ((30 - hgt * 7) >> 1) - (k === 'I' ? 3 : 0);
+            for (const [cx, cy] of cells) brick(ox + cx * 7, oy + cy * 7, k, 7, alpha);
+          };
+          const NX = solo ? 40 : i ? 164 : 118;
+          slot(NX, 54, piece(p.next));
+          if (p === you) { slot(NX, 104, p.hold, p.canHold ? 1 : 0.4); text('HOLD', NX + 7, 92); }
           if (p.dead && state === 'done') {
             box(X + 5, BY + 140, COLS * C - 10, 22);
             text('TOPPED', X + 27, BY + 148);
@@ -13816,31 +13925,34 @@
         if (solo) {
           // next brick on the left of the baseplate, the clock and the controls on the right
           text('NEXT', 47, 42);
-          text('Time ' + secs() + 's', 222, 54);
-          text('Speed ' + level(), 222, 68);
-          if (state === 'play') ['Space: turn', 'Up: drop', 'Esc: give up'].forEach((h, i) => text(h, 222, 176 + i * 12));
+          text('Score', 222, 42);
+          text(String(you.score), 222, 52);
+          text('Time ' + secs() + 's', 222, 70);
+          text('Speed ' + level(), 222, 82);
+          if (you.pop) you.pop.lines.forEach((l, i) => text(l, 222, 104 + i * 12, 1, '#b83028'));
+          if (state === 'play') HINTS.forEach((h, i) => text(h, 222, 168 + i * 12));
+          drawMenu();
           if (state === 'ready') readyBox(t, 'Clear rows as the bricks rise');
           else if (state === 'done') doneBox(['The bricks reached the top!',
-            'Cleared ' + you.lines + (you.lines === 1 ? ' line' : ' lines') + ' in ' + secs() + 's',
-            record ? 'New record!' : 'Best ' + getBest('legosolo') + ' lines'], t);
+            you.score + (you.score === 1 ? ' point, ' : ' points, ') + you.lines + (you.lines === 1 ? ' line' : ' lines') + ' in ' + secs() + 's',
+            record ? 'New record!' : 'Best ' + getBest('legopts')], t - CALM);
           return;
         }
         ctext('NEXT', 42);
-        ctx.drawImage(joe.down[0], 142, 92, 36, 36);
-        ctext('VS', 134);
-        ctext('Speed ' + level(), 150);
-        if (state === 'play') {
-          ctext('Space: turn', 176);
-          ctext('Up: drop', 188);
-          ctext('Esc: give up', 200);
-        }
+        ctx.drawImage(joe.down[0], 165, 100, 36, 36);
+        if (!vs) ctext('Score ' + you.score, 142);
+        ctext('Speed ' + level(), 154);
+        // what your last clear was, or the controls
+        if (you.pop) you.pop.lines.forEach((l, i) => ctext(l, 174 + i * 12, '#b83028'));
+        else if (state === 'play') HINTS.forEach((h, i) => ctext(h, 174 + i * 12));
+        drawMenu();
         if (state === 'ready') readyBox(t, 'Clear 2+ rows to send bricks');
-        else if (state === 'gone') doneBox([whoLeft(vs, foe, ' has gone.'), 'Nobody wins this one.'], t);
+        else if (state === 'gone') doneBox([whoLeft(vs, foe, ' has gone.'), 'Nobody wins this one.'], t - CALM);
         else if (state === 'done' && vs) doneBox([won ? 'You buried ' + foe + ' in bricks!' : foe + ' out-built you!',
-          'Lines: ' + you.lines + ' - ' + them.lines], t);
+          'Lines: ' + you.lines + ' - ' + them.lines], t - CALM);
         else if (state === 'done') doneBox([won ? 'You buried Joe in bricks!' : 'Joe out-built you!',
-          'Lines: ' + you.lines + ' - ' + them.lines,
-          record ? 'New record!' : 'Best ' + getBest('legolines') + ' lines'], t);
+          'Points: ' + you.score + ' - ' + them.score,
+          record ? 'New record!' : 'Best ' + getBest('brickpts')], t - CALM);
       },
     };
     return self;

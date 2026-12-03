@@ -258,7 +258,7 @@ Walk up to these and press A:
 - **Front desk** (Reception): send each visitor to the right office; you have to know the building
 - **Printer**: 90 seconds to ease out as many jammed sheets as you can without tearing them: the harder you pull the quicker a sheet comes, so ride close to the red, watch for snags on the rollers, keep each sheet straight, and read whatever somebody printed if you've got the time
 - **Washer and dryer** (fitness room): catch the load the machine is asking for, let the rest drop
-- **Joe's Lego shelf** (2nd floor, office 146): the same falling bricks as Joe's brick battle, but on your own. Rows of grey bricks push up from the bottom, slowly at first and then faster and faster, so see how many lines you can clear before they reach the top
+- **Joe's Lego shelf** (2nd floor, office 146): the same falling bricks as Joe's brick battle, but on your own. Rows of grey bricks push up from the bottom, slowly at first and then faster and faster, so score as many points as you can before they reach the top. The points, T-spins and holding a brick are as in Joe's brick battle (see **Joe** below)
 - **Elevator**: every ride, a coworker gets in and makes conversation
 - **Haakon Grand Prix** (the arcade cabinet in the lunch room, by the TV): a top-down race, three laps against three
   coworkers on one of five tracks, or live against other players; see **Haakon Grand Prix** below
@@ -845,6 +845,15 @@ The coffee machine poured 150 drops and stopped, so the best you could do was 15
 counter. It kept its board, `coffee`: the first 150 drops pour just as they did, so anyone who
 spills fewer than 100 of them scores at least what they did before.
 
+Joe's brick battle and his Lego shelf counted lines, so four at once was worth no more than four
+on their own. Since 2 December 2026 they score points (see **Joe**), and you can hold a brick. The
+old scores don't compare, so they moved to new boards and started again: `brickpts` (Joe's brick
+battle) and `legopts` (Lego Building). The old rows are still in the database under `legolines` and
+`legosolo`, which nothing shows any more, and they can be deleted on the Data tab. Linda's list and the
+lair's giant Lego brick still go by lines at the shelf.
+The database takes scores up to 10,000,000 so that neither has a top (it was 1,000,000, and a very
+quick player could have got near it).
+
 The live poker table's board (**Live Hold'em**) is a running tally rather than a best
 score. Every hand you're dealt into counts: if you end it with more spring rolls than you
 were dealt in with, the difference goes on your total won, and if you end it with fewer
@@ -960,7 +969,7 @@ The scores live in a free Firebase Realtime Database. To set one up:
         ".indexOn": ["score"],
         "$player": {
           ".write": "newData.exists() && (!data.exists() || newData.child('score').val() > data.child('score').val()) && ($game !== 'humbug26' || (now >= 1795766400000 && now < 1798790400000))",
-          ".validate": "$game.matches(/^(ball|blackjack|bob|brawl|cable|candy|cards|cardwins|carrotpts|carve|catchrun|checkers|chess|chop|cocoa|coffee|coil|cookies|costumepts|cprpts|damper|dancepts|dark|desk|engrave|eotm|fan|filter|forklift|forms|galaxy|ghosts|golf9|hockey|humbug|humbug26|jam|laundry|legolines|legosolo|linda|lunch|mallow|mummy|paint|parts|poker|pokerlivelost|pokerlivewon|pong|pullreps|punch5|racelake|racemaple|raceplant|raceprairie|racesnow|run|simon|slots|snake|snowball|snowman|spruce|squat|stack|toss|treat|trophy|wokpieces)$/) && $player.length <= 12 && $player.matches(/^[a-z0-9_]+$/) && newData.hasChildren(['name','score','t']) && newData.child('score').isNumber() && newData.child('score').val() >= -100000 && newData.child('score').val() <= 1000000 && newData.child('t').val() == now",
+          ".validate": "$game.matches(/^(ball|blackjack|bob|brawl|brickpts|cable|candy|cards|cardwins|carrotpts|carve|catchrun|checkers|chess|chop|cocoa|coffee|coil|cookies|costumepts|cprpts|damper|dancepts|dark|desk|engrave|eotm|fan|filter|forklift|forms|galaxy|ghosts|golf9|hockey|humbug|humbug26|jam|laundry|legopts|linda|lunch|mallow|mummy|paint|parts|poker|pokerlivelost|pokerlivewon|pong|pullreps|punch5|racelake|racemaple|raceplant|raceprairie|racesnow|run|simon|slots|snake|snowball|snowman|spruce|squat|stack|toss|treat|trophy|wokpieces)$/) && $player.length <= 12 && $player.matches(/^[a-z0-9_]+$/) && newData.hasChildren(['name','score','t']) && newData.child('score').isNumber() && newData.child('score').val() >= -100000 && newData.child('score').val() <= 10000000 && newData.child('t').val() == now",
           "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12 && newData.val().toLowerCase().replace(' ', '_').replace('.', '_').replace(\"'\", '_').replace('-', '_') === $player" },
           "score": { ".validate": true },
           "t": { ".validate": true },
@@ -1464,8 +1473,8 @@ table (`interact` and `clickUse` in `js/game.js`).
     on both screens. Closest guess takes the round, best of 3.
   - **Brick battle**: Joe's Lego brick battle, against each other. You both get the
     same bricks in the same order, you can see the other player's baseplate as they
-    build, and clearing 2 or more rows sends grey bricks up under them. First to reach
-    the top loses.
+    build, and clearing 2 or more rows (or a T-spin) sends grey bricks up under them.
+    First to reach the top loses. There are no points, just lines, since nothing's saved.
   - **Dance-off**: Patrick's dance-off, against each other. You both get the same
     arrows and see each other's score go up as you dance; the higher score once you're
     both off the floor (five misses each) wins. If either of you is on a phone, you both
@@ -1895,9 +1904,33 @@ Some coworkers have a game for you. Walk up to them and press A:
 - **Joe** (2nd floor, office 146, with the Lego shelf): a Lego brick battle.
   Falling bricks on two baseplates, you against Joe, with the same bricks in
   the same order. Clear 2 or more rows at once to push grey bricks up under
-  Joe (2 rows send 1, 3 send 2, 4 send 4); his clears do the same to you. Your
-  bricks reaching the top loses. Left/right move, Space turns, Down drops
-  faster, Up drops straight down.
+  Joe (2 rows send 1, 3 send 2, 4 send 4, and a T-spin sends 2 for 1 row and 4
+  for more); his clears do the same to you. Your bricks reaching the top loses.
+  Left/right move, Up turns, Down drops faster, Space (A) drops straight down and
+  X or Shift (B) holds a brick for later: you get back the one you were holding, or
+  the next one, and can't swap again until that one has landed. Enter or Esc (START)
+  brings up the menu, which stops the game and hides the bricks, but not against
+  another player. A brick that's landed waits half a second before it sticks, even
+  with Down held, and moving or turning it starts that again (up to 15 times a row),
+  so you can spin one in under something. It only turns clockwise.
+
+  The points are the usual modern ones for falling bricks (tetris.wiki's Scoring
+  page), times the speed you're at (1 to 10):
+
+  | | No rows | 1 row | 2 rows | 3 rows | 4 rows |
+  | --- | --- | --- | --- | --- | --- |
+  | Plain | | 100 | 300 | 500 | 800 |
+  | Small T-spin | 100 | 200 | 400 | | |
+  | T-spin | 400 | 800 | 1200 | 1600 | |
+  | Leaving the baseplate empty, on top of that | | 800 | 1200 | 1800 | 2000 (3200 back to back) |
+
+  Four rows, or a T-spin that clears something, is worth half as much again straight
+  after another one (back to back: only a plain 1, 2 or 3 rows breaks it). Each clear
+  in a row after the first adds another 50. Holding Down is 1 point a row and dropping
+  straight down 2, whatever the speed. A T-spin is a T that was turned into place with
+  three of the four corners round its middle taken; it's a small one if one of the two
+  beside its point is free, unless it got there by the last, biggest of the jumps in
+  `KICKS`. The turning is the Super Rotation System.
 
 ## Linda's list
 
