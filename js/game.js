@@ -4,7 +4,7 @@
   // only whatever uses that script would break, much later on. Stop here instead: with no
   // window.GAME, index.html reloads the page, and a reload always asks for the newest index.html.
   // (tools/check_games.mjs makes sure every script has a name in this list.)
-  if (['FONT', 'Art', 'LotArt', 'OFFICE_MAPS', 'PEOPLE', 'MUSIC', 'HOCKEY', 'RACE', 'TrackArt', 'BRAWL', 'CHESS', 'CHECKERS', 'SWEEPER', 'COOKIES', 'CARD_LIST', 'CARDS', 'CARD_ART'].some((name) => !window[name])) return;
+  if (['FONT', 'Art', 'LotArt', 'OFFICE_MAPS', 'PEOPLE', 'MUSIC', 'HOCKEY', 'RACE', 'TrackArt', 'BRAWL', 'CHESS', 'CHECKERS', 'SWEEPER', 'COOKIES', 'PINBALL', 'CARD_LIST', 'CARDS', 'CARD_ART'].some((name) => !window[name])) return;
 
   // View: 20 x 15 tiles of 16px.
   const SW = 320, SH = 240;
@@ -651,6 +651,19 @@
       for (const f of [1175, 1568, 587]) tone(f, 0.55, f > 1000 ? 'square' : 'triangle', 0.035, 0, 0.22);
     },
     applause: () => { for (let i = 0; i < 30; i++) noise(0.03 + Math.random() * 0.02, 1100 + Math.random() * 1500, 0.025 + Math.random() * 0.03, Math.random() * 0.9); },
+    // Haakon Pinball: a flipper, a FAN bumper, a slingshot, a filter dropping, the spinner going round,
+    // the ball going up the duct, the work order hole kicking it out, the plunger, a ball down the
+    // drain, and RUSH ORDER's alarm
+    flip: () => { noise(0.03, 1500, 0.05); tone(130, 0.04, 'square', 0.035, -50); },
+    bumper: () => { tone(620, 0.06, 'square', 0.04, -260); noise(0.05, 2400, 0.04); },
+    sling: () => { tone(300, 0.05, 'square', 0.035, -140); noise(0.04, 3000, 0.035); },
+    drop: () => { tone(420, 0.07, 'triangle', 0.07, -260); noise(0.03, 900, 0.04); },
+    spin: () => tone(2200, 0.02, 'square', 0.015),
+    ramp: () => tone(220, 0.35, 'sawtooth', 0.02, 500),
+    kick: () => { noise(0.07, 700, 0.08); tone(100, 0.08, 'square', 0.05, -40); },
+    plunge: (p) => { noise(0.08, 1100, 0.05 + 0.05 * (p || 0)); tone(160, 0.06, 'square', 0.04, 80); },
+    drain: () => { tone(520, 0.5, 'triangle', 0.06, -380); tone(260, 0.5, 'triangle', 0.04, -190, 0.1); },
+    alarm: () => { for (let i = 0; i < 6; i++) tone(i & 1 ? 660 : 880, 0.11, 'square', 0.035, 0, i * 0.12); },
     // the bell on the Santa hat, which goes with every other stride, so it's very quiet
     bell: () => {
       const k = 1 + Math.random() * 0.05;
@@ -4920,6 +4933,8 @@
     raceplant: { title: 'KINGSTON PLANT GP', unit: racetime, low: true },
     // Haakon Brawl: the most coworkers you've knocked out in one run of the gauntlet
     brawl: { title: 'HAAKON BRAWL', unit: (n) => n + (n === 1 ? ' KO' : ' KOs') },
+    // Haakon Pinball: your best score in a game, three balls and any you win back
+    pinball: { title: 'HAAKON PINBALL', unit: (n) => PINBALL.fmt(n) },
     // the most you've scored in one game of hockey against a coworker (played to the end)
     hockey: { title: 'HOCKEY GOALS', unit: goals },
     // Morale Madness: how many cards you have, starter cards and all, and how many times you've beaten another player
@@ -5203,7 +5218,7 @@
   const FAME_GROUPS = [
     ['OFFICE', ['coffee', 'cookies', 'toss', 'lunch', 'candy', 'stack', 'simon', 'desk', 'jam', 'filter']],
     ['FITNESS ROOM', ['punch5', 'squat', 'run', 'pullreps', 'ball', 'laundry']],
-    ['SCREENS AND CODY\'S CASINO', ['pong', 'snake', 'galaxy', 'brawl', 'poker', 'pokerlive', 'blackjack', 'slots']],
+    ['SCREENS AND CODY\'S CASINO', ['pong', 'snake', 'galaxy', 'brawl', 'pinball', 'poker', 'pokerlive', 'blackjack', 'slots']],
     ['BOARDROOM AND 2ND FLOOR', ['fan', 'coil', 'damper', 'parts', 'cable', 'cprpts', 'engrave', 'golf9', 'legopts']],
     ['COWORKERS AND DOGS', ['dark', 'dancepts', 'trophy', 'forms', 'wokpieces', 'carrotpts', 'brickpts', 'catchrun']],
     ['BOARD AND CARD GAMES', ['chess', 'checkers', 'cards', 'cardwins']],
@@ -18653,6 +18668,7 @@
     pong: 'Playing Pong', toss: 'Playing Paper Toss', stack: 'Playing Photocopier', simon: 'Playing Control Panel',
     lunch: 'Playing Find My Lunch', candy: 'Playing Candy Table', squat: 'Playing Squat Rack', golf: 'Playing mini golf',
     cookies: 'In a cookie eating contest',
+    pinball: 'Playing Haakon Pinball',
     cards: 'Playing Morale Madness',
     deck: 'Sorting their cards',
     dark: 'Playing Damir\'s Lights', duel: 'Playing Air Duel', fan: 'Playing Fan Balancing', coil: 'Playing Cooling Coil',
@@ -24663,6 +24679,514 @@
     return self;
   }
 
+  // ---------- Haakon Pinball: the pinball machine in the lunch room ----------
+  // The table and its rules are js/pinball.js. PinballGame feeds it your keys, plays its sounds and
+  // draws it: the table down the left of the screen, in the real pixels the rules work in, and the
+  // backbox down the right, with the score display, the job you're on and the ladder of ranks. It's
+  // all painted a pixel at a time, as the rest of the art is (pinPaint), once for each look a thing
+  // has: the table, the flippers at every angle, the fans as they turn, and the lamps lit and not.
+  const PT = PINBALL.TABLE, PIN_RAMP_LEN = PT.ramp.path[PT.ramp.path.length - 1].s;
+  const PIN_METAL = ['#c8ccd8', '#f8f8f8', '#8890a0'], PIN_RUBBER = ['#3a3a46', '#70708a', '#202028'];
+  const PIN_INK = '#d8e8ff', PIN_INK_UNDER = '#173a72'; // the blueprint's white lines and words, and the shadow under them
+  // each lamp colour: unlit, then lit, with its light and its shade
+  const PIN_LAMPS = {
+    yellow: ['#4c3c18', '#ffd848', '#fff8c8', '#d8a018'],
+    red: ['#4c1c1c', '#ff5040', '#ffc8b8', '#c02818'],
+    green: ['#183c24', '#58e070', '#d8ffe0', '#28a040'],
+    orange: ['#4c2c12', '#ff9830', '#ffe0b8', '#d06010'],
+    cyan: ['#123c4c', '#48d8f8', '#d8f8ff', '#1890b8'],
+  };
+  // where on the table each job is done, for the backbox
+  const PIN_WHERE = { fans: 'The three fans up top', filters: 'The drop targets', duct: 'The ramp on the right', damper: 'The left orbit spinner',
+    loop: 'Round from either side', air: 'The lanes over the fans', ship: 'One after the other' };
+  const pinRGBs = new Map();
+  // '#rrggbb' (or '#rrggbbaa', for something you see through) as [r, g, b, a]
+  function pinRGB(hex) {
+    let c = pinRGBs.get(hex);
+    if (!c) { c = [1, 3, 5, 7].map((i) => (i < hex.length ? parseInt(hex.slice(i, i + 2), 16) : 255)); pinRGBs.set(hex, c); }
+    return c;
+  }
+  // a colour by where the light is: [fill, light, shade] for edge 0, 1 and -1 (see pinPaint)
+  const pinLit = (p) => (x, y, e) => (e > 0 ? p[1] : e < 0 ? p[2] : p[0]);
+  const pinSegDist = (x, y, w) => {
+    const ex = w.bx - w.ax, ey = w.by - w.ay, t = Math.max(0, Math.min(1, ((x - w.ax) * ex + (y - w.ay) * ey) / (ex * ex + ey * ey || 1)));
+    return Math.hypot(x - w.ax - ex * t, y - w.ay - ey * t);
+  };
+  // Paints a shape on c a pixel at a time. o.inside(x, y) says if each pixel's middle is in it, in the
+  // table's pixels (the picture's top left is at o.ox, o.oy on the table), and those that are get
+  // o.ink(x, y, edge): edge is 1 along its top left, where the light catches it, -1 along its bottom
+  // right and 0 in between. A 2-pixel outline goes round it, in o.line (dark if it isn't given, none if
+  // it's null). o.box, [x0, y0, x1, y1] on the table, is where to look, when it isn't everywhere.
+  function pinPaint(c, o) {
+    const ox = o.ox || 0, oy = o.oy || 0, b = o.box || [ox, oy, ox + c.canvas.width, oy + c.canvas.height];
+    const x0 = Math.max(0, Math.floor(b[0] - ox) - 3), y0 = Math.max(0, Math.floor(b[1] - oy) - 3);
+    const x1 = Math.min(c.canvas.width, Math.ceil(b[2] - ox) + 3), y1 = Math.min(c.canvas.height, Math.ceil(b[3] - oy) + 3);
+    const W = x1 - x0, H = y1 - y0;
+    if (W <= 0 || H <= 0) return;
+    const m = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) m[y * W + x] = o.inside(x0 + x + ox + 0.5, y0 + y + oy + 0.5) ? 1 : 0;
+    const at = (x, y) => x >= 0 && y >= 0 && x < W && y < H && m[y * W + x] === 1;
+    const img = c.getImageData(x0, y0, W, H), px = img.data, line = o.line === undefined ? col.dark : o.line;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let hex = null;
+      if (at(x, y)) hex = o.ink(x0 + x + ox + 0.5, y0 + y + oy + 0.5, !at(x - 2, y - 2) || !at(x - 1, y - 2) ? 1 : !at(x + 2, y + 2) || !at(x + 2, y + 1) ? -1 : 0);
+      else if (line) {
+        for (let j = -2; j <= 2 && !hex; j++) for (let i = -2; i <= 2; i++) if (Math.abs(i) + Math.abs(j) <= 3 && at(x + i, y + j)) { hex = line; break; }
+      }
+      if (!hex) continue;
+      const [r, g, bl, a] = pinRGB(hex), k = (y * W + x) * 4;
+      px[k] = r; px[k + 1] = g; px[k + 2] = bl; px[k + 3] = a;
+    }
+    c.putImageData(img, x0, y0);
+  }
+  // words painted on the table: a pixel for each dot of FONT.glyphs (5 x 7 a letter), or of
+  // FONT.glyphs2 when they're big (10 x 14), with the first letter's top left at x, y
+  function pinWords(c, str, x, y, hex, big) {
+    c.fillStyle = hex;
+    for (const ch of str) {
+      ((big ? FONT.glyphs2 : FONT.glyphs)[ch] || []).forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '1') c.fillRect(x + i, y + j, 1, 1); });
+      x += big ? 12 : 6;
+    }
+  }
+  const pinWordsW = (str, big) => str.length * (big ? 12 : 6) - (big ? 2 : 1);
+  // ...and the same with a shadow under them, so they stand out from the blueprint's grid, middle at cx
+  function pinLabel(c, str, cx, y, big) {
+    const x = Math.round(cx - pinWordsW(str, big) / 2);
+    pinWords(c, str, x + 1, y + 1, PIN_INK_UNDER, big);
+    pinWords(c, str, x, y, PIN_INK, big);
+  }
+  // The nearest point of the duct ramp's middle to x, y: how far off it (d), how far along the ramp
+  // it is (s) and which way it is from there (ux, uy). Null past either end, which are open.
+  function pinRampAt(x, y) {
+    const P = PT.ramp.path;
+    let best = Infinity, i = 0;
+    for (let k = 0; k < P.length; k++) { const d = (x - P[k].x) ** 2 + (y - P[k].y) ** 2; if (d < best) { best = d; i = k; } }
+    const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], L = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const tx = (b.x - a.x) / L, ty = (b.y - a.y) / L, dx = x - P[i].x, dy = y - P[i].y, along = dx * tx + dy * ty;
+    if ((i === 0 && along < 0) || (i === P.length - 1 && along > 0)) return null;
+    const side = dx * -ty + dy * tx, k = Math.sign(side);
+    return { d: Math.abs(side), s: P[i].s + along, ux: -ty * k, uy: tx * k };
+  }
+  // A picture of part of the table (or of anything on it): w x h, its top left at x, y on the table.
+  const pinPics = new Map();
+  function pinPic(key, x, y, w, h, paint) {
+    let p = pinPics.get(key);
+    if (!p) {
+      const cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      paint(cv.getContext('2d'), x, y);
+      p = { cv, x, y };
+      pinPics.set(key, p);
+    }
+    return p;
+  }
+
+  // The table, everything on it that never moves: the blueprint it's drawn on, the rails, guides,
+  // rubbers and slingshots, the work order hole and the words, painted once.
+  const pinTable = () => pinPic('table', 0, 0, PT.w, PT.h, (c) => {
+    const W = PT.w, H = PT.h, A = PT.arc, img = c.createImageData(W, H), px = img.data;
+    const field = (x, y) => (y >= A.y ? x >= 8 && x <= 328 : Math.hypot(x - A.x, y - A.y) <= A.r);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const fx = x + 0.5, fy = y + 0.5;
+      let hex;
+      if (!field(fx, fy)) hex = '#1c1c28'; // (the cabinet, round the top)
+      else if (fx > PT.lane.x1) hex = '#1c447e'; // (the shooter lane)
+      else {
+        // the blueprint: a grid of fine lines, every fourth one stronger
+        hex = (x + 3) % 32 === 0 || y % 32 === 0 ? '#3a70ba' : (x + 3) % 8 === 0 || y % 8 === 0 ? '#2b5ca6' : '#24549c';
+        // and the duct ramp's shadow on it, down and to the right
+        if (x > 218 && x < 324 && y > 70 && y < 374) { const n = pinRampAt(fx - 5, fy - 6); if (n && n.d < 12) hex = mixHex(hex, '#000820', 0.32); }
+      }
+      const [r, g, b] = pinRGB(hex), k = (y * W + x) * 4;
+      px[k] = r; px[k + 1] = g; px[k + 2] = b; px[k + 3] = 255;
+    }
+    c.putImageData(img, 0, 0);
+    // the fans' outlines, drawn round them on the blueprint
+    c.fillStyle = '#5a8ad0';
+    for (const f of PT.bumpers) for (let a = 0; a < 96; a++) if (a % 6 < 4) c.fillRect(Math.round(f.x + Math.cos(a / 96 * Math.PI * 2) * 23), Math.round(f.y + Math.sin(a / 96 * Math.PI * 2) * 23), 1, 1);
+    // the rails round the outside: down both sides and over the top
+    pinPaint(c, { inside: (x, y) => (y >= A.y ? (x > 2 && x < 8) || (x > 328 && x < 334) : Math.hypot(x - A.x, y - A.y) > A.r && Math.hypot(x - A.x, y - A.y) < A.r + 6), ink: pinLit(PIN_METAL) });
+    // the slingshots' plastic, under their rubbers
+    for (const s of PT.slings) {
+      const P = [s.a, s.b, s.c], cross = (p, q, x, y) => (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]);
+      const sign = Math.sign(cross(P[0], P[1], P[2][0], P[2][1]));
+      pinPaint(c, { inside: (x, y) => [0, 1, 2].every((i) => cross(P[i], P[(i + 1) % 3], x, y) * sign >= 0), ink: pinLit(['#e87a20', '#ffb060', '#a84c10']),
+        box: [Math.min(...P.map((p) => p[0])), Math.min(...P.map((p) => p[1])), Math.max(...P.map((p) => p[0])), Math.max(...P.map((p) => p[1]))] });
+    }
+    // the walls, each run of them that meets end to end painted as one: metal guides, and the
+    // slingshots' black rubbers
+    const groups = [], ends = (w) => [[w.ax, w.ay], [w.bx, w.by]];
+    for (const w of PT.walls) {
+      if (w.kind === 'rail') continue;
+      const soft = w.kind === 'rubber' || w.kind === 'sling';
+      const hit = groups.filter((gr) => gr.soft === soft && gr.some((v) => ends(v).some(([x, y]) => ends(w).some(([x2, y2]) => Math.hypot(x - x2, y - y2) < 0.5))));
+      const into = hit[0] || Object.assign([], { soft });
+      if (!hit.length) groups.push(into);
+      into.push(w);
+      for (const other of hit.slice(1)) { into.push(...other); groups.splice(groups.indexOf(other), 1); }
+    }
+    for (const gr of groups) {
+      const r = (w) => Math.max(1.5, w.r);
+      pinPaint(c, { inside: (x, y) => gr.some((w) => pinSegDist(x, y, w) <= r(w)), ink: pinLit(gr.soft ? PIN_RUBBER : PIN_METAL),
+        box: [Math.min(...gr.map((w) => Math.min(w.ax, w.bx) - r(w))), Math.min(...gr.map((w) => Math.min(w.ay, w.by) - r(w))),
+          Math.max(...gr.map((w) => Math.max(w.ax, w.bx) + r(w))), Math.max(...gr.map((w) => Math.max(w.ay, w.by) + r(w)))] });
+    }
+    // the rubber posts, each with a bolt through it
+    for (const p of PT.posts) {
+      pinPaint(c, { inside: (x, y) => Math.hypot(x - p.x, y - p.y) <= p.r, ink: (x, y, e) => (Math.hypot(x - p.x, y - p.y) < 1.6 ? PIN_METAL[1] : pinLit(PIN_RUBBER)(x, y, e)),
+        box: [p.x - p.r, p.y - p.r, p.x + p.r, p.y + p.r] });
+    }
+    // the work order hole: a metal rim, and dark down inside, but for the far side the light gets to
+    const h = PT.hole;
+    pinPaint(c, { inside: (x, y) => Math.hypot(x - h.x, y - h.y) <= h.r + 3, box: [h.x - h.r - 3, h.y - h.r - 3, h.x + h.r + 3, h.y + h.r + 3],
+      ink: (x, y, e) => { const d = Math.hypot(x - h.x, y - h.y); return d > h.r ? pinLit(PIN_METAL)(x, y, e) : x + y - h.x - h.y > 6 && d > h.r - 3 ? '#30303e' : '#08080c'; } });
+    // the spinner's brackets, on the rail and on the orbit's guide
+    for (const x of [9, 34]) pinPaint(c, { inside: (px2, py) => px2 > x && px2 < x + 4 && py > 228 && py < 236, ink: pinLit(PIN_METAL), box: [x, 228, x + 4, 236] });
+    // what's what
+    pinLabel(c, 'LOOP', 23, 197);
+    pinLabel(c, 'WORK', h.x, 237); pinLabel(c, 'ORDER', h.x, 246);
+    pinLabel(c, 'DUCT', 242, 286);
+    pinLabel(c, 'FILTERS', PT.x0, 268);
+    pinLabel(c, 'HAAKON', PT.x0, 343, true);
+    pinLabel(c, 'PINBALL', PT.x0, 361);
+    pinLabel(c, 'WARRANTY', PT.x0, 409);
+  });
+  // What goes over the balls: the duct ramp, clear plastic with galvanized sides and a seam every
+  // so often, and the apron across the bottom of the table, over the drain.
+  const pinOver = () => pinPic('over', 0, 0, PT.w, PT.h, (c) => {
+    const img = c.createImageData(PT.w, PT.h), px = img.data;
+    for (let y = 66; y < 372; y++) for (let x = 212; x < 324; x++) {
+      const n = pinRampAt(x + 0.5, y + 0.5);
+      if (!n || n.d > 13) continue;
+      const lit = -(n.ux + n.uy) * 0.707;
+      const hex = n.d > 11 ? col.dark
+        : n.d > 8.5 ? (lit > 0.3 ? PIN_METAL[1] : lit < -0.3 ? PIN_METAL[2] : PIN_METAL[0])
+          : n.s < 3 || Math.abs((n.s % 34) - 17) < 1 ? '#c8ccd8c0'
+            : lit > 0.5 && n.d > 3 && n.d < 6.5 ? '#ffffff60' : '#d0e0f428';
+      const [r, g, b, a] = pinRGB(hex), k = (y * PT.w + x) * 4;
+      px[k] = r; px[k + 1] = g; px[k + 2] = b; px[k + 3] = a;
+    }
+    c.putImageData(img, 0, 0);
+    pinPaint(c, { inside: (x, y) => y > 468 && x > 8 && x < 306, ink: pinLit(['#3a4258', '#5a6480', '#262c3c']), box: [8, 468, 306, PT.h] });
+    pinWords(c, 'HAAKON PINBALL', 16, 472, PIN_METAL[0]);
+    pinWords(c, 'DWG PB-1', 298 - pinWordsW('DWG PB-1'), 472, PIN_METAL[2]);
+  });
+  // A flipper at angle a (as near as one of 48 steps between down and up), and its top left
+  function pinFlipper(i, a) {
+    const f = PT.flippers[i], lo = Math.min(f.rest, f.up), hi = Math.max(f.rest, f.up);
+    const q = Math.round((Math.max(lo, Math.min(hi, a)) - lo) / (hi - lo) * 48), ang = lo + (hi - lo) * q / 48;
+    const cx = Math.cos(ang), cy = Math.sin(ang), tx = f.x + cx * f.len, ty = f.y + cy * f.len, m = f.r1 + 4;
+    const x0 = Math.floor(Math.min(f.x, tx) - m), y0 = Math.floor(Math.min(f.y, ty) - m);
+    return pinPic('flip' + i + '.' + q, x0, y0, Math.ceil(Math.max(f.x, tx) + m) - x0, Math.ceil(Math.max(f.y, ty) + m) - y0, (c) => {
+      // (how far inside its edge x, y is: less than 0 outside it)
+      const inn = (x, y) => {
+        const t = Math.max(0, Math.min(f.len, (x - f.x) * cx + (y - f.y) * cy));
+        return f.r1 + (f.r2 - f.r1) * t / f.len - Math.hypot(x - f.x - cx * t, y - f.y - cy * t);
+      };
+      // a red rubber all round it, the white of it inside that, and the bolt it turns on
+      pinPaint(c, { ox: x0, oy: y0, inside: (x, y) => inn(x, y) >= 0, ink: pinLit(['#e04c30', '#ff9070', '#a82c20']) });
+      pinPaint(c, { ox: x0, oy: y0, inside: (x, y) => inn(x, y) >= 2.5, ink: pinLit(['#eeeef4', '#ffffff', '#b8bcc8']), line: null });
+      pinPaint(c, { ox: x0, oy: y0, inside: (x, y) => Math.hypot(x - f.x, y - f.y) <= 2.5, ink: pinLit(PIN_METAL), line: '#606878' });
+    });
+  }
+  // a FAN bumper, turned to frame (of 8, between one blade and the next), lit up or not
+  function pinFan(f, frame, lit) {
+    return pinPic('fan' + f.x + ',' + f.y + '.' + frame + lit, f.x - 20, f.y - 20, 40, 40, (c) => {
+      pinPaint(c, { ox: f.x - 20, oy: f.y - 20, inside: (x, y) => Math.hypot(x - f.x, y - f.y) <= f.r, ink: (x, y, e) => {
+        const dx = x - f.x, dy = y - f.y, d = Math.hypot(dx, dy);
+        if (d > 12.5) return pinLit(lit ? ['#ffd848', '#fff8c8', '#d8a018'] : PIN_METAL)(x, y, e); // (its ring)
+        if (d > 11) return col.dark;
+        if (d < 3.5) return d < 1.5 ? PIN_METAL[1] : '#384050'; // (the hub)
+        const u = (((Math.atan2(dy, dx) / (Math.PI * 2) + d * 0.012) * 5 + frame / 8) % 1 + 1) % 1;
+        if (u < 0.42) return lit ? (u < 0.1 ? '#ffffff' : '#ffe070') : (u < 0.1 ? '#eef0f6' : '#a8b0c0'); // (a blade, its edge catching the light)
+        return lit ? '#e87018' : '#1c2a48';
+      } });
+    });
+  }
+  // a FILTER drop target, up (lit, for the job) or down in its slot
+  function pinFilter(t, up, lit) {
+    return pinPic('filter' + t.x + up + lit, t.x - 13, t.y - 7, 26, 14, (c) => {
+      if (!up) { pinPaint(c, { ox: t.x - 13, oy: t.y - 7, inside: (x, y) => Math.abs(x - t.x) < 10 && Math.abs(y - t.y) < 1.5, ink: () => '#0c0c14', line: '#5a6070' }); return; }
+      pinPaint(c, { ox: t.x - 13, oy: t.y - 7, inside: (x, y) => Math.abs(x - t.x) < 10 && Math.abs(y - t.y) < 4, ink: (x, y, e) => {
+        if (e) return e > 0 ? '#ffffff' : '#9890a0';
+        return Math.floor(x) % 3 === 0 ? (lit ? '#e8c040' : '#c8c0a8') : (lit ? '#fff0a0' : '#f0ead8'); // (its pleats)
+      } });
+    });
+  }
+  // a lamp in the table: round, an arrow pointing up, a shield or a box, w x h, its middle at x, y,
+  // with a letter on it if it has one
+  function pinLamp(shape, x, y, w, h, colour, lit, letter) {
+    const p = PIN_LAMPS[colour], x0 = Math.round(x - w / 2) - 3, y0 = Math.round(y - h / 2) - 3;
+    return pinPic('lamp' + shape + x + ',' + y + colour + lit, x0, y0, w + 6, h + 6, (c) => {
+      const inside = (px2, py) => {
+        const u = (px2 - x0 - 3) / w, v = (py - y0 - 3) / h;
+        if (u < 0 || v < 0 || u > 1 || v > 1) return false;
+        if (shape === 'round') return (u - 0.5) ** 2 + (v - 0.5) ** 2 <= 0.25;
+        if (shape === 'arrow') return Math.abs(u - 0.5) <= v * 0.5;
+        if (shape === 'shield') return v < 0.45 || Math.abs(u - 0.5) <= (1 - v) * 0.9;
+        return true;
+      };
+      pinPaint(c, { ox: x0, oy: y0, inside, ink: lit ? pinLit([p[1], p[2], p[3]]) : pinLit([p[0], mixHex(p[0], '#ffffff', 0.2), p[0]]) });
+      if (letter) pinWords(c, letter, 3 + Math.round((w - 5) / 2), 3 + Math.round((h - 7) / 2) + (shape === 'arrow' ? 2 : 0), lit ? col.dark : mixHex(p[0], '#ffffff', 0.4));
+    });
+  }
+  // the slingshot's rubber, lit up for a moment when it kicks
+  function pinSlingLit(s) {
+    const P = [s.a, s.c], x0 = Math.min(s.a[0], s.c[0]) - 8, y0 = Math.min(s.a[1], s.c[1]) - 8;
+    return pinPic('sling' + s.side, x0, y0, Math.abs(s.a[0] - s.c[0]) + 16, Math.abs(s.a[1] - s.c[1]) + 16, (c) => {
+      const w = { ax: P[0][0], ay: P[0][1], bx: P[1][0], by: P[1][1] };
+      pinPaint(c, { ox: x0, oy: y0, inside: (x, y) => pinSegDist(x, y, w) <= 3, ink: pinLit(['#ffe070', '#ffffff', '#e0a020']) });
+    });
+  }
+  // the ball, chrome, r across (a little bigger up on the ramp, nearer the glass)
+  function pinBall(r) {
+    const m = r + 3;
+    return pinPic('ball' + r, 0, 0, m * 2, m * 2, (c) => {
+      const body = r - 1.5;
+      pinPaint(c, { inside: (x, y) => Math.hypot(x - m, y - m) <= body, ink: (x, y) => {
+        const dx = (x - m) / body, dy = (y - m) / body, lit = -(dx + dy) * 0.707;
+        if (Math.hypot(dx + 0.38, dy + 0.38) < 0.28) return '#ffffff';
+        if (dy > 0.45 && Math.hypot(dx, dy) > 0.7) return '#6088c8'; // (the blue of the table, in it)
+        return lit > 0.3 ? '#eef0f6' : lit < -0.35 ? '#868ea0' : '#c4c8d4';
+      } });
+    });
+  }
+  // the backbox's display: a letter in its dots, small or big, and the dots that aren't lit behind
+  function pinDot(ch, big, hex) {
+    return finePic('pin.dot' + ch + (big ? 'B' : '') + hex, big ? 20 : 10, big ? 36 : 18, (c) => {
+      const p = big ? 4 : 2;
+      (FONT.glyphs[ch] || []).forEach((row, j) => {
+        for (let i = 0; i < row.length; i++) {
+          if (row[i] !== '1') continue;
+          c.fillStyle = mixHex(hex, '#000000', 0.45); c.fillRect(i * p, j * p, p - (big ? 1 : 0), p - (big ? 1 : 0));
+          c.fillStyle = hex; c.fillRect(i * p, j * p, p / 2, p / 2);
+        }
+      });
+    });
+  }
+  const pinDots = () => finePic('pin.dots', 288, 84, (c) => {
+    c.fillStyle = '#140a04'; c.fillRect(0, 0, 288, 84);
+    c.fillStyle = '#2a1608';
+    for (let y = 0; y < 84; y += 2) for (let x = 0; x < 288; x += 2) c.fillRect(x, y, 1, 1);
+  });
+  // words in the display, the middle of them at cx
+  function pinSay(str, cx, y, big, hex) {
+    const adv = big ? 12 : 6;
+    let x = Math.round(cx - (str.length * adv - 1) / 2);
+    for (const ch of str) { ctx.drawImage(pinDot(ch, big, hex || '#ffa030'), x, y); x += adv; }
+  }
+  // tiny words in the backbox (the ranks), at real pixels
+  const pinTiny = (str, hex) => finePic('pin.tiny' + hex + str, str.length * 6, 9, (c) => pinWords(c, str, 0, 0, hex));
+
+  // the sound for each of the rules' events (and see hear, for the rest)
+  const PIN_SOUNDS = {
+    flip: 'flip', sling: 'sling', target: 'drop', bank: 'cup', spin: 'spin', lanes: 'power', skill: 'fanfare', rampIn: 'ramp', ramp: 'cup',
+    jackpot: 'fanfare', loop: 'swish', hole: 'thump', pick: 'ding', offer: 'select', kick: 'kick', job: 'ding', jobDone: 'cup', rank: 'fanfare',
+    jobFail: 'buzz', multiball: 'alarm', extra: 'power', extraLit: 'power', kickbackLit: 'power', save: 'power', drain: 'drain', tilt: 'buzz',
+    danger: 'blip', nudge: 'thump', clack: 'tap', reset: 'lift', again: 'power',
+  };
+
+  let pinballNow = null; // (the game on the screen, for testing: GAME.pinball)
+  function PinballGame() {
+    let g = null, state = 'play', t = 0, record = false, aPlunge = false, shake = 0, bonusShown = 0;
+    const fanTurn = [0, 0.3, 0.6], fanSpin = [0, 0, 0];
+    function begin() {
+      g = pinballNow = PINBALL.create({ seed: (Math.random() * 2 ** 31) | 0 });
+      state = 'play'; t = 0; record = false; aPlunge = false;
+    }
+    begin();
+    function finish() {
+      state = 'done'; t = 0;
+      record = saveBest('pinball', Math.min(g.score, 10000000)); // (the most a board takes)
+      sfx(record ? 'fanfare' : 'buzz');
+    }
+    function hear(e) {
+      if (e.e === 'bumper') { sfx('bumper'); fanSpin[e.i] = 0.35; }
+      else if (e.e === 'lane' || e.e === 'jobStep' || e.e === 'inlane' || e.e === 'outlane') sfx('blip', e.e !== 'outlane' && !e.lit);
+      else if (e.e === 'kickback') sfx('slap', 1);
+      else if (e.e === 'plunge') sfx('plunge', e.pull);
+      else if (e.e === 'wall') sfx('clunk', Math.min(1, e.v / 2000));
+      else if (e.e === 'over') finish();
+      else if (PIN_SOUNDS[e.e]) sfx(PIN_SOUNDS[e.e]);
+      if (e.e === 'nudge') shake = 6;
+      if (e.e === 'tilt') shake = 14;
+    }
+    // what you make of it, back out in the lunch room
+    function verdict() {
+      const pts = PINBALL.fmt(g.score) + (g.score === 1 ? ' point' : ' points');
+      return (g.rank === 0 ? 'Still a co-op student, with ' + pts + '. Shoot the work order hole for a job, and get it done in time for a promotion.'
+        : g.rank === PINBALL.RANKS.length - 1 ? 'President of Haakon, with ' + pts + '! Nobody climbs higher than that.'
+          : 'You made it to ' + PINBALL.RANKS[g.rank].toLowerCase() + ', with ' + pts + '.') + (record ? ' A new record!' : '');
+    }
+    const leave = () => { remove(self); pinballNow = null; if (state === 'done') say(verdict()); };
+    function menu(paused) {
+      sfx('menu');
+      const opts = paused ? ['KEEP PLAYING', 'NEW GAME', 'LEAVE'] : ['PLAY AGAIN', 'LEAVE'], w = Math.max(...opts.map((o) => o.length)) * 6 + 22;
+      ui.push(Choice(opts, (168 - w) >> 1, 96, (i) => {
+        if (opts[i] === 'NEW GAME' || opts[i] === 'PLAY AGAIN') begin();
+        else if (opts[i] === 'LEAVE') leave();
+      }, { startCloses: paused }));
+    }
+    const self = {
+      music: 'pinball', doing: 'pinball', escStart: true, // (B is the left flipper: Esc brings up the menu)
+      update() {
+        t++;
+        if (shake) shake--;
+        for (let i = 0; i < 3; i++) { fanTurn[i] = (fanTurn[i] + 0.012 + fanSpin[i]) % 1; fanSpin[i] *= 0.95; }
+        if (state === 'done') {
+          if (t > 40 && (pressed.has('a') || pressed.has('start'))) menu(false);
+          return;
+        }
+        if (pressed.has('start')) { menu(true); return; }
+        // (A plunges while a ball's waiting on the plunger, until you let go of it, and flips the right
+        // flipper the rest of the time)
+        if (pressed.has('a') && g.phase === 'plunge' && g.balls.some((b) => b.on === 'lane')) aPlunge = true;
+        if (!held.a) aPlunge = false;
+        g.step({ left: held.left || held.b, right: held.right || (held.a && !aPlunge), plunge: held.down || aPlunge, nudge: pressed.has('up') });
+        g.events.forEach(hear);
+        if (g.phase === 'bonus') {
+          const was = bonusShown;
+          bonusShown = Math.min(1, g.bonusT / 90);
+          if (g.bonusAll && bonusShown < 1 && Math.floor(was * 15) !== Math.floor(bonusShown * 15)) sfx('lift', bonusShown);
+        } else bonusShown = 0;
+      },
+      draw() {
+        const blink = (tick >> 3) & 1, fast = (tick >> 2) & 1;
+        // ---- the table, in its real pixels
+        ctx.save();
+        try {
+          ctx.scale(0.5, 0.5);
+          if (shake) ctx.translate(Math.round(Math.sin(tick * 2.1) * shake * 0.4), 0);
+          const put = (p) => ctx.drawImage(p.cv, p.x, p.y, p.cv.width, p.cv.height);
+          const glow = (x, y, r, colour) => { ctx.fillStyle = PIN_LAMPS[colour][1] + '40'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
+          const lamp = (shape, x, y, w, h, colour, lit, letter) => { if (lit) glow(x, y, Math.max(w, h) * 0.9, colour); put(pinLamp(shape, x, y, w, h, colour, !!lit, letter)); };
+          put(pinTable());
+          const job = g.job && !g.tilted ? g.job : null, ship = job && job.id === 'ship' ? job.have : -1;
+          // the A-I-R lanes: lit once you've been through them, the skill shot's flashing while you
+          // plunge, and those still to go for AIR TEST
+          PT.lanes.forEach((l, i) => {
+            const on = g.lanes[i] || (g.phase === 'plunge' && i === g.skill && fast) || (job && job.id === 'air' && !job.seen[i] && blink);
+            lamp('box', (l.x1 + l.x2) / 2, 66, 13, 15, 'yellow', on, 'AIR'[i]);
+          });
+          // the filters' lamps, the arrows and the rest
+          PT.targets.forEach((tg, i) => lamp('box', tg.x, 261, 10, 6, 'cyan', g.targets[i]));
+          lamp('arrow', PT.hole.x, 226, 12, 11, 'orange', !g.tilted && (g.pick ? fast : (!g.job && g.phase === 'play') || ship === 2 ? blink : 0));
+          lamp('arrow', 242, 276, 12, 11, 'red', g.mb ? fast : (job && job.id === 'duct') || ship === 0 ? blink : 0);
+          lamp('arrow', 23, 215, 12, 11, 'cyan', (job && job.id === 'loop') || ship === 1 ? blink : 0);
+          lamp('round', 23, 252, 11, 11, 'orange', g.extraLit && blink, '+');
+          lamp('arrow', 18, 412, 12, 11, 'red', g.kickback);
+          lamp('shield', PT.x0, 399, 12, 13, 'green', g.warranty > 120 || (g.warranty && fast) || (g.phase === 'plunge' && !g.saved && g.balls.some((b) => b.on === 'lane')));
+          // the career: a lamp for each rank, round the HAAKON on the table
+          for (let i = 0; i < PINBALL.RANKS.length; i++) {
+            const a = Math.PI * (-155 + 130 * i / (PINBALL.RANKS.length - 1)) / 180;
+            const next = i === g.rank + 1 && g.job; // (the one the job you're on gets you)
+            lamp('round', Math.round(PT.x0 + Math.cos(a) * 72), Math.round(392 + Math.sin(a) * 72), 9, 9, next ? 'yellow' : 'green', i <= g.rank || (next && blink));
+          }
+          // the hole, glowing while you pick a job
+          if (g.pick) glow(PT.hole.x, PT.hole.y, 14, 'orange');
+          // the filters, the spinner, the fans and the slingshots
+          const filtersLit = job && job.id === 'filters' && blink;
+          PT.targets.forEach((tg, i) => put(pinFilter(tg, !g.targets[i], !!filtersLit)));
+          const sp = PT.spinner;
+          if (job && job.id === 'damper' && blink) { ctx.fillStyle = '#ffd84860'; ctx.fillRect(sp.x1 + 1, sp.y - 10, sp.x2 - sp.x1 - 4, 20); }
+          // (the spinner's plate, seen edge on as it turns, so thinner and thicker)
+          const th = 1 + Math.round(5 * Math.abs(Math.cos(g.spin * Math.PI * 2))), sy = sp.y - Math.floor(th / 2);
+          fine(sp.x1 + 2, sp.y - 1, 28, 2, '#606878');
+          fine(sp.x1 + 3, sy - 2, 24, th + 4, col.dark);
+          fine(sp.x1 + 5, sy, 20, th, PIN_METAL[0]);
+          if (th > 2) fine(sp.x1 + 5, sy, 20, 1, PIN_METAL[1]);
+          const fansLit = job && job.id === 'fans' && blink;
+          PT.bumpers.forEach((f, i) => put(pinFan(f, Math.floor(fanTurn[i] * 8) % 8, !!(g.flash.bumpers[i] || fansLit))));
+          PT.slings.forEach((s, i) => { if (g.flash.slings[i]) put(pinSlingLit(s)); });
+          // the balls on the table, and one in the hole, sunk a little
+          for (const b of g.balls) {
+            if (b.on === 'ramp') continue;
+            const r = b.on === 'hole' ? 6 : 7, p = pinBall(r);
+            ctx.drawImage(p.cv, Math.round(b.x) - r - 3, Math.round(b.y) - r - 3, p.cv.width, p.cv.height);
+          }
+          // the flippers, and the plunger, pulled back as far as you have it
+          PT.flippers.forEach((f, i) => put(pinFlipper(i, g.flippers[i].a)));
+          const ln = PT.lane, py = ln.y + Math.round(g.pull * 16), mid = (ln.x1 + ln.x2) / 2;
+          fine(mid - 4, py + 4, 8, PT.h - py, col.dark); fine(mid - 2, py + 4, 4, PT.h - py, PIN_METAL[0]); fine(mid - 2, py + 4, 1, PT.h - py, PIN_METAL[1]);
+          const coils = 5, gap = (PT.h - 2 - py - 8) / coils;
+          for (let k = 0; k < coils; k++) { const cy = Math.round(py + 8 + k * gap + gap / 2); fine(mid - 8, cy - 1, 16, 3, col.dark); fine(mid - 7, cy, 14, 1, PIN_METAL[2]); }
+          fine(mid - 7, py, 14, 7, col.dark); fine(mid - 8, py + 1, 16, 5, col.dark);
+          fine(mid - 6, py + 1, 12, 5, '#e04c30'); fine(mid - 7, py + 2, 14, 3, '#e04c30'); fine(mid - 6, py + 1, 12, 1, '#ff9070'); fine(mid - 6, py + 5, 12, 1, '#a82c20');
+          // a ball up the duct ramp: its shadow on the table below, and it nearer the glass
+          for (const b of g.balls) {
+            if (b.on !== 'ramp') continue;
+            const k = Math.sin(Math.PI * Math.max(0, Math.min(1, b.s / PIN_RAMP_LEN))), r = 7 + Math.round(2 * k), p = pinBall(r);
+            ctx.fillStyle = 'rgba(0, 8, 32, 0.3)'; ctx.beginPath(); ctx.ellipse(b.x + 4 + 6 * k, b.y + 5 + 8 * k, 6, 5, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.drawImage(p.cv, Math.round(b.x) - r - 3, Math.round(b.y) - r - 3, p.cv.width, p.cv.height);
+          }
+          put(pinOver());
+        } finally { ctx.restore(); }
+        if (g.tilted && blink) { text('TILT', 61, 104, 2, col.dark); text('TILT', 60, 103, 2, '#ff5040'); }
+        // ---- the backbox, down the right
+        fine(168, 0, SW - 168, SH, '#12121c');
+        fine(168, 0, 1, SH, col.dark);
+        text('HAAKON', 209, 5, 2, col.dark); text('HAAKON', 208, 4, 2, '#ff9830');
+        text('PINBALL', 203, 21, 2, col.dark); text('PINBALL', 202, 20, 2, '#f8f8f8');
+        // the score display
+        roundBox(172, 37, 146, 46, 3, '#383848');
+        ctx.drawImage(pinDots(), 173, 39);
+        const D = 173 + 72, fmt = PINBALL.fmt;
+        let top = null, bottom = null, big = fmt(g.score);
+        if (g.phase === 'bonus') { top = 'BONUS x' + g.mult; big = fmt(g.bonusAll * bonusShown); bottom = 'SCORE ' + fmt(g.score); }
+        else if (state === 'done') { top = 'GAME OVER'; bottom = record ? 'A NEW RECORD!' : 'BEST ' + fmt(getBest('pinball')); }
+        else if (g.msg) { top = g.msg.s; bottom = g.msg.s2; }
+        if (top === null) {
+          pinSay('BALL ' + g.ball + (g.extra ? '+' + g.extra : ''), 173 + 28, 42);
+          pinSay('BONUS x' + g.mult, 173 + 116, 42);
+        } else pinSay(top, D, 42);
+        pinSay(big, D, 52, big.length <= 12);
+        if (bottom === null) {
+          bottom = g.pick ? 'FLIPPERS: CHANGE JOB' : g.mb ? 'JACKPOT ' + fmt(g.jackpot) : g.warranty ? 'WARRANTY ' + Math.ceil(g.warranty / 60)
+            : g.phase === 'plunge' ? 'HOLD DOWN TO PLUNGE' : 'BEST ' + fmt(Math.max(getBest('pinball'), g.score));
+        }
+        pinSay(bottom, D, 72);
+        // the job you're on (or how to get one)
+        roundBox(172, 87, 146, 46, 3, '#383848'); roundBox(173, 88, 144, 44, 2.5, '#20202e');
+        const jt = g.jobText(), jd = g.job && PINBALL.JOBS.find((j) => j.id === g.job.id);
+        text('JOB', 178, 91, 1, col.mid);
+        if (g.job && !g.pick) { const s = Math.ceil(g.job.t / 60) + 's'; text(s, 312 - s.length * 6, 91, 1, g.job.t < 600 && blink ? '#ff5040' : col.mid); }
+        text(jt[0], 178, 101, 1, '#f8f8f8');
+        text(jt[1], 178, 111, 1, '#ff9830');
+        text(g.pick ? 'Flippers: pick one' : jd ? PIN_WHERE[jd.id] : 'The hole on the left', 178, 121, 1, col.mid);
+        // the ladder of ranks, the top one at the top
+        roundBox(172, 137, 146, 66, 3, '#383848'); roundBox(173, 138, 144, 64, 2.5, '#20202e');
+        text('CAREER', 178, 141, 1, col.mid);
+        const done = g.done + (g.done === 1 ? ' job' : ' jobs');
+        text(done, 312 - done.length * 6, 141, 1, col.mid);
+        PINBALL.RANKS.forEach((name, i) => {
+          const y = 196 - i * 5, now = i === g.rank, past = i < g.rank;
+          fineDisc(181, y + 1.75, 1.5, now ? (blink ? '#58e070' : '#28a040') : past ? '#28a040' : '#383848');
+          ctx.drawImage(pinTiny(name, now ? '#f8f8f8' : past ? '#58a868' : '#585868'), 185, y);
+        });
+        // the plunger's pull, by the shooter lane
+        if (g.balls.some((b) => b.on === 'lane') && g.phase !== 'bonus') {
+          fine(169, 180, 3, 56, col.dark); fine(170, 181, 1, 54, '#383848');
+          const f = Math.round(54 * g.pull * 2) / 2;
+          if (f) fine(170, 235 - f, 1, f, g.pull > 0.85 ? '#ff5040' : '#ffd848');
+        }
+        // the keys
+        text('Left, Right: flippers', 175, 208, 1, col.mid);
+        text('Down: plunge  Up: nudge', 175, 218, 1, col.mid);
+        text('Enter: pause', 175, 228, 1, col.mid);
+        if (state === 'done') {
+          box(10, 82, 148, 74);
+          const c2 = (s, y, c) => text(s, 84 - s.length * 3, y, 1, c);
+          c2('GAME OVER', 90);
+          c2(fmt(g.score), 103);
+          c2(PINBALL.RANKS[g.rank], 116, col.mid);
+          c2(record ? 'A new record!' : 'Best ' + fmt(getBest('pinball')), 129);
+          if (t > 40 && blink) c2('Space: go on', 142);
+        }
+      },
+    };
+    return self;
+  }
+
   // ---------- player / world ----------
   const S0 = MAPS.start;
   // free, fx, fy, vx, vy, face, dist, stride, glide: going any way (see updatePlayer; free
@@ -25004,6 +25528,8 @@
       // Haakon Brawl: the gauntlet of coworkers, or with a game server, other players
       '}': MP_WS ? ['Another arcade cabinet: HAAKON BRAWL. Take on coworkers one after another, or fight other players?', ['FIGHT COWORKERS', 'LIVE FIGHT'], [() => BrawlGame(), () => SignUp('brawl')]]
         : ['Another arcade cabinet: HAAKON BRAWL. A line of coworkers is waiting to take you on.', 'FIGHT', () => BrawlGame()],
+      // Haakon Pinball
+      '{': ['A pinball machine: HAAKON PINBALL. Work your way up from co-op student to president, one job at a time.', 'PLAY', PinballGame],
     };
     // the boardroom's everyday games are off while the Halloween party is on
     if (GAMES[t] && hw.state === 'party' && P.floor === hw.floor && roomAt(P.floor, tx, ty) === hw.room) {
@@ -27359,7 +27885,7 @@
       pokertable: () => PokerApp(null, true), pokerlive: LivePoker, bjtable: () => BlackjackApp(null, true),
       hockey: () => HockeyGame(gateKeeper || npcs.find((n) => !n.ghost && !n.extra)), hockey1: () => LiveHockey(2), hockey2: () => LiveHockey(4), hockey3: () => LiveHockey(6), signhockey: () => SignUp('hockey'), signpoker: () => SignUp('poker'),
       race: () => RaceGame(q.has('track') ? +q.get('track') : undefined, q.has('car') ? +q.get('car') : undefined, q.has('auto')), racelive: () => LiveRace(null, false, +q.get('track') || 0), signrace: () => SignUp('race'),
-      brawl: () => BrawlGame(q.has('round') ? +q.get('round') : undefined), brawllive: () => LiveBrawl(null, false, +q.get('stage') || 0), signbrawl: () => SignUp('brawl'),
+      brawl: () => BrawlGame(q.has('round') ? +q.get('round') : undefined), brawllive: () => LiveBrawl(null, false, +q.get('stage') || 0), signbrawl: () => SignUp('brawl'), pinball: PinballGame,
       chess: () => ChessGame(null, null, q.get('fen')), checkers: () => CheckersGame(null, null, q.get('fen')),
       deck: () => DeckApp(),
       cards: () => CardsGame(null, { deck: q.get('deck'), foe: q.get('foe'), level: +q.get('level') || 0, seed: +q.get('seed') || 0, first: q.has('first') ? +q.get('first') : undefined }),
@@ -27489,5 +28015,5 @@
   requestAnimationFrame(frame);
 
   // Expose a little state for debugging in the console.
-  window.GAME = { P, MAPS, warpTo, npcs, critters, questNote, stapler, mp, press, release, get quest() { return quest; }, get hockey() { return hockey; }, get brawl() { return brawlNow; }, get cookies() { return cookieNow; }, get cards() { return cardsNow; }, get playtime() { return { unsent: playUnsent(), since: playSince, part: playPart }; }, get open() { return ui.length; }, talkTo, cardEarned, cardDeck, cardWhere, get myCards() { return [...cardsMine()]; }, get lair() { return lairText(lair); } };
+  window.GAME = { P, MAPS, warpTo, npcs, critters, questNote, stapler, mp, press, release, get quest() { return quest; }, get hockey() { return hockey; }, get brawl() { return brawlNow; }, get cookies() { return cookieNow; }, get pinball() { return pinballNow; }, get cards() { return cardsNow; }, get playtime() { return { unsent: playUnsent(), since: playSince, part: playPart }; }, get open() { return ui.length; }, talkTo, cardEarned, cardDeck, cardWhere, get myCards() { return [...cardsMine()]; }, get lair() { return lairText(lair); } };
 })();

@@ -521,4 +521,27 @@ window.MUSIC = {
       { type: 'drums', vol: 0.45, notes: 'k . h k s . h h | k k h . s . h k' },
     ],
   },
+
+  // Haakon Pinball: bouncy, in A minor, with a busy bass
+  pinball: {
+    bpm: 128,
+    voices: [
+      { type: 'square', vol: 0.026, notes:
+        'A4 - C5 - E5 - D5 C5 | D5 - - - A4 - G4 - | A4 - C5 - E5 - G5 - | F#5 - E5 - D5 - - - |' +
+        'A4 - C5 - E5 - D5 C5 | D5 - - - F5 - E5 - | D5 - C5 - B4 - G4 - | A4 - - - - - . . |' +
+        'F5 - - E5 F5 - A5 - | G5 - - - E5 - C5 - | F5 - - E5 F5 - A5 - | B5 - - - G5 - - - |' +
+        'A5 - G5 - E5 - D5 - | C5 - D5 - E5 - G5 - | A5 - - - E5 - C5 - | A4 - - - - - . . |' },
+      { type: 'square', vol: 0.011, notes:
+        'A3 C4 E4 C4 A3 C4 E4 C4 | D4 F#4 A4 F#4 D4 F#4 A4 F#4 | A3 C4 E4 C4 A3 C4 E4 C4 | D4 F#4 A4 F#4 D4 F#4 A4 F#4 |' +
+        'A3 C4 E4 C4 A3 C4 E4 C4 | D4 F4 A4 F4 D4 F4 A4 F4 | G3 B3 D4 B3 G3 B3 D4 B3 | A3 C4 E4 C4 A3 C4 E4 C4 |' +
+        'F3 A3 C4 A3 F3 A3 C4 A3 | C4 E4 G4 E4 C4 E4 G4 E4 | F3 A3 C4 A3 F3 A3 C4 A3 | G3 B3 D4 B3 G3 B3 D4 B3 |' +
+        'A3 C4 E4 C4 A3 C4 E4 C4 | C4 E4 G4 E4 C4 E4 G4 E4 | A3 C4 E4 C4 A3 C4 E4 C4 | A3 C4 E4 C4 A3 C4 E4 C4 |' },
+      { type: 'triangle', vol: 0.1, notes:
+        'A1 . A2 . A1 A1 A2 . | D2 . D3 . D2 D2 D3 . | A1 . A2 . A1 A1 A2 . | D2 . D3 . D2 D2 D3 . |' +
+        'A1 . A2 . A1 A1 A2 . | D2 . D3 . D2 D2 D3 . | G1 . G2 . G1 G1 G2 . | A1 . A2 . A1 A1 A2 . |' +
+        'F1 . F2 . F1 F1 F2 . | C2 . C3 . C2 C2 C3 . | F1 . F2 . F1 F1 F2 . | G1 . G2 . G1 G1 G2 . |' +
+        'A1 . A2 . A1 A1 A2 . | C2 . C3 . C2 C2 C3 . | A1 . A2 . A1 A1 A2 . | A1 . A2 . A1 E2 A2 . |' },
+      { type: 'drums', vol: 0.45, notes: 'k . h k s . h . | k . h k s h s h' },
+    ],
+  },
 };

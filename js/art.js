@@ -4778,6 +4778,78 @@ window.Art = (function () {
       '',
       '',
     ],
+    // the pinball machine beside the door, two tiles tall: HAAKON PINBALL's backbox lit up at the back,
+    // with a fan on the glass and the score under it, the table under its glass with the fans, the
+    // filters, the duct ramp and the flippers, then the flipper buttons, the coin door and the
+    // plunger along the front, on chrome legs
+    pinTop: [
+      '',
+      '',
+      '',
+      '..kkkkkkkkkkkkkkkkkkkkkkkkkkkk',
+      '..kkkkkkkkkkkkkkkkkkkkkkkkkkkk',
+      '..kkUUUUUUUUUUUUUUUUUUUUUUUUkk',
+      '..kkUuuuuuuuuuuuuuuuuuuuuuukkk',
+      '..kkUukRRkkkkokokokkkkRRkkukkk',
+      '..kkUukkkkokkGGGGGkkokkkkkukkk',
+      '..kkUukkkkkkGGgwgGGkkkkkkkukkk',
+      '..kkUukkkkkkGwwkgwGkkkkkkkukkk',
+      '..kkUukkkkkkGgwkggGkkkkkkkukkk',
+      '..kkUukkkkkkGGggwGGkkkkkkkukkk',
+      '..kkUukkkkokkGGGGGkkokkkkkukkk',
+      '..kkUukRRkkkkokokokkkkRRkkukkk',
+      '..kkUukRkkkkokkokkokkkkRkkukkk',
+      '..kkUuuuuuuuuuuuuuuuuuuuuuukkk',
+      '..kkUukkkkkkkkkkkkkkkkkkkkukkk',
+      '..kkUukkoookoookoookoookkkukkk',
+      '..kkUukkkkkkkkkkkkkkkkkkkkukkk',
+      '..kkUkkkkkkkkkkkkkkkkkkkkkkkkk',
+      '..kkkkkkkkkkkkkkkkkkkkkkkkkkkk',
+      '..kkwwwwwwwwwwwwGGGGGGGGGGGGkk',
+      '..kkwGkkkkkkkkkkkkkkkkkkkkGgkk',
+      '..kkwGuuuuuuiiuuuuuuuuuuuuGgkk',
+      '..kkwGuuuuuuiuuuuuuuuuuuuuGgkk',
+      '..kkwGuuuuuiuuuuuuuuuuiiGuGgkk',
+      '..kkwGuuuuiiuuuuuuuwuiuiGuGgkk',
+      '..kkwGuuuuiowuuUuuwowiuiGUGgkk',
+      '..kkwGuuuiuwuuuuuuuwuuuiGuGgkk',
+      '..kkwGuuiiuuuuuwuuuuuuuiGuGgkk',
+      '..kkwGuuiuuuuuwowuuuuuuiGuGgkk',
+    ],
+    pinBottom: [
+      '..kkwGuiuuuuuuuwuuuuuuuiGuGgkk',
+      '..kkwGiiuuUuuuuUuuuuUuuiGUGgkk',
+      '..kkwGiuuuuuuuuuuuuuuuuiGuGgkk',
+      '..kkwGuuuuucCcCcCcCcuuuiGuGgkk',
+      '..kkwGuuuuuuuuuuuuuuuuuiGuGgkk',
+      '..kkwGuuuuuuuuuuuuuuuuuiGuGgkk',
+      '..kkwGuuuuUuuuwGuuuuUuuiGUGgkk',
+      '..kkwGuuuuuuuuGguuuuuuiiGuGgkk',
+      '..kkwGukouuuuuuuuuuuuuuokuGgkk',
+      '..kkwGukouuuuuuuuuuuuuuokuGgkk',
+      '..kkwGukouuuuuuuuuuuuuuokuGgkk',
+      '..kkwGukkkUuuuuUuuuuUukkkUGgkk',
+      '..kkwGuuuuuuuuuuuuuuuuuuuuGgkk',
+      '..kkwGuuuwwuuuuuuuuuuwwuuuGgkk',
+      '..kkwGuuurrwwuuuuuuwwrruuuGgkk',
+      '..kkwGuuuuurruuuuuurruuuuuGgkk',
+      '..kkwGKKKKKKKKKKKKKKKKKKKKGgkk',
+      '..kkwwwwwwwwwwwwwwwwwwwwwwwwkk',
+      '..kkggggggggggggggggggggggggkk',
+      '..kkUuuuuuuukkkkkkkkuuuuuuukkk',
+      '..kkURruuuuukKoKKoKkuwGGuRrkkk',
+      '..kkUrruuuuukKKKKKKkuGGgurrkkk',
+      '..kkUuuuuuuukKgKKgKkuuuuuuukkk',
+      '..kkUuuuuuuukKKKKKKkuuuuuuukkk',
+      '..kkkkkkkkkkkkkkkkkkkkkkkkkkkk',
+      '...kGgk..................kGgk',
+      '...kGgk..................kGgk',
+      '...kGgk..................kGgk',
+      '..kkkkkk................kkkkkk',
+      '..kkkkkk................kkkkkk',
+      '',
+      '',
+    ],
   };
 
   // ---------- the plant's finished units and the casino's tables at 32 x 32 ----------
@@ -6442,6 +6514,7 @@ window.Art = (function () {
       case '7': return get(x, y + 1) === '7' ? 'slotTop' : 'slotBottom';
       case '6': return get(x, y + 1) === '6' ? 'raceTop' : 'raceBottom';
       case '}': return get(x, y + 1) === '}' ? 'brawlTop' : 'brawlBottom';
+      case '{': return get(x, y + 1) === '{' ? 'pinTop' : 'pinBottom';
       case 'P': return get(x, y + 1) === 'P' ? 'coffeeTop' : 'coffeeBottom';
       case 'Z': return y & 1 ? 'candyB' : 'candy';
       case 'j': return (x + y) % 3 === 0 ? 'floorPartsB' : 'floorParts';

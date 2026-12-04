@@ -264,6 +264,9 @@ Walk up to these and press A:
   coworkers on one of five tracks, or live against other players; see **Haakon Grand Prix** below
 - **Haakon Brawl** (the blue arcade cabinet beside it): a fighting game on a stage you can be knocked off. Take on
   coworkers one after another in the gauntlet, or fight other players live; see **Haakon Brawl** below
+- **Haakon Pinball** (the pinball machine by the lunch room's door): pinball with a career on the table.
+  Sink the ball in the WORK ORDER hole for a job and get it done in time, and you're promoted, from co-op
+  student all the way to president; see **Haakon Pinball** below
 - **Hockey** (the parking lot's rink): one on one against a coworker (at Christmas, from whoever's minding the gate; the rest of the year, from a small sign beside the gate), or live against other players at the sign-up booth; see Christmas below
 - **Humbug Sweeper** (any office computer, from Christmas 2026 on): clear a field of snow, in one of three sizes, without digging up a humbug, against the clock, and never having to guess; see Christmas below
 - **Winter games** (around the parking lot at Christmas, or from the small Christmas tree on the reception desk the rest of the year): chopping wood, toasting marshmallows, decorating the big spruce, building a snowman, working the hot chocolate stand and a snowball fight; see Christmas below
@@ -470,6 +473,57 @@ Press A on it: **FIGHT COWORKERS**, or with a game server, **LIVE FIGHT** too.
   lifted off their own picture and stretched out (`limbsOf` and `armPic`, as for snow angels), to
   where `brawlHands` says the hand is as the move goes on, and `BRAWL_SWOOSH` is each move's swoosh.
   The song is `brawl` in `js/music.js`.
+
+## Haakon Pinball
+
+The pinball machine by the lunch room's door, with a fan lit up on its backglass. Press A on it and
+**PLAY**. It's pinball with missions, like the old computer pinball tables, but the table and the missions
+are all Haakon's own: it's drawn on a blueprint, the bumpers are fans, the drop targets are filters and the
+missions are jobs that get you promoted.
+
+- **The controls:** **left** (or B) and **right** (or A) work the flippers. Hold **down** to pull the
+  plunger back, and let go to shoot the ball: a little way back drops it into the lanes at the top, and
+  all the way sends it right round. A does it too while a ball's waiting on the plunger. **Up** shoves
+  the table, to save a ball, but shove it three times close together and it's TILT: the flippers go dead,
+  nothing scores and that ball's bonus is lost. On a keyboard that's the arrows (or A and D) with X and
+  Space for the flippers too, and Enter (or Esc) brings up KEEP PLAYING, NEW GAME and LEAVE.
+- **The screen:** the table down the left, and the backbox down the right: the score display (the ball
+  you're on, the bonus and messages), the job you're on, what's left of it, its time and where on the
+  table it's done, and the ladder of ranks. Lamps on the table show what to shoot for.
+- **The table:**
+  - **FAN** bumpers, three of them, with the **A-I-R** lanes over them. Roll through all three lanes for
+    10,000 and the bonus goes up a times (up to six times). The flippers move which lanes are lit, so you
+    can line up the ones you still need.
+  - **FILTERS**, four drop targets across the middle. Knock them all down for 15,000, and they light the
+    **BACKDRAFT** kickback in the left outlane again, which sends one ball back up instead of letting it
+    drain (it's lit when the game starts). They stay down for six seconds, with the way to the fans open.
+  - the **WORK ORDER** hole on the left, the **DUCT** ramp on the right (clear, so you see the ball go up
+    it), the **DAMPER** spinner in the left orbit, and the **LOOP**: up one orbit, round the top and down
+    the other.
+  - the **WARRANTY**: for the first ten seconds of every ball, the first one that drains comes straight back.
+  - a **skill shot**: plunge into any of the lanes for 25,000, or the flashing one for 75,000.
+- **The career:** shoot the WORK ORDER hole for a job. The ball's held there for four seconds while the
+  flippers flick through the jobs you haven't done yet, and you get the one showing when it lets go. Do
+  what it says before its time runs out (a minute, then more for bigger jobs) and you're promoted, up ten
+  ranks from **CO-OP STUDENT** to **PRESIDENT**, with 50,000 for the first job, 100,000 for the second and
+  so on. The jobs: BALANCE THE FANS, CHANGE THE FILTERS, RUN THE DUCT, SET THE DAMPER (spin it),
+  SUPPLY LOOP, AIR TEST (every lane) and SHIP IT (the duct, the loop and the work order, in that order).
+  Every three jobs, each asks for more. Every third job you do is a **RUSH ORDER**: two more balls come
+  out, all three under the WARRANTY for ten seconds, and the duct pays a jackpot, 100,000 and 2,500 more
+  for every fan you hit. The second and fifth jobs light **OVERTIME** on the loop: shoot it for an extra
+  ball.
+- **The score:** three balls (and any OVERTIME), with the bonus counted up after each one. Your best is
+  the **HAAKON PINBALL** board (`pinball`), on the Hall of Fame's SCREENS AND CODY'S CASINO page. A game
+  you leave before the last ball's gone doesn't count.
+- **How it's made:** the table and its rules are `js/pinball.js` (`PINBALL`), with no drawing or keys in
+  it, so `server/test/pinball.test.js` plays it with no browser, and it could go on the game server one
+  day. The ball moves ten small steps every 60th of a second, against walls, posts, fans and flippers that
+  are all circles and lines with round ends, so it never slips through anything. The flippers gather speed
+  as they go up, and the ball comes off one with however fast its face was moving where the ball touched
+  it, so the tip throws hardest. Up the duct, the ball follows a curve instead. `PinballGame` in
+  `js/game.js` reads the keys and draws it all in the screen's real pixels, each thing painted once a
+  pixel at a time (`pinPaint`): the table, each flipper at 49 angles, the fans as they turn and every lamp
+  lit and not. The song is `pinball` in `js/music.js`.
 
 ## Morale Madness
 
@@ -969,7 +1023,7 @@ The scores live in a free Firebase Realtime Database. To set one up:
         ".indexOn": ["score"],
         "$player": {
           ".write": "newData.exists() && (!data.exists() || newData.child('score').val() > data.child('score').val()) && ($game !== 'humbug26' || (now >= 1795766400000 && now < 1798790400000))",
-          ".validate": "$game.matches(/^(ball|blackjack|bob|brawl|brickpts|cable|candy|cards|cardwins|carrotpts|carve|catchrun|checkers|chess|chop|cocoa|coffee|coil|cookies|costumepts|cprpts|damper|dancepts|dark|desk|engrave|eotm|fan|filter|forklift|forms|galaxy|ghosts|golf9|hockey|humbug|humbug26|jam|laundry|legopts|linda|lunch|mallow|mummy|paint|parts|poker|pokerlivelost|pokerlivewon|pong|pullreps|punch5|racelake|racemaple|raceplant|raceprairie|racesnow|run|simon|slots|snake|snowball|snowman|spruce|squat|stack|toss|treat|trophy|wokpieces)$/) && $player.length <= 12 && $player.matches(/^[a-z0-9_]+$/) && newData.hasChildren(['name','score','t']) && newData.child('score').isNumber() && newData.child('score').val() >= -100000 && newData.child('score').val() <= 10000000 && newData.child('t').val() == now",
+          ".validate": "$game.matches(/^(ball|blackjack|bob|brawl|brickpts|cable|candy|cards|cardwins|carrotpts|carve|catchrun|checkers|chess|chop|cocoa|coffee|coil|cookies|costumepts|cprpts|damper|dancepts|dark|desk|engrave|eotm|fan|filter|forklift|forms|galaxy|ghosts|golf9|hockey|humbug|humbug26|jam|laundry|legopts|linda|lunch|mallow|mummy|paint|parts|pinball|poker|pokerlivelost|pokerlivewon|pong|pullreps|punch5|racelake|racemaple|raceplant|raceprairie|racesnow|run|simon|slots|snake|snowball|snowman|spruce|squat|stack|toss|treat|trophy|wokpieces)$/) && $player.length <= 12 && $player.matches(/^[a-z0-9_]+$/) && newData.hasChildren(['name','score','t']) && newData.child('score').isNumber() && newData.child('score').val() >= -100000 && newData.child('score').val() <= 10000000 && newData.child('t').val() == now",
           "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12 && newData.val().toLowerCase().replace(' ', '_').replace('.', '_').replace(\"'\", '_').replace('-', '_') === $player" },
           "score": { ".validate": true },
           "t": { ".validate": true },
@@ -2471,7 +2525,7 @@ pants and their colours.
 
 | | |
 | --- | --- |
-| Office and lunch room | `coffee`, `cookies` (Jenn's Cookie Showdown), `toss`, `lunch`, `candy`, `chess` and `checkers` (against a coworker; add `&fen=` and a position to start from there), `stack`, `jam`, `desk`, `filter`, `simon` |
+| Office and lunch room | `coffee`, `cookies` (Jenn's Cookie Showdown), `pinball` (Haakon Pinball), `toss`, `lunch`, `candy`, `chess` and `checkers` (against a coworker; add `&fen=` and a position to start from there), `stack`, `jam`, `desk`, `filter`, `simon` |
 | Fitness room | `punch`, `squat`, `run`, `pulldown`, `ball`, `laundry` |
 | TVs and computers | `pong`, `snake`, `galaxy` (Galaxy Guard), `poker`, `blackjack`, `computer` (the desktop) |
 | Boardroom and 2nd floor | `fan`, `coil`, `damper`, `parts`, `cable`, `cpr`, `engrave`, `golf`, `build` (Joe's Lego shelf) |
@@ -2523,7 +2577,7 @@ Best scores are saved in the browser, and sent to the online leaderboards when
 (or `run`, `pong`, `toss`, `stack`, `simon`, `lunch`, `candy`, `squat`, `golf`,
 `dark`, `coffee`, `battle`, `fan`, `coil`, `damper`, `filter`, `snake`, `galaxy`, `parts`,
 `cable`, `cpr`, `engrave`, `pulldown`, `ball`, `desk`, `jam`, `laundry`,
-`forms`, `nathan`, `wade`, `lego`, `wok`, `carrot`, `jar`, `dance`, `party`, `race`, `brawl`, `poker`, `pokerlive`, `hockey1`, `hockey2` and `hockey3` (live hockey, with `&yard=1` to be out at the rink), `racelive`, `brawllive`, `signhockey`, `signpoker`, `signrace` and `signbrawl` (the sign-up sheets; all of these from `pokerlive` on need `&server=`), `blackjack`, `build`, `forklift`, `paint`,
+`forms`, `nathan`, `wade`, `lego`, `wok`, `carrot`, `jar`, `dance`, `party`, `race`, `brawl`, `pinball`, `poker`, `pokerlive`, `hockey1`, `hockey2` and `hockey3` (live hockey, with `&yard=1` to be out at the rink), `racelive`, `brawllive`, `signhockey`, `signpoker`, `signrace` and `signbrawl` (the sign-up sheets; all of these from `pokerlive` on need `&server=`), `blackjack`, `build`, `forklift`, `paint`,
 `chop`, `mallow`, `spruce`, `snowman`, `cocoa`, `snowball`, `hockey`, `chess`, `checkers`) opens a game straight away. With `chess`, `&fen=` and a position in the usual chess notation starts from there, which is the quick way to try a checkmate or a promotion. It works with `checkers` too, for trying a double jump or a crowning: the ranks from 8 down to 1 written the same way (`M` a black man, `K` a black king, the same in lower case for red), whose turn (`b` or `r`), a `-` and a count of moves since a jump or a man moved, like `7k/8/5m2/8/3m4/2M5/8/6M1 b - 0`.
 `&dog=Bella` puts that dog right in front of you; `game=catch` plays catch with it
 and `game=dogs` shows the frisbee leaderboard.
