@@ -517,8 +517,12 @@ missions are jobs that get you promoted.
   you leave before the last ball's gone doesn't count.
 - **How it's made:** the table and its rules are `js/pinball.js` (`PINBALL`), with no drawing or keys in
   it, so `server/test/pinball.test.js` plays it with no browser, and it could go on the game server one
-  day. The ball moves ten small steps every 60th of a second, against walls, posts, fans and flippers that
-  are all circles and lines with round ends, so it never slips through anything. The flippers gather speed
+  day. The ball moves in small steps, against walls, posts, fans and flippers that are all circles and
+  lines with round ends, so it never slips through anything. At full speed that was ten steps every 60th
+  of a second, and the ball dropped to the flippers in under a second, which was hard to follow, so it all
+  runs at three quarters of that (`SPEED`): seven and eight steps in turn, each one the same as ever, so
+  every shot goes just where it did, only slower. The timers (WARRANTY, the jobs and so on) still count
+  real seconds. The flippers gather speed
   as they go up, and the ball comes off one with however fast its face was moving where the ball touched
   it, so the tip throws hardest. Up the duct, the ball follows a curve instead. `PinballGame` in
   `js/game.js` reads the keys and draws it all in the screen's real pixels, each thing painted once a

@@ -36,6 +36,8 @@ function run(g, n, input = {}) {
   return seen;
 }
 const has = (seen, e) => seen.some((x) => x.e === e);
+// ticks for n ticks of the ball moving at the table's own speed (everything moves at P.SPEED of it)
+const moving = (n) => Math.round(n / P.SPEED);
 // shots that make it: up the duct ramp, and up either orbit and round the top
 const RAMP = [242, 272, 0, -1300], LOOP_LEFT = [24, 262, 0, -1500], LOOP_RIGHT = [290, 250, 0, -1500];
 const DRAIN = [157, 470, 0, 400];
@@ -125,25 +127,25 @@ test('a saved game carries on just the same', () => {
 test('the skill shot: a short pull drops the ball into the lanes at the top', () => {
   const g = P.create({ seed: 11 });
   plunge(g, 22);
-  const seen = run(g, 240);
+  const seen = run(g, moving(240));
   assert.ok(has(seen, 'skill'), 'a skill shot');
   assert.ok(g.score >= 25000);
 });
 
 test('the duct ramp takes a ball up and round and down into the right inlane, and a weak shot rolls back', () => {
   let g = shot(...RAMP);
-  let seen = run(g, 300);
+  let seen = run(g, moving(300));
   assert.ok(has(seen, 'rampIn') && has(seen, 'ramp'), 'up and over');
   assert.ok(has(seen, 'inlane'));
   assert.equal(g.stats.ramps, 1);
   g = shot(242, 272, 0, -600);
-  seen = run(g, 300);
+  seen = run(g, moving(300));
   assert.ok(has(seen, 'rampIn') && has(seen, 'rampBack') && !has(seen, 'ramp'), 'back down');
 });
 
 test('the loop: up either orbit, round the top and down the other', () => {
   for (const s of [LOOP_LEFT, LOOP_RIGHT]) {
-    const g = shot(...s), seen = run(g, 300);
+    const g = shot(...s), seen = run(g, moving(300));
     assert.ok(has(seen, 'loop'), 'from x ' + s[0]);
     assert.equal(g.stats.loops, 1);
   }
@@ -153,7 +155,7 @@ test('the loop: up either orbit, round the top and down the other', () => {
 // waiting for the hole to let go of the ball.
 function takeJob(g, id) {
   put(g, 76, 190, 0, 50);
-  for (let i = 0; i < 60 && !g.pick; i++) g.step({});
+  for (let i = 0; i < moving(60) && !g.pick; i++) g.step({});
   assert.ok(g.pick, 'the hole holds the ball while you pick');
   for (let i = 0; i < 12 && P.JOBS[g.offer].id !== id; i++) { g.step({ right: true }); g.step({}); }
   assert.equal(P.JOBS[g.offer].id, id, 'the flippers flick through the jobs');
@@ -163,7 +165,7 @@ function takeJob(g, id) {
 
 test('the work order hole gives you a job, the flippers pick which, and too slow and it\'s gone', () => {
   const g = shot(76, 190, 0, 50);
-  for (let i = 0; i < 60 && !g.pick; i++) g.step({});
+  for (let i = 0; i < moving(60) && !g.pick; i++) g.step({});
   assert.ok(g.pick && !g.job);
   const first = g.offer;
   g.step({ right: true }); g.step({});
@@ -187,39 +189,39 @@ test('jobs done in time are promotions, the second lights OVERTIME and the third
   takeJob(g, 'loop');
   let before = g.score;
   put(g, ...LOOP_LEFT);
-  let seen = run(g, 300);
+  let seen = run(g, moving(300));
   assert.ok(has(seen, 'jobDone') && has(seen, 'rank'));
   assert.equal(g.rank, 1);
   assert.ok(g.score - before >= 50000 + 20000, 'the job and the loop');
   // RUN THE DUCT: up the ramp twice, which lights OVERTIME on the loop
   takeJob(g, 'duct');
-  put(g, ...RAMP); run(g, 300);
+  put(g, ...RAMP); run(g, moving(300));
   assert.equal(g.rank, 1);
-  put(g, ...RAMP); seen = run(g, 300);
+  put(g, ...RAMP); seen = run(g, moving(300));
   assert.equal(g.rank, 2);
   assert.ok(has(seen, 'extraLit') && g.extraLit);
-  put(g, ...LOOP_RIGHT); seen = run(g, 300);
+  put(g, ...LOOP_RIGHT); seen = run(g, moving(120)); // (round the loop, and not yet down the drain and on to the extra ball)
   assert.ok(has(seen, 'extra'));
   assert.equal(g.extra, 1);
   // SHIP IT: the duct, the loop and the work order, in that order, makes it a RUSH ORDER
   takeJob(g, 'ship');
-  put(g, ...LOOP_LEFT); run(g, 300);
+  put(g, ...LOOP_LEFT); run(g, moving(300));
   assert.equal(g.job.have, 0, 'the loop before the duct doesn\'t count');
-  put(g, ...RAMP); run(g, 300);
-  put(g, ...LOOP_LEFT); run(g, 300);
+  put(g, ...RAMP); run(g, moving(300));
+  put(g, ...LOOP_LEFT); run(g, moving(300));
   assert.equal(g.job.have, 2);
   put(g, 76, 190, 0, 50);
-  seen = run(g, 60);
+  seen = run(g, moving(60));
   assert.ok(has(seen, 'multiball'), 'RUSH ORDER');
   assert.equal(g.rank, 3);
   assert.ok(g.mb && g.jackpot === 100000);
-  seen = run(g, 200);
+  seen = seen.concat(run(g, moving(100))); // (the first may go before the hole's even let go, and any later is a WARRANTY's)
   assert.equal(seen.filter((e) => e.e === 'plunge').length, 2, 'two more balls, sent up the lane');
   assert.ok(g.balls.length >= 2);
   // the jackpot's on the duct
   before = g.score;
   g.balls.push({ id: 500, x: RAMP[0], y: RAMP[1], vx: 0, vy: RAMP[3], on: 'field', s: 0, sv: 0, still: 0 });
-  seen = run(g, 300);
+  seen = run(g, moving(300));
   assert.ok(has(seen, 'jackpot'));
   assert.ok(g.score - before >= 100000);
 });
@@ -229,16 +231,16 @@ test('the WARRANTY gives back the first ball that drains in its first ten second
   plunge(g);
   assert.ok(g.warranty > 0);
   g.balls[0] = Object.assign(g.balls[0], { x: DRAIN[0], y: DRAIN[1], vx: DRAIN[2], vy: DRAIN[3] });
-  let seen = run(g, 30);
+  let seen = run(g, moving(30));
   assert.ok(has(seen, 'save'));
   assert.equal(g.ball, 1);
   assert.equal(g.phase, 'plunge');
   plunge(g);
   assert.equal(g.warranty, 0, 'once a ball');
   g.balls[0] = Object.assign(g.balls[0], { x: DRAIN[0], y: DRAIN[1], vx: DRAIN[2], vy: DRAIN[3] });
-  seen = run(g, 30);
+  seen = run(g, moving(30));
   assert.ok(has(seen, 'drain') && has(seen, 'bonus'));
-  run(g, 200);
+  run(g, moving(200));
   assert.equal(g.ball, 2);
 });
 
@@ -254,10 +256,10 @@ test('three shoves close together and it\'s TILT: the flippers go dead and nothi
   assert.equal(g.flippers[0].a, f.rest, 'the flipper stays down');
   const score = g.score;
   put(g, T.bumpers[0].x, T.bumpers[0].y - 30, 0, 300);
-  run(g, 60);
+  run(g, moving(60));
   assert.equal(g.score, score, 'the fans don\'t score');
   put(g, ...DRAIN);
-  seen = run(g, 30);
+  seen = run(g, moving(30));
   const bonus = seen.find((e) => e.e === 'bonus');
   assert.ok(bonus && bonus.pts === 0, 'and the ball\'s bonus is lost');
 });

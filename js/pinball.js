@@ -32,7 +32,8 @@
 // and a TILT if you shove too much.
 //
 // Everything is in the screen's real pixels (the table is TABLE.w x TABLE.h), with time in ticks for
-// the rules and seconds for the movement (speeds in pixels a second).
+// the rules and seconds for the movement (speeds in pixels a second). The movement's seconds are the
+// table's own: SPEED says how much of one goes by in a real second.
 //
 //   PINBALL.TABLE    // the table: every wall, post, bumper and lane, for drawing it
 //   PINBALL.RANKS    // the ten ranks, from the bottom
@@ -41,8 +42,13 @@
 window.PINBALL = (function engine() {
   const BALLS = 3; // balls in a game
   const R = 7; // a ball's radius
-  const SUB = 10; // steps of movement a tick, so nothing quick goes through anything thin
-  const DT = 1 / 60 / SUB;
+  const SUB = 10; // steps of movement a tick at full speed, so nothing quick goes through anything thin
+  const DT = 1 / 60 / SUB; // how long a step is, in the table's own seconds
+  // how fast it all moves: at 1 the ball fell to the flippers in under a second, which was hard to
+  // follow. Less takes fewer steps a tick (at 0.75, 7 and 8 in turn), each the same as ever, so every
+  // shot still goes just where it did, only slower
+  const SPEED = 0.75;
+  const MOVING = (n) => Math.round(n / SPEED); // ticks for something the ball has to get to, at that speed
   const G = 900; // how fast the ball rolls down the table (pixels a second, a second)
   const RAMP_G = 1.7; // and up the duct ramp, which is steeper
   const MAXV = 2700; // the fastest a ball goes
@@ -257,7 +263,7 @@ window.PINBALL = (function engine() {
       balls: [], flippers: T.flippers.map((f) => ({ a: f.rest, w: 0, sp: 0, up: false })), pull: 0, held: {},
       rank: 0, done: 0, job: null, offer: 0, pick: 0, did: [], // (did: the jobs done since they were all last done)
       lanes: [false, false, false], mult: 1, skill: 0, skillT: 0, armed: false,
-      targets: [false, false, false, false], bankT: 0, kickback: true,
+      targets: [false, false, false, false], bankT: 0, kickback: true, steps: 0,
       warranty: 0, saved: false, tilt: 0, tilted: false,
       mb: false, jackpot: 0, extraLit: false, launches: 0, launchT: 0,
       bonus: 0, bonusT: 0, bonusAll: 0, holeT: 0, holeBall: -1, loopFrom: null,
@@ -369,7 +375,7 @@ window.PINBALL = (function engine() {
       if (g.pick) { g.pick = 0; startJob(JOB_IDS[g.offer]); }
       if (!b) return;
       const sp = 430 + rand() * 60, j = (rand() - 0.5) * 0.12;
-      b.on = 'field'; b.vx = (T.hole.out[0] + j) * sp; b.vy = T.hole.out[1] * sp; b.kicked = 20;
+      b.on = 'field'; b.vx = (T.hole.out[0] + j) * sp; b.vy = T.hole.out[1] * sp; b.kicked = MOVING(20);
       ev('kick');
     }
 
@@ -488,7 +494,7 @@ window.PINBALL = (function engine() {
       T.orbits.forEach((o, side) => {
         if (!crossed(o.y, o.x1, o.x2)) return;
         if (!down) g.loopFrom = { side, t: g.t };
-        else if (g.loopFrom && g.loopFrom.side !== side && g.t - g.loopFrom.t < 180) { g.loopFrom = null; loop(); }
+        else if (g.loopFrom && g.loopFrom.side !== side && g.t - g.loopFrom.t < MOVING(180)) { g.loopFrom = null; loop(); }
       });
       const rp = T.ramp;
       if (!down && crossed(rp.mouth, rp.x1 + 3, rp.x2 - 3)) {
@@ -583,10 +589,13 @@ window.PINBALL = (function engine() {
       }
       // ...the skill shot's flashing lane, moving along while the ball waits to go
       if (g.phase === 'plunge' && ++g.skillT % 40 === 0) g.skill = (g.skill + 1) % 3;
-      if (g.armed && ++g.skillT > 180) g.armed = false;
+      if (g.armed && ++g.skillT > MOVING(180)) g.armed = false;
       // ...and everything moving, a little at a time
       g.wallHit = 0;
-      for (let n = 0; n < SUB; n++) {
+      g.steps += SUB * SPEED;
+      const steps = Math.floor(g.steps + 1e-9);
+      g.steps -= steps;
+      for (let n = 0; n < steps; n++) {
         T.flippers.forEach((f, i) => {
           // (each one gathers speed as it goes, so a ball further out on it stays with it longer)
           const fl = g.flippers[i], up = !g.tilted && (i ? now.right : now.left);
@@ -659,7 +668,7 @@ window.PINBALL = (function engine() {
       const j = jobOf(g.job.id), left = g.job.need - g.job.have;
       return [j.name, j.id === 'ship' ? ['SHOOT THE DUCT', 'SHOOT THE LOOP', 'SHOOT THE WORK ORDER'][g.job.have] : j.what.toUpperCase() + ': ' + left];
     };
-    const KEEP = ['t', 'phase', 'score', 'ball', 'extra', 'msg', 'balls', 'flippers', 'pull', 'held', 'rank', 'done', 'job', 'offer', 'pick', 'did',
+    const KEEP = ['t', 'steps', 'phase', 'score', 'ball', 'extra', 'msg', 'balls', 'flippers', 'pull', 'held', 'rank', 'done', 'job', 'offer', 'pick', 'did',
       'lanes', 'mult', 'skill', 'skillT', 'armed', 'targets', 'bankT', 'kickback', 'warranty', 'saved', 'tilt', 'tilted', 'mb', 'jackpot', 'extraLit',
       'launches', 'launchT', 'bonus', 'bonusT', 'bonusAll', 'holeT', 'holeBall', 'loopFrom', 'spin', 'spinV', 'flash', 'stats', 'nextId'];
     g.save = () => JSON.parse(JSON.stringify(Object.assign({ s: seeded.s }, ...KEEP.map((k) => ({ [k]: g[k] })))));
@@ -674,5 +683,5 @@ window.PINBALL = (function engine() {
   for (const ch of String(engine).replace(/\r/g, '')) VERSION = Math.imul(VERSION ^ ch.charCodeAt(0), 16777619);
   VERSION = (VERSION >>> 0).toString(36);
 
-  return { create, TABLE, RANKS, JOBS, BALLS, R, PULL, SAVE, fmt, along, VERSION };
+  return { create, TABLE, RANKS, JOBS, BALLS, R, PULL, SAVE, SPEED, fmt, along, VERSION };
 })();
