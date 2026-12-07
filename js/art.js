@@ -1404,7 +1404,8 @@ window.Art = (function () {
       ],
     },
     // the ski goggles, for getting far enough down the hill in Sales Ski Trip (see SkiGame in
-    // js/game.js): a white rim round an orange mirror lens, on a red strap that goes round the back
+    // js/game.js): a white rim round an orange mirror lens, on a red strap that goes round the back,
+    // with a white patch on it at the back, and no wider than your head
     goggles: {
       down: [
         '',
@@ -1438,9 +1439,9 @@ window.Art = (function () {
         '',
         '',
         '.....kkkkkkkkkkkkkkkkkkkkkk.....',
-        '...kRRRRRRRRRRRRRRRRRRRRRRRRk...',
-        '...krrrrrrrrrrrrrrrrrrrrrrrrk...',
-        '....kkkkkkkkkkkkkkkkkkkkkkkk....',
+        '....kkRRRRRRRRIIIIRRRRRRRRkk....',
+        '....kkrrrrrrrrIIIIrrrrrrrrkk....',
+        '.....kkkkkkkkkkkkkkkkkkkkkk.....',
       ],
       left: [
         '',
@@ -1455,9 +1456,9 @@ window.Art = (function () {
         '',
         '.....kkkkkkkkk..................',
         '.....kIIIIIIIkkkkkkkkkkkkk......',
-        '....kkIooooooGRRRRRRRRRRRRk.....',
-        '....kkIRRRRRRGrrrrrrrrrrrrk.....',
-        '.....kIrrrrrrGkkkkkkkkkkkk......',
+        '....kkIooooooGRRRRRRRRRRkk......',
+        '....kkIRRRRRRGrrrrrrrrrrkk......',
+        '.....kIrrrrrrGkkkkkkkkkkk.......',
         '.....kGGGGGGGk..................',
         '.....kkkkkkkkk..................',
       ],
