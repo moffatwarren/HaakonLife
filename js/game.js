@@ -4,7 +4,7 @@
   // only whatever uses that script would break, much later on. Stop here instead: with no
   // window.GAME, index.html reloads the page, and a reload always asks for the newest index.html.
   // (tools/check_games.mjs makes sure every script has a name in this list.)
-  if (['FONT', 'Art', 'LotArt', 'OFFICE_MAPS', 'PEOPLE', 'MUSIC', 'HOCKEY', 'RACE', 'TrackArt', 'BRAWL', 'CHESS', 'CHECKERS', 'SWEEPER', 'COOKIES', 'PINBALL', 'CARD_LIST', 'CARDS', 'CARD_ART'].some((name) => !window[name])) return;
+  if (['FONT', 'Art', 'LotArt', 'OFFICE_MAPS', 'PEOPLE', 'MUSIC', 'HOCKEY', 'RACE', 'TrackArt', 'BRAWL', 'CHESS', 'CHECKERS', 'SWEEPER', 'COOKIES', 'PINBALL', 'SKI', 'CARD_LIST', 'CARDS', 'CARD_ART'].some((name) => !window[name])) return;
 
   // View: 20 x 15 tiles of 16px.
   const SW = 320, SH = 240;
@@ -664,6 +664,8 @@
     plunge: (p) => { noise(0.08, 1100, 0.05 + 0.05 * (p || 0)); tone(160, 0.06, 'square', 0.04, 80); },
     drain: () => { tone(520, 0.5, 'triangle', 0.06, -380); tone(260, 0.5, 'triangle', 0.04, -190, 0.1); },
     alarm: () => { for (let i = 0; i < 6; i++) tone(i & 1 ? 660 : 880, 0.11, 'square', 0.035, 0, i * 0.12); },
+    // Sales Ski Trip: the abominable snowman's roar
+    roar: () => { tone(98, 0.8, 'sawtooth', 0.06, -40); tone(131, 0.7, 'sawtooth', 0.04, -60, 0.05); noise(0.7, 360, 0.09); },
     // the bell on the Santa hat, which goes with every other stride, so it's very quiet
     bell: () => {
       const k = 1 + Math.random() * 0.05;
@@ -1567,19 +1569,24 @@
     blackjack: { label: 'Blackjack', App: (pc) => BlackjackApp(pc), icon: (x, y) => drawBlackjackIcon(x, y) },
     humbug: { label: 'Humbugs', App: () => HumbugGame(), icon: (x, y) => drawHumbugIcon(x, y) },
     galaxy: { label: 'Galaxy', App: () => GalaxyGame(), icon: (x, y) => drawGalaxyIcon(x, y) },
+    ski: { label: 'Ski Trip', App: () => SkiGame(), icon: (x, y) => drawSkiIcon(x, y) },
   };
-  // Every computer has Galaxy Guard on its desktop too, beside its own program. From the first
-  // Christmas on (SEASON_FROM) it has Humbug Sweeper as well, for good; &christmas=1 puts it there early.
+  // Every computer has Galaxy Guard and Sales Ski Trip on its desktop too, beside its own program.
+  // From the first Christmas on (SEASON_FROM) it has Humbug Sweeper as well, for good; &christmas=1
+  // puts it there early.
   function ComputerScreen(program) {
     const humbugs = CHRISTMAS || Date.now() >= SEASON_FROM.CHRISTMAS;
-    const progs = [PROGRAMS[program] || PROGRAMS.sdg, PROGRAMS.galaxy].concat(humbugs ? [PROGRAMS.humbug] : []);
+    const progs = [PROGRAMS[program] || PROGRAMS.sdg, PROGRAMS.galaxy, PROGRAMS.ski].concat(humbugs ? [PROGRAMS.humbug] : []);
     let sel = 0, state = 'desktop', t = 0;
     // (with three programs there's only room for their names along the bottom)
     const OPTIONS = progs.map((p) => (progs.length > 2 ? '' : 'Open ') + p.label).concat('Exit'), EXIT = progs.length;
     // the options spread evenly along the bottom, each with room for the pointer in front of it
     const OPT_W = OPTIONS.map((o) => o.length * 6 + 10), GAP = (SW - OPT_W.reduce((a, b) => a + b)) / (OPTIONS.length + 1);
     const OPT_X = OPT_W.map((w, i) => Math.round(GAP * (i + 1) + OPT_W.slice(0, i).reduce((a, b) => a + b, 0) + 10));
-    const ICON_X = progs.length > 2 ? [59, 129, 199] : [83, 175];
+    // The icons in a row: their left edges, how big they're drawn (ICON_K: four only fit a little
+    // smaller) and where their tops are. An icon is 62 x 64 at full size.
+    const ICON_X = progs.length > 3 ? [45, 105, 165, 225] : progs.length > 2 ? [59, 129, 199] : [83, 175];
+    const ICON_K = progs.length > 3 ? 0.8 : 1, ICON_Y = progs.length > 3 ? 60 : 54, ICON_W = Math.round(62 * ICON_K), ICON_H = Math.round(64 * ICON_K);
     const self = {
       update() {
         t++;
@@ -1600,7 +1607,7 @@
       point(x, y, button) {
         if (state === 'loading') return null;
         if (button === 'b') return 'b';
-        let at = progs.findIndex((p, i) => inBox(x, y, ICON_X[i] - 3, 51, 68, 82));
+        let at = progs.findIndex((p, i) => inBox(x, y, ICON_X[i] - 3, ICON_Y - 3, ICON_W + 6, ICON_H + 18));
         if (at < 0) at = OPTIONS.findIndex((o, i) => inBox(x, y, OPT_X[i] - 10, SH - 24, o.length * 6 + 14, 20));
         if (at < 0) return null;
         sel = at;
@@ -1632,14 +1639,19 @@
         fine(250.5, 169.5, 32, 0.5, '#888898'); fine(250.5, 170, 0.5, 9.5, '#888898'); fine(251, 179, 32, 0.5, '#f8f8f8'); fine(282.5, 170, 0.5, 9.5, '#f8f8f8');
         text('START', 40, 170); text('9:41', 254, 170);
         // the programs' icons
-        const iy = 54;
+        const iy = ICON_Y;
         progs.forEach((p, i) => {
           const ix = ICON_X[i];
-          p.icon(ix, iy);
-          if (sel === i && state === 'desktop' && (tick >> 4) & 1) {
-            ctx.fillStyle = '#f8f8f8'; ring(ix - 3, iy - 3, 68, 70);
+          if (ICON_K === 1) p.icon(ix, iy);
+          else { // (made smaller, smoothly)
+            ctx.save(); ctx.translate(ix, iy); ctx.scale(ICON_K, ICON_K); ctx.imageSmoothingEnabled = true;
+            p.icon(0, 0);
+            ctx.restore(); ctx.imageSmoothingEnabled = false;
           }
-          text(p.label, ix + 31 - p.label.length * 3, iy + 70, 1, '#f8f8f8');
+          if (sel === i && state === 'desktop' && (tick >> 4) & 1) {
+            ctx.fillStyle = '#f8f8f8'; ring(ix - 3, iy - 3, ICON_W + 6, ICON_H + 6);
+          }
+          text(p.label, ix + (ICON_W >> 1) - p.label.length * 3, iy + ICON_H + 6, 1, '#f8f8f8');
         });
         if (state === 'loading') {
           box(80, 76, 160, 48);
@@ -2886,6 +2898,663 @@
       },
     };
     newGame();
+    return self;
+  }
+
+  // ---------- Sales Ski Trip: the sales team's day on the slopes, on every office computer ----------
+  // You're on skis at the top of a hill that goes on down for ever, in whatever you wear in the
+  // office, and the sales team is out on it too. The rules are js/ski.js: steering, jumps and
+  // tricks, the multiplier and the abominable snowman. SkiGame feeds it your keys, plays its sounds
+  // and draws it, looking down the hill from above with you near the top of the screen so you can
+  // see what's coming. Everything on the hill is SK_PX pixels to a metre, and you're SK_Y down the
+  // screen. Get SK_GOGGLES metres down in one run and the ski goggles are yours.
+  const SK_PX = 6, SK_Y = 96, SK_GOGGLES = 3000;
+  const SK_SNOW = '#f2f6fb', SK_SHADE = '#d6e0ec', SKI_ANGLE = SKI.ANGLE;
+  // what each of the sales team says when you ski into them
+  const SK_LINES = {
+    'Mike H.': 'Cold call me next time, would you?',
+    Howard: 'That is going to cost you a big order.',
+    Tho: 'Even the Leafs pass better than that!',
+    Wade: 'FORE! Wait. Wrong sport.',
+    JP: 'Keen to race? Not like that!',
+    STEPHEN: 'WATCH WHERE YOU ARE SKIING!!!',
+    'Mike Friesen': 'Yes.',
+    Mauro: 'Mamma mia! Not the hair!',
+  };
+  const skNum = (n) => String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  // a soft shadow on the snow, rx across and ry high
+  const skShadow = (x, y, rx, ry) => { ctx.fillStyle = 'rgba(90, 110, 150, 0.2)'; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); };
+  // The pictures, made once at double resolution and painted in view pixels: each part has the dark
+  // outline drawn round it (skOut) just before its colours go on, so a part in front of another
+  // has its outline over it.
+  function skOut(c, path, w = 2) {
+    c.beginPath(); path();
+    c.lineJoin = 'round'; c.lineCap = 'round'; c.lineWidth = w; c.strokeStyle = col.dark; c.stroke();
+  }
+  function skFill(c, path, fill) { c.beginPath(); path(); c.fillStyle = fill; c.fill(); }
+  const skPart = (c, path, fill) => { skOut(c, path); skFill(c, path, fill); };
+  const skLine = (c, pts, w, colr) => {
+    c.beginPath(); c.moveTo(pts[0], pts[1]);
+    for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
+    c.lineWidth = w; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = colr; c.stroke();
+  };
+  // an ellipse's outline with tufts all round it, for fur
+  const skShag = (c, x, y, rx, ry, n, d) => () => {
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2, k = i % 2 ? 1 : 1 - d, px = x + Math.cos(a) * rx * k, py = y + Math.sin(a) * ry * k;
+      if (i) c.lineTo(px, py); else c.moveTo(px, py);
+    }
+    c.closePath();
+  };
+  // a pine: three tiers of branches with snow along their ends, on a trunk (W x H, big or not)
+  const skPineSize = (big) => (big ? [30, 40] : [22, 30]);
+  const skPinePic = (big) => {
+    const [W, H] = skPineSize(big);
+    return finePic('skPine' + big, (W + 4) * 2, (H + 4) * 2, (c) => {
+      c.scale(2, 2); c.translate(2, 2);
+      const cx = W / 2;
+      skPart(c, () => c.rect(cx - 1.5, H - 6, 3, 6), '#6a4428');
+      c.fillStyle = '#8c5c34'; c.fillRect(cx - 1.5, H - 4, 1, 4);
+      const tiers = [[H * 0.48, H * 0.92, W * 0.5], [H * 0.22, H * 0.7, W * 0.4], [0, H * 0.44, W * 0.28]];
+      for (const [t, b, w] of tiers) {
+        const tier = () => { c.moveTo(cx, t); c.lineTo(cx + w, b); c.quadraticCurveTo(cx, b - 3, cx - w, b); c.closePath(); };
+        skPart(c, tier, '#2c7444');
+        skFill(c, () => { c.moveTo(cx, t); c.lineTo(cx + w, b); c.quadraticCurveTo(cx + w * 0.55, b - 1.8, cx + 0.5, b - 2.6); c.closePath(); }, '#1e5634');
+        skLine(c, [cx - 0.6, t + 2, cx - w + 1.6, b - 1], 1, '#4e9a5c');
+        // snow along the ends of the branches, and a little on top
+        const edge = (u) => [cx - w + u * 2 * w, b - 6 * u * (1 - u)];
+        for (let u = 0.08; u < 0.95; u += 0.21) {
+          const [x, y] = edge(u);
+          c.fillStyle = '#b8cce0'; c.beginPath(); c.ellipse(x + 0.3, y - 0.2, 1.9, 1.3, 0, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(x, y - 0.6, 1.7, 1.05, 0, 0, Math.PI * 2); c.fill();
+        }
+        c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(cx, t + 0.6); c.lineTo(cx - w * 0.34, t + (b - t) * 0.42); c.quadraticCurveTo(cx - w * 0.1, t + (b - t) * 0.28, cx + w * 0.12, t + (b - t) * 0.3); c.closePath(); c.fill();
+      }
+      crispEdges(c, (W + 4) * 2, (H + 4) * 2);
+    });
+  };
+  // a birch with no leaves: a white trunk with black marks, and bare branches
+  const skBirchPic = () => finePic('skBirch', 36, 72, (c) => {
+    c.scale(2, 2); c.translate(2, 2);
+    const twigs = [[7, 12, 1, 5], [7, 9, 13, 2], [7, 17, 13, 10], [7, 20, 1, 13], [7, 5, 3, 0], [7, 6, 11, 1]];
+    for (const [a, b, x, y] of twigs) skLine(c, [a, b, x, y], 2.6, col.dark);
+    skOut(c, () => c.rect(5.5, 0, 3, 32));
+    for (const [a, b, x, y] of twigs) skLine(c, [a, b, x, y], 0.9, '#8a7a68');
+    c.fillStyle = '#f2eee6'; c.fillRect(5.5, 0, 3, 32);
+    c.fillStyle = '#c8c0b2'; c.fillRect(7.5, 0, 1, 32);
+    c.fillStyle = '#383030';
+    for (const [y, w] of [[3, 2], [8, 1.5], [12, 2.5], [17, 1.5], [21, 2], [26, 1.5]]) c.fillRect(5.5 + (y % 3) * 0.5, y, w, 0.8);
+    crispEdges(c, 36, 72);
+  });
+  // a rock and a stump, both with snow on top
+  const skRockPic = () => finePic('skRock', 40, 28, (c) => {
+    c.scale(2, 2); c.translate(2, 2);
+    const rock = () => { c.moveTo(1, 9.5); c.quadraticCurveTo(0, 3, 6, 1.5); c.quadraticCurveTo(12, 0, 15, 4); c.quadraticCurveTo(17, 8, 15, 9.5); c.closePath(); };
+    skPart(c, rock, '#8a8e9a');
+    skFill(c, () => { c.moveTo(9, 9.5); c.quadraticCurveTo(14, 7, 13.5, 3); c.quadraticCurveTo(17, 7, 15, 9.5); c.closePath(); }, '#686c78');
+    skFill(c, () => { c.moveTo(2.5, 6); c.quadraticCurveTo(3, 3, 7, 2.4); c.quadraticCurveTo(4.5, 4, 4, 6.5); c.closePath(); }, '#b4b8c4');
+    skFill(c, () => { c.moveTo(3, 3.6); c.quadraticCurveTo(7, 0, 13.5, 2.6); c.quadraticCurveTo(10, 4.4, 7, 3.6); c.quadraticCurveTo(5, 4.6, 3, 3.6); c.closePath(); }, '#ffffff');
+    crispEdges(c, 40, 28);
+  });
+  const skStumpPic = () => finePic('skStump', 32, 28, (c) => {
+    c.scale(2, 2); c.translate(2, 2);
+    const body = () => { c.moveTo(1, 3); c.lineTo(1, 8); c.quadraticCurveTo(6, 11, 11, 8); c.lineTo(11, 3); c.closePath(); };
+    skPart(c, body, '#7a5232');
+    skFill(c, () => { c.moveTo(8, 4); c.lineTo(11, 3); c.lineTo(11, 8); c.quadraticCurveTo(9.5, 9, 8, 9.4); c.closePath(); }, '#5a3a22');
+    skPart(c, () => c.ellipse(6, 3, 5, 2.2, 0, 0, Math.PI * 2), '#c8a070');
+    c.strokeStyle = '#a07848'; c.lineWidth = 0.6; c.beginPath(); c.ellipse(6, 3, 2.8, 1.2, 0, 0, Math.PI * 2); c.stroke();
+    skFill(c, () => { c.ellipse(4.6, 2.6, 3.4, 1.6, -0.15, 0, Math.PI * 2); }, '#ffffff');
+    crispEdges(c, 32, 28);
+  });
+  // a ramp from above: packed snow up to a wooden lip, with a marker at each end
+  const skRampPic = () => finePic('skRamp', 52, 32, (c) => {
+    c.scale(2, 2); c.translate(2, 2);
+    const top = () => { c.moveTo(7, 0.5); c.lineTo(17, 0.5); c.lineTo(21.5, 9); c.lineTo(2.5, 9); c.closePath(); };
+    skPart(c, () => { c.moveTo(2.5, 9); c.lineTo(21.5, 9); c.lineTo(21.5, 12); c.lineTo(2.5, 12); c.closePath(); }, '#b07a48');
+    c.fillStyle = '#d8a468'; c.fillRect(2.5, 9, 19, 0.8);
+    c.fillStyle = '#8a5a30'; for (let x = 6; x < 21; x += 4) c.fillRect(x, 10, 0.5, 2);
+    skPart(c, top, '#e8eef8');
+    c.fillStyle = '#c8d6e8'; for (const x of [9.5, 12, 14.5]) c.fillRect(x, 2, 0.6, 6.5);
+    skFill(c, () => { c.moveTo(7, 0.5); c.lineTo(9, 0.5); c.lineTo(5, 9); c.lineTo(2.5, 9); c.closePath(); }, '#ffffff');
+    for (const x of [1.5, 22.5]) { skPart(c, () => c.rect(x - 0.6, 3, 1.2, 9), '#f08020'); c.fillStyle = '#f8f8f8'; c.fillRect(x - 0.6, 5.5, 1.2, 1.5); }
+    crispEdges(c, 52, 32);
+  });
+  // a coffee to go, and a doughnut with pink icing
+  const skCoffeePic = () => finePic('skCoffee', 24, 28, (c) => {
+    c.scale(2, 2); c.translate(2, 2);
+    skPart(c, () => { c.moveTo(1, 2.5); c.lineTo(8, 2.5); c.lineTo(7, 10); c.lineTo(2, 10); c.closePath(); }, '#f4f0e8');
+    skFill(c, () => { c.moveTo(1.5, 5); c.lineTo(7.6, 5); c.lineTo(7.2, 8); c.lineTo(1.8, 8); c.closePath(); }, '#a0683c');
+    skPart(c, () => c.rect(0.5, 1, 8, 1.8), '#5a3a22');
+    c.fillStyle = '#ffffff'; c.fillRect(2, 3, 0.8, 1.8);
+    crispEdges(c, 24, 28);
+  });
+  const skDonutPic = () => finePic('skDonut', 32, 24, (c) => {
+    c.scale(2, 2); c.translate(2, 2);
+    skPart(c, () => c.ellipse(6, 4.5, 6, 4, 0, 0, Math.PI * 2), '#d8a060');
+    skFill(c, () => c.ellipse(6, 3.8, 5, 3.1, 0, 0, Math.PI * 2), '#f088b8');
+    skFill(c, () => c.ellipse(4.6, 2.6, 2.4, 1, -0.2, 0, Math.PI * 2), '#f8b8d8');
+    skPart(c, () => c.ellipse(6, 4, 1.8, 1.1, 0, 0, Math.PI * 2), SK_SNOW);
+    for (const [x, y, k] of [[3, 3, '#f8e048'], [8.5, 2.4, '#58b0f0'], [9.5, 5, '#f8f8f8'], [3.4, 5.6, '#58b048'], [6.5, 1.6, '#f8f8f8']]) { c.fillStyle = k; c.fillRect(x, y, 1, 0.6); }
+    crispEdges(c, 32, 24);
+  });
+  // a moose side on, walking right (frame 0 or 1, the legs), or standing
+  const skMoosePic = (f) => finePic('skMoose' + f, 80, 64, (c) => {
+    c.scale(2, 2); c.translate(2, 2);
+    const legs = f === 1 ? [[9, 2], [13, -2], [24, -2], [28, 2]] : f === 2 ? [[10, 0], [13, 0], [25, 0], [28, 0]] : [[9, -2], [13, 2], [24, 2], [28, -2]];
+    for (const [x, s] of legs) { skLine(c, [x, 16, x + s, 27], 4.4, col.dark); }
+    for (const [x, s] of legs) { skLine(c, [x, 16, x + s * 0.5, 22], 2.4, '#5a3a22'); skLine(c, [x + s * 0.5, 22, x + s, 27], 2.4, '#a08a72'); }
+    const body = () => { c.moveTo(4, 12); c.quadraticCurveTo(4, 6, 12, 6); c.lineTo(22, 4.5); c.quadraticCurveTo(28, 3, 30, 8); c.lineTo(30, 16); c.quadraticCurveTo(18, 20, 6, 17); c.quadraticCurveTo(3, 16, 4, 12); c.closePath(); };
+    skPart(c, body, '#5a3a22');
+    skFill(c, () => { c.moveTo(6, 16.5); c.quadraticCurveTo(18, 19.5, 30, 15.5); c.lineTo(30, 13); c.quadraticCurveTo(18, 17, 6, 14); c.closePath(); }, '#3e2816');
+    skFill(c, () => { c.moveTo(8, 8); c.quadraticCurveTo(12, 6.2, 22, 5.2); c.quadraticCurveTo(14, 7.6, 8, 9.5); c.closePath(); }, '#7a5636');
+    // the head: a long nose, an ear, the bell under the chin and the antlers
+    const head = () => { c.moveTo(27, 6); c.lineTo(31, 5); c.quadraticCurveTo(38, 6, 37.5, 11); c.quadraticCurveTo(37, 13.5, 34, 13); c.lineTo(30, 12); c.closePath(); };
+    const antler = () => { c.moveTo(29, 5); c.quadraticCurveTo(26, 0, 22, 1); c.lineTo(24, -1.5); c.lineTo(26, 0); c.lineTo(27, -2.5); c.lineTo(29, 0); c.lineTo(31, -2); c.lineTo(31.5, 1.5); c.quadraticCurveTo(32, 3.5, 31, 5); c.closePath(); };
+    skPart(c, antler, '#d8b878');
+    skFill(c, () => { c.moveTo(29, 5); c.quadraticCurveTo(27, 2, 23.5, 1.4); c.quadraticCurveTo(28, 1.2, 30.5, 4.6); c.closePath(); }, '#a88848');
+    skPart(c, () => { c.moveTo(31, 12); c.quadraticCurveTo(32, 17, 30.5, 17.5); c.quadraticCurveTo(29.5, 15, 30, 12); }, '#4a3020');
+    skPart(c, head, '#5a3a22');
+    skFill(c, () => { c.moveTo(31, 5.6); c.quadraticCurveTo(36, 6.2, 36.6, 9); c.lineTo(32, 8); c.closePath(); }, '#7a5636');
+    skPart(c, () => c.ellipse(28.5, 4.6, 1, 2, -0.5, 0, Math.PI * 2), '#5a3a22');
+    c.fillStyle = col.dark; c.fillRect(31.5, 7.4, 1.2, 1.2); c.fillRect(36, 10.6, 1, 1);
+    c.fillStyle = '#ffffff'; c.fillRect(31.6, 7.5, 0.5, 0.5);
+    crispEdges(c, 80, 64);
+  });
+  // The abominable snowman, about two of you high, white and shaggy with a blue-grey face and feet,
+  // in a red toque with a bobble: running down at you (run0, run1), arms up as it grabs (grab),
+  // sitting down to a doughnut (eat), or from behind, walking away with you under its arm (back0,
+  // back1). Its picture's middle is at 17, its feet at 41. Its fur has a cold blue shade, so it
+  // still stands out on the snow.
+  const SK_FUR = ['#eef2f8', '#aebcd4', '#ffffff'], SK_FACE = ['#94acd0', '#7088b4'];
+  const skYetiPic = (f) => finePic('skYeti' + f, 68, 88, (c) => {
+    c.scale(2, 2); c.translate(2, 3);
+    const cx = 15, back = f.startsWith('back'), step = f.endsWith('1') ? 1 : -1, eat = f === 'eat', grab = f === 'grab';
+    // legs and big feet
+    for (const s of [-1, 1]) {
+      const lift = f === 'grab' || eat ? 0 : (s === step ? -2.5 : 0), x = cx + s * 4.5;
+      skPart(c, () => c.rect(x - 2.5, 28 + lift, 5, 7.5), SK_FUR[1]);
+      skPart(c, () => c.ellipse(x + s * 0.8, 36 + lift, 4, 2.2, 0, 0, Math.PI * 2), back ? SK_FACE[1] : SK_FACE[0]);
+    }
+    // the body, shaggy, and its belly
+    const body = skShag(c, cx, 21, 10.5, 10, 26, 0.1);
+    skPart(c, body, SK_FUR[0]);
+    skFill(c, () => c.ellipse(cx + 4, 23, 5.5, 7.5, 0, 0, Math.PI * 2), SK_FUR[1]);
+    if (!back) skFill(c, () => c.ellipse(cx - 0.5, 23, 5.5, 6.5, 0, 0, Math.PI * 2), SK_FUR[2]);
+    skFill(c, () => c.ellipse(cx - 6, 16, 3, 2, -0.5, 0, Math.PI * 2), SK_FUR[2]);
+    // the arms (each shoulder to hand), and the hands
+    const arms = grab ? [[-9, 16, -14, 3], [9, 16, 14, 3]] : eat ? [[-9, 17, -4, 15], [9, 17, 4, 15]]
+      : back ? [[-9, 17, -12 + step, 30], [9, 17, 13, 22]] : [[-9, 17, -12, 28 + step * 2], [9, 17, 12, 28 - step * 2]];
+    for (const [sx, sy, hx, hy] of arms) {
+      skLine(c, [cx + sx, sy, cx + hx, hy], 7.4, col.dark);
+      skLine(c, [cx + sx, sy, cx + hx, hy], 5, SK_FUR[0]);
+      skLine(c, [cx + sx - 1, sy, cx + hx - 1, hy], 1, SK_FUR[2]);
+      skPart(c, () => c.ellipse(cx + hx, hy + 1, 2.6, 2.4, 0, 0, Math.PI * 2), back ? SK_FUR[1] : SK_FACE[0]);
+    }
+    if (eat) { // (the doughnut in both hands)
+      skPart(c, () => c.ellipse(cx, 15.5, 4, 2.6, 0, 0, Math.PI * 2), '#f088b8');
+      skFill(c, () => c.ellipse(cx, 15.8, 1.3, 0.8, 0, 0, Math.PI * 2), col.dark);
+      for (const s of [-1, 1]) skPart(c, () => c.ellipse(cx + s * 4, 16.5, 2.4, 2.2, 0, 0, Math.PI * 2), SK_FACE[0]);
+    }
+    // the head, its face and the toque
+    skPart(c, skShag(c, cx, 9.5, 7.5, 7, 20, 0.12), SK_FUR[0]);
+    skFill(c, () => c.ellipse(cx + 3, 11, 4, 4.5, 0, 0, Math.PI * 2), SK_FUR[1]);
+    if (!back) {
+      skFill(c, () => c.ellipse(cx, 11.6, 5.2, 4.4, 0, 0, Math.PI * 2), SK_FACE[1]);
+      skFill(c, () => c.ellipse(cx - 0.4, 11.2, 4.6, 3.8, 0, 0, Math.PI * 2), SK_FACE[0]);
+      if (eat) { // (eyes shut, happy)
+        for (const s of [-1, 1]) skLine(c, [cx + s * 2.2 - 1, 10.4, cx + s * 2.2, 9.6, cx + s * 2.2 + 1, 10.4], 0.7, col.dark);
+      } else {
+        for (const s of [-1, 1]) {
+          skFill(c, () => c.ellipse(cx + s * 2.2, 10.4, 1.3, 1.1, 0, 0, Math.PI * 2), '#ffffff');
+          skFill(c, () => c.ellipse(cx + s * 2.2 + 0.2, 10.6, 0.7, 0.8, 0, 0, Math.PI * 2), col.dark);
+          skLine(c, [cx + s * 3.8, 8.6, cx + s * 1, 9.4], 0.9, SK_FUR[1]);
+        }
+      }
+      if (grab) { // (roaring)
+        skPart(c, () => c.ellipse(cx, 14.2, 2.8, 1.9, 0, 0, Math.PI * 2), '#601818');
+        c.fillStyle = '#ffffff'; for (const x of [-2, -0.4, 1.2]) c.fillRect(cx + x, 12.6, 0.9, 0.9);
+      } else if (!eat) { // (a big grin, with fangs)
+        skPart(c, () => c.rect(cx - 2.6, 13.4, 5.2, 1.5), '#ffffff');
+        c.fillStyle = '#ffffff'; c.fillRect(cx - 2.4, 14.9, 0.8, 0.8); c.fillRect(cx + 1.6, 14.9, 0.8, 0.8);
+      }
+      skFill(c, () => c.ellipse(cx + 0.4, 12.2, 1.1, 0.7, 0, 0, Math.PI * 2), '#283450');
+    }
+    const toque = () => { c.moveTo(cx - 6.8, 5.5); c.quadraticCurveTo(cx - 6.4, -1.5, cx, -1.8); c.quadraticCurveTo(cx + 6.4, -1.5, cx + 6.8, 5.5); c.closePath(); };
+    skPart(c, toque, '#c82828');
+    skFill(c, () => { c.moveTo(cx + 1, -1.6); c.quadraticCurveTo(cx + 6.4, -1, cx + 6.8, 5.5); c.lineTo(cx + 3.5, 5.5); c.quadraticCurveTo(cx + 3.5, 1, cx + 1, -1.6); c.closePath(); }, '#9a1c1c');
+    skFill(c, () => c.ellipse(cx - 3, 1.2, 1.6, 0.9, -0.6, 0, Math.PI * 2), '#e85848');
+    skPart(c, () => c.rect(cx - 7.2, 4, 14.4, 3), '#f0f0f4');
+    c.fillStyle = '#c4c8d4'; for (let x = cx - 6; x < cx + 7; x += 2) c.fillRect(x, 4.5, 0.6, 2.2);
+    skPart(c, () => c.arc(cx, -2.6, 2.4, 0, Math.PI * 2), '#f8f8f8');
+    skFill(c, () => c.arc(cx + 0.7, -2.2, 1.4, 0, Math.PI * 2), '#d4d8e4');
+    crispEdges(c, 68, 88);
+  });
+  // its icon on the desktop: a snowy hill under a blue sky, a pine, you skiing, and the abominable
+  // snowman roaring over the ridge behind you
+  function drawSkiIcon(x, y) {
+    ctx.drawImage(finePic('skIcon', 124, 128, (c) => {
+      c.scale(2, 2);
+      c.fillStyle = col.dark; c.beginPath(); rrPath(c, 3, 1, 56, 58, 7); c.fill();
+      c.save(); c.beginPath(); rrPath(c, 5, 3, 52, 54, 6); c.clip();
+      const sky = c.createLinearGradient(0, 3, 0, 34);
+      sky.addColorStop(0, '#4890d8'); sky.addColorStop(1, '#b8dcf8');
+      c.fillStyle = sky; c.fillRect(5, 3, 52, 54);
+      // the far mountains, the ridge and the slope in front
+      c.fillStyle = '#9cb8d8'; c.beginPath(); c.moveTo(5, 26); c.lineTo(17, 12); c.lineTo(26, 21); c.lineTo(37, 9); c.lineTo(57, 27); c.lineTo(57, 40); c.lineTo(5, 40); c.fill();
+      c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(13.5, 16); c.lineTo(17, 12); c.lineTo(20.5, 16); c.lineTo(17, 15); c.closePath(); c.moveTo(33, 13); c.lineTo(37, 9); c.lineTo(41.5, 13); c.lineTo(37, 12); c.closePath(); c.fill();
+      c.drawImage(skYetiPic('grab'), 28, 7, 24.5, 31.7);
+      c.fillStyle = '#e4ecf6'; c.beginPath(); c.moveTo(5, 31); c.quadraticCurveTo(30, 24, 57, 33); c.lineTo(57, 57); c.lineTo(5, 57); c.fill();
+      c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(5, 36); c.quadraticCurveTo(28, 30, 57, 40); c.lineTo(57, 57); c.lineTo(5, 57); c.fill();
+      c.drawImage(skPinePic(0), 4, 26, 13, 17);
+      c.drawImage(skPinePic(1), 44, 33, 17, 22);
+      // your tracks and you, on red skis
+      c.strokeStyle = '#c4d2e4'; c.lineWidth = 0.8;
+      for (const o of [0, 2]) { c.beginPath(); c.moveTo(38 + o, 33); c.quadraticCurveTo(22 + o, 40, 27 + o, 49); c.stroke(); }
+      skLine(c, [22, 52, 32, 50], 2.6, col.dark); skLine(c, [22, 52, 32, 50], 1.2, '#d83030');
+      skLine(c, [24, 54.5, 34, 52.5], 2.6, col.dark); skLine(c, [24, 54.5, 34, 52.5], 1.2, '#d83030');
+      skPart(c, () => { c.moveTo(25, 51); c.lineTo(26.5, 43); c.lineTo(31.5, 43); c.lineTo(30, 51.5); c.closePath(); }, '#3868c8');
+      skPart(c, () => c.arc(29, 40.5, 2.6, 0, Math.PI * 2), '#f8d0a8');
+      skPart(c, () => { c.moveTo(26.3, 40); c.quadraticCurveTo(29, 35.5, 31.7, 40); c.closePath(); }, '#f0b030');
+      skLine(c, [25, 45, 21, 52], 0.8, col.dark); skLine(c, [32, 45, 35, 51], 0.8, col.dark);
+      c.restore();
+      crispEdges(c, 124, 128);
+    }), x, y);
+  }
+
+  let skiNow = null; // (the run on the screen, for testing: GAME.ski)
+  function SkiGame() {
+    let g, me, state, t, record, earned, offer = false, sitting = 0;
+    let floats, puffs, track, prints, shake, bubble, toss, holdL, holdR, caughtAt, banner;
+    // a new run from the top, on a new hill
+    function fresh() {
+      g = skiNow = SKI.create({ seed: (Math.random() * 2 ** 31) | 0, players: [{ name: playerName || 'You' }] });
+      me = g.players[0];
+      state = 'play'; t = 0; record = false; earned = false;
+      floats = []; puffs = []; track = []; prints = []; shake = 0; bubble = null; toss = null; holdL = 0; holdR = 0; caughtAt = null; banner = null;
+    }
+    fresh();
+    // (a word over you, a line above any that have only just come up)
+    const float = (s, c) => floats.push({ s, c: c || col.dark, t: 0, row: floats.filter((f) => f.t < 24).length });
+    const shout = (s, ticks = 120) => { banner = { s, t: ticks }; };
+    // a burst of snow at x, y (metres), n bits
+    function spray(x, y, n, hard) {
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, v = (hard ? 1.6 : 0.8) * (0.4 + Math.random());
+        puffs.push({ x: x * SK_PX, y: y * SK_PX, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (hard ? 1 : 0.4), t: 0, life: 18 + Math.random() * 16 });
+      }
+    }
+    function hear(e) {
+      if (e.p !== undefined && e.p !== 0) return;
+      if (e.e === 'go') { sfx('ding'); float('GO!', '#3c8030'); }
+      else if (e.e === 'turn') { sfx('skate'); if (Math.abs(e.d) >= 2 && me.v > 0.15) spray(me.x, me.y + 0.3, 3); }
+      else if (e.e === 'hop') sfx('jump');
+      else if (e.e === 'launch') { sfx('jump'); sfx('swoop'); float('BIG AIR!', '#2858a8'); }
+      else if (e.e === 'trick') { sfx('whiff'); float(SKI.TRICKS[e.n] + '!', '#7838b8'); }
+      else if (e.e === 'land') { sfx('cup'); float((e.n === 1 ? 'LANDED IT!' : e.n + ' TRICKS!') + ' x' + e.mult, '#3c8030'); spray(me.x, me.y, 6); }
+      else if (e.e === 'touch') { sfx('crunch'); if (e.big) spray(me.x, me.y, 6); }
+      else if (e.e === 'crash') {
+        sfx('crash', 1); shake = 8; spray(me.x, me.y, 16, true);
+        float(e.what === 'wipeout' ? 'WIPEOUT!' : 'CRASH!', '#b83028');
+        if (e.who) bubble = { name: e.who, s: SK_LINES[e.who] || 'Watch it!', t: 0 };
+        else if (e.what === 'moose') bubble = { name: 'The moose', s: 'Hrrmph.', t: 0 };
+      }
+      else if (e.e === 'gate') { sfx('blip', true); float('GATE! x' + e.mult, '#2858a8'); }
+      else if (e.e === 'clean') { sfx('power'); float('CLEAN RUN! x' + e.mult, '#3c8030'); }
+      else if (e.e === 'coffee') { sfx('gulp'); sfx('boost'); float('COFFEE!', '#8a5a30'); }
+      else if (e.e === 'donut') { sfx('pickup'); float('DOUGHNUT!', '#d0488c'); }
+      else if (e.e === 'toss') { sfx('swish'); toss = { x: me.x, y: me.y, t: 0 }; }
+      else if (e.e === 'nodonut') { sfx('bump'); float('NO DOUGHNUTS!', '#b83028'); }
+      else if (e.e === 'notyet') { sfx('bump'); float('SAVE IT FOR LATER', '#686878'); }
+      else if (e.e === 'snow') sfx('crunch');
+      else if (e.e === 'ice') sfx('skate');
+      else if (e.e === 'roar') { sfx('roar'); shake = 30; shout('THE ABOMINABLE SNOWMAN! RUN!', 180); }
+      else if (e.e === 'close') { sfx('roar'); shake = 12; }
+      else if (e.e === 'caught') {
+        state = 'caught'; t = 0; caughtAt = { x: me.x, y: me.y }; shake = 20; banner = null; bubble = null;
+        sfx('boom'); sfx('roar');
+        const score = g.score(me);
+        record = saveBest('ski', score);
+        sitting = Math.max(sitting, score);
+        // (the leaderboard that comes up when you leave is for your best run this time, not your last)
+        if (sitting > score) boardNote('ski', sitting);
+      }
+    }
+    // the ski goggles, once you've earned them: offered as the run ends, or as you leave
+    function goggles() {
+      if (!offer) return;
+      offer = false;
+      itemOffer(['goggles'], 'You made it ' + skNum(SK_GOGGLES) + ' metres down the hill in one run, and that earns you the ski goggles! They\'re with your head things in the character editor.',
+        'You pull the goggles down. Everything looks a little more orange, and a lot more downhill.');
+    }
+    function leave() {
+      remove(self); skiNow = null;
+      goggles();
+    }
+    // where something at x, y (metres) is on the screen
+    const sx = (x) => (x - me.x) * SK_PX + SW / 2, sy = (y) => (y - me.y) * SK_PX + SK_Y;
+    // You, on your skis: your picture faces the way you're going, the skis under you point that way
+    // (in a V when you snowplough) and the poles trail behind. Tucked in, you're a little lower. Off a
+    // ramp you're up in the air over your shadow, turning in your trick; after a crash you're lying in
+    // the snow with your skis everywhere.
+    function drawSkier(sheet, x, y, d, o) {
+      const a = SKI_ANGLE[Math.abs(d)] * Math.sign(d), dx = Math.sin(a), dy = Math.cos(a);
+      const lift = Math.round((o.z || 0) * SK_PX * 2) / 2;
+      skShadow(x, y + 1, 6, 2.5);
+      if (o.down) {
+        ctx.save(); ctx.translate(realPx(x), realPx(y - 4)); ctx.rotate(Math.PI / 2 * (o.down > 0 ? 1 : -1));
+        ctx.drawImage(sheet.down[0], -8, -8); ctx.restore();
+        skiLine(x - 9, y + 4, x - 1, y + 1); skiLine(x + 3, y - 9, x + 7, y - 2);
+        return;
+      }
+      const fy = y - lift;
+      const view = Math.abs(d) >= 2 ? (d > 0 ? 'right' : 'left') : 'down';
+      const views = ['down', 'right', 'up', 'left'], turn = o.spin ? views[(Math.round(o.spin / (Math.PI / 2)) % 4 + 4) % 4] : view;
+      const img = sheet[turn][0], h = o.tuck ? 13 : 16;
+      ctx.save();
+      ctx.translate(realPx(x), realPx(fy - h / 2));
+      if (o.flip) ctx.rotate(o.flip);
+      ctx.drawImage(img, -8, -h / 2, 16, h);
+      if (o.flip) for (const s of [-1, 1]) skiLine(s * 2.5, h / 2 - 2.5, s * 2.5, h / 2 + 6);
+      ctx.restore();
+      // the skis, over your feet (in the air, a spin turns them with you; in a flip they go over with you)
+      const spin = o.spin || 0, sa = Math.atan2(dx, dy) + spin, ux = Math.sin(sa), uy = Math.cos(sa);
+      if (!o.flip) for (const s of [-1, 1]) {
+        const px = x + uy * s * (o.brake ? 3.5 : 2.5), py = fy - ux * s * 1.2, vee = o.brake ? -s * 0.4 : 0; // (a snowplough's tips together)
+        const tx = Math.sin(sa + vee), ty = Math.cos(sa + vee);
+        skiLine(px - tx * 6, py - ty * 2.5, px + tx * 7, py + ty * 6);
+      }
+      // the poles, from your hands back behind you
+      if (!o.flip && !o.spin) for (const s of [-1, 1]) {
+        const hx = x + s * 6, hy = fy - h * 0.35;
+        ctx.strokeStyle = col.dark; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + s * 1.5 - dx * 4, hy + 6 - dy * 3); ctx.stroke();
+      }
+    }
+    function skiLine(x0, y0, x1, y1) {
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = col.dark; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      ctx.strokeStyle = '#d83030'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      ctx.lineCap = 'butt';
+    }
+    // a coworker going down: on skis, on a snowboard side on, or sitting on a toboggan
+    function drawMover(m, x, y) {
+      if (m.k === 'moose') {
+        const pic = skMoosePic(m.walking === false ? 2 : (m.t >> 4) & 1);
+        skShadow(x, y, 14, 3);
+        ctx.save(); ctx.translate(realPx(x), realPx(y - 28));
+        if (m.vx < 0) ctx.scale(-1, 1);
+        ctx.drawImage(pic, -20, 0); ctx.restore();
+        return;
+      }
+      const sheet = spritesFor(m.name), wob = m.hit ? Math.sin(m.hit * 0.8) * 0.4 : 0;
+      if (m.k === 'skier') { drawSkier(sheet, x, y, Math.abs(m.dx) > 0.04 ? Math.sign(m.dx) : 0, { flip: wob }); return; }
+      skShadow(x, y + 1, 8, 2.5);
+      if (m.k === 'boarder') {
+        roundBox(x - 9, y - 1, 18, 4, 2, col.dark); roundBox(x - 8, y, 16, 2, 1, '#38a0a0'); fine(x - 6, y, 12, 0.5, '#88d8d0');
+        ctx.save(); ctx.translate(realPx(x), realPx(y - 8)); ctx.rotate(wob + (m.dx || 0) * 3);
+        ctx.drawImage(sheet[m.dx < 0 ? 'left' : 'right'][0], -8, -8); ctx.restore();
+        return;
+      }
+      // (the toboggan's curled front over their legs)
+      ctx.drawImage(sheet.down[0], x - 8, y - 14 + Math.round(wob * 4));
+      roundBox(x - 7, y - 5, 14, 8, 2, col.dark); roundBox(x - 6, y - 4, 12, 6, 1.5, '#c08850');
+      fine(x - 6, y - 4, 12, 1, '#e0b078'); fine(x - 5, y - 1, 10, 0.5, '#8a5a30');
+      roundBox(x - 6, y - 7, 12, 3, 1.5, col.dark); roundBox(x - 5, y - 6.5, 10, 2, 1, '#d8a060');
+    }
+    function drawThing(o) {
+      const x = sx(o.x), y = sy(o.y);
+      if (o.k === 'pine' || o.k === 'bigpine') {
+        const big = o.k === 'bigpine' ? 1 : 0, [W, H] = skPineSize(big);
+        skShadow(x + 2, y, W * 0.42, 3);
+        ctx.drawImage(skPinePic(big), realPx(x - W / 2 - 2), realPx(y - H - 1));
+      } else if (o.k === 'birch') { skShadow(x + 2, y, 6, 2); ctx.drawImage(skBirchPic(), realPx(x - 9), realPx(y - 34)); }
+      else if (o.k === 'rock') ctx.drawImage(skRockPic(), realPx(x - 10), realPx(y - 10));
+      else if (o.k === 'stump') ctx.drawImage(skStumpPic(), realPx(x - 8), realPx(y - 9));
+      else if (o.k === 'coffee') {
+        ctx.drawImage(skCoffeePic(), realPx(x - 6), realPx(y - 12));
+        for (let i = 0; i < 3; i++) { const p = ((tick + i * 13) % 40) / 40; ctx.globalAlpha = 0.6 * (1 - p); fine(realPx(x - 2 + i * 2 + Math.sin(tick / 8 + i) * 1), realPx(y - 13 - p * 8), 1, 1, '#b8c0cc'); }
+        ctx.globalAlpha = 1;
+      } else if (o.k === 'donut') ctx.drawImage(skDonutPic(), realPx(x - 8), realPx(y - 6 + ((tick >> 4) & 1)));
+      else if (o.k === 'gate') {
+        const passed = me.passed[o.id], c = passed ? '#58a848' : (parseInt(o.id.split(':')[1], 10) & 1 ? '#d83838' : '#3868d8');
+        for (const s of [-1, 1]) {
+          const fx = x + s * SKI.KINDS.gate.w / 2 * SK_PX;
+          fine(fx - 1, y - 15, 2, 15, col.dark); fine(fx - 0.5, y - 14.5, 1, 14.5, '#f8f8f8');
+          ctx.fillStyle = col.dark; ctx.beginPath(); ctx.moveTo(fx, y - 16); ctx.lineTo(fx - s * 9, y - 12.5); ctx.lineTo(fx, y - 8.5); ctx.fill();
+          ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(fx, y - 15); ctx.lineTo(fx - s * 7, y - 12.5); ctx.lineTo(fx, y - 10); ctx.fill();
+        }
+      } else if (o.k === 'skier' || o.k === 'boarder' || o.k === 'sled' || o.k === 'moose') drawMover(o, x, y);
+    }
+    // the deep snow and ice, flat on the hill under everything
+    function drawGround(o) {
+      const k = SKI.KINDS[o.k], x = sx(o.x), y = sy(o.y), rx = k.rx * SK_PX, ry = k.ry * SK_PX;
+      if (o.k === 'ice') {
+        ctx.fillStyle = '#a8d4ec'; ctx.beginPath(); ctx.ellipse(x, y, rx + 1, ry + 1, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#c8e8f8'; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+        for (const [a, b, w] of [[-0.5, -0.3, 0.4], [0.1, 0.2, 0.5], [-0.2, 0.45, 0.25]]) fine(realPx(x + a * rx), realPx(y + b * ry), realPx(w * rx), 1, '#f0faff');
+        return;
+      }
+      for (const [a, b, r] of [[-0.45, 0.1, 0.55], [0.35, 0.15, 0.6], [0, -0.2, 0.6]]) {
+        ctx.fillStyle = '#c4d4e8'; ctx.beginPath(); ctx.ellipse(x + a * rx + 1, y + b * ry + 1, r * rx, r * ry * 1.4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(x + a * rx, y + b * ry, r * rx, r * ry * 1.4, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      for (let i = 0; i < 4; i++) if (((tick >> 3) + i * 7 + (o.x * 10 | 0)) % 9 === 0) twinkle(realPx(x - rx * 0.5 + i * rx * 0.33), realPx(y - ry * 0.3 + (i & 1) * ry * 0.5), 1.5);
+    }
+    // the abominable snowman at x, y on the screen (its feet), and its picture
+    function drawYeti(frame, x, y) {
+      skShadow(x, y, 13, 3.5);
+      ctx.drawImage(skYetiPic(frame), realPx(x - 17), realPx(y - 41));
+    }
+    const self = {
+      doing: 'ski', escStart: true, // (B throws a doughnut: Esc brings up the menu)
+      get music() { return me.yeti.on ? 'yeti' : 'ski'; },
+      update() {
+        t++;
+        if (shake) shake--;
+        if (banner && !--banner.t) banner = null;
+        if (bubble && ++bubble.t > 150) bubble = null;
+        floats = floats.filter((f) => ++f.t < 60);
+        puffs = puffs.filter((p) => { p.t++; p.x += p.vx; p.y += p.vy; p.vy += 0.06; p.vx *= 0.96; return p.t < p.life; });
+        if (toss && ++toss.t > 40) toss = null;
+        if (state === 'done') {
+          if (t > 40 && pressed.has('a')) { sfx('menu'); fresh(); }
+          else if (t > 40 && (pressed.has('b') || pressed.has('start'))) { sfx('menu'); leave(); }
+          return;
+        }
+        if (state === 'caught') {
+          if (t > 200 || (t > 60 && pressed.has('a'))) { state = 'done'; t = 0; goggles(); }
+          return;
+        }
+        if (pressed.has('start')) {
+          sfx('menu');
+          ui.push(Choice(['KEEP SKIING', 'START AGAIN', 'LEAVE'], -1, 30, (i) => {
+            if (i < 1) return;
+            const score = g.score(me);
+            if (score > 0 && g.phase === 'play') { record = saveBest('ski', score); sitting = Math.max(sitting, score); if (sitting > score) boardNote('ski', sitting); }
+            if (i === 1) fresh(); else leave();
+          }, { startCloses: true }));
+          return;
+        }
+        // Left and Right turn you a step on each press, and on and on while you hold them
+        const rep = (k, n) => (pressed.has(k) ? 1 : held[k] ? n + 1 : 0);
+        holdL = rep('left', holdL); holdR = rep('right', holdR);
+        const go = (n) => n === 1 || (n >= 14 && (n - 14) % 7 === 0);
+        const turn = (go(holdL) ? -1 : 0) + (go(holdR) ? 1 : 0);
+        g.step([{ turn, down: held.down, up: held.up, jump: pressed.has('a'), toss: pressed.has('b') }]);
+        g.events.forEach(hear);
+        // your tracks in the snow, and the abominable snowman's footprints
+        if (!me.air && !me.crash && me.v > 0.02 && (g.t & 1)) track.push({ x: me.x, y: me.y, d: me.d });
+        if (track.length > 140) track.shift();
+        const m = me.yeti;
+        if (m.on && !m.eat && (!prints.length || Math.hypot(m.x - prints[prints.length - 1].x, m.y - prints[prints.length - 1].y) > 1.6)) prints.push({ x: m.x, y: m.y, s: prints.length & 1 ? 1 : -1 });
+        if (prints.length > 60) prints.shift();
+        if (me.best >= SK_GOGGLES && !earned) {
+          earned = true;
+          if (itemEarned(playerName || 'New Hire', 'goggles')) { offer = true; float('SKI GOGGLES EARNED!', GOLD); sfx('fanfare'); }
+        }
+      },
+      draw() {
+        ctx.save();
+        if (shake) ctx.translate(realPx(((tick % 4) - 1.5) * Math.min(shake, 10) / 6), 0);
+        const top = me.y - SK_Y / SK_PX, bottom = top + SH / SK_PX, left = me.x - SW / 2 / SK_PX, right = me.x + SW / 2 / SK_PX;
+        // the snow, with a sparkle here and there that goes by with the hill
+        fine(-4, 0, SW + 8, SH, SK_SNOW);
+        const ox = Math.floor(left * SK_PX / 12), oy = Math.floor(top * SK_PX / 12);
+        for (let j = 0; j <= SH / 12 + 1; j++) for (let i = 0; i <= SW / 12 + 1; i++) {
+          let h = Math.imul(ox + i, 374761393) ^ Math.imul(oy + j, 668265263);
+          h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+          if (h % 7) continue;
+          fine(realPx((ox + i) * 12 - left * SK_PX + (h >> 8) % 10), realPx((oy + j) * 12 - top * SK_PX + (h >> 12) % 10), (h >> 16) & 1 ? 1.5 : 1, 0.5, SK_SHADE);
+        }
+        // the start: a banner across the top of the hill
+        if (top < 6) {
+          const by = sy(-0.4);
+          for (const s of [-1, 1]) { fine(SW / 2 + s * 56 - 1, by - 26, 2, 26, col.dark); fine(SW / 2 + s * 56 - 0.5, by - 25.5, 1, 25.5, '#a8a8b4'); }
+          roundBox(SW / 2 - 52, by - 30, 104, 13, 2, col.dark); roundBox(SW / 2 - 51, by - 29, 102, 11, 1.5, '#d83030');
+          text('SALES SKI TRIP', SW / 2 - 42, by - 27, 1, '#f8f8f8');
+        }
+        // a marker every 500 m down
+        for (let k = Math.ceil(top / 500) * 500; k < bottom + 2; k += 500) {
+          if (k <= 0) continue;
+          const y = sy(k), label = skNum(k) + ' m';
+          fine(17, y - 18, 2, 18, col.dark); fine(17.5, y - 17.5, 1, 17.5, '#a87850');
+          roundBox(6, y - 26, label.length * 6 + 6, 11, 2, col.dark); roundBox(7, y - 25, label.length * 6 + 4, 9, 1.5, '#f0b030');
+          text(label, 9, y - 24);
+        }
+        const things = g.near(left - 6, top - 2, right + 6, bottom + 8);
+        for (const o of things) if (SKI.KINDS[o.k].area) drawGround(o);
+        for (const o of things) if (o.k === 'ramp') ctx.drawImage(skRampPic(), realPx(sx(o.x) - 13), realPx(sy(o.y) - 11));
+        // your tracks, two lines down the snow
+        ctx.strokeStyle = '#c8d4e6'; ctx.lineWidth = 1;
+        for (const s of [-1, 1]) {
+          ctx.beginPath();
+          let on = false;
+          for (let i = 0; i < track.length; i++) {
+            const p = track[i], a = SKI_ANGLE[Math.abs(p.d)] * Math.sign(p.d), x = sx(p.x) + Math.cos(a) * s * 2, y = sy(p.y) + 1 - Math.sin(a) * s * 2 * 0.5;
+            if (on && i && Math.hypot(p.x - track[i - 1].x, p.y - track[i - 1].y) > 1.5) on = false;
+            if (on) ctx.lineTo(x, y); else { ctx.moveTo(x, y); on = true; }
+          }
+          ctx.stroke();
+        }
+        // its footprints
+        for (const p of prints) {
+          const x = sx(p.x) + p.s * 3, y = sy(p.y);
+          if (y < -10 || y > SH + 10) continue;
+          ctx.fillStyle = '#c4d0e0'; ctx.beginPath(); ctx.ellipse(x, y, 2.2, 3.4, 0, 0, Math.PI * 2); ctx.fill();
+          for (const k of [-1.6, 0, 1.6]) fine(realPx(x + k - 0.5), realPx(y + 3.6), 1, 1, '#c4d0e0');
+        }
+        // everything standing on the hill, furthest up first, you and the abominable snowman among them
+        const stand = things.filter((o) => !SKI.KINDS[o.k].area && o.k !== 'ramp').map((o) => ({ y: o.y, draw: () => drawThing(o) }));
+        const m = me.yeti;
+        if (state !== 'caught' && state !== 'done') {
+          stand.push({ y: me.y, draw: () => {
+            const o = { z: me.z, tuck: me.tuck, brake: me.brake };
+            if (me.crash > 15) o.down = me.crashes & 1 ? 1 : -1; // (and the last moment of it, getting up)
+            if (me.trick) {
+              const k = 1 - me.trick / SKI.TRICK, style = me.trickN % 4;
+              if (style === 0) o.spin = k * Math.PI * 2; else if (style === 1) o.flip = k * Math.PI * 2; else if (style === 2) o.spin = k * Math.PI * 4; else o.flip = -k * Math.PI * 2;
+            }
+            if (me.safe && (tick >> 2) & 1) ctx.globalAlpha = 0.5;
+            drawSkier(sprites, SW / 2, SK_Y, me.d, o);
+            ctx.globalAlpha = 1;
+          } });
+        }
+        if (m.on && state === 'play') {
+          stand.push({ y: m.y, draw: () => {
+            const x = sx(m.x), y = sy(m.y);
+            if (y > -50) drawYeti(m.eat ? 'eat' : me.y - m.y < 3 ? 'grab' : (tick >> 3) & 1 ? 'run1' : 'run0', x, y);
+          } });
+        }
+        stand.sort((a, b) => a.y - b.y).forEach((s) => s.draw());
+        // caught: it pounces, then walks off back up the hill with you under its arm, leaving your skis
+        if (state === 'caught' || state === 'done') {
+          const x = sx(caughtAt.x), y = sy(caughtAt.y);
+          skiLine(x - 8, y + 3, x + 6, y - 4); skiLine(x - 5, y - 5, x + 8, y + 2);
+          if (t < 50 && state === 'caught') drawYeti('grab', x, y + 2);
+          else {
+            const k = state === 'done' ? 400 : t - 50, wy = y - k * 0.45, wx = x + Math.sin(k / 9) * 2;
+            if (wy > -10) {
+              drawYeti((k >> 3) & 1 ? 'back1' : 'back0', wx, wy);
+              ctx.save(); ctx.translate(realPx(wx + 13), realPx(wy - 18)); ctx.rotate(Math.PI / 2 + Math.sin(k / 6) * 0.15);
+              ctx.drawImage(sprites.down[0], -8, -8); ctx.restore();
+            }
+          }
+        }
+        // a doughnut on its way back up to it
+        if (toss) {
+          const k = toss.t / 40, x = sx(toss.x + (m.x - toss.x) * k), y = sy(toss.y + (m.y - toss.y) * k) - Math.sin(k * Math.PI) * 20;
+          ctx.drawImage(skDonutPic(), realPx(x - 8), realPx(y - 6));
+        }
+        for (const p of puffs) { ctx.globalAlpha = Math.max(0, 1 - p.t / p.life); fine(realPx(SW / 2 + p.x - me.x * SK_PX), realPx(SK_Y + p.y - me.y * SK_PX), 1.5, 1.5, p.t & 4 ? '#ffffff' : '#c8d8ec'); }
+        ctx.globalAlpha = 1;
+        // a coworker's word, after you've skied into them
+        if (bubble) {
+          const lines = wrap(bubble.name + ': ' + bubble.s, 30), w = Math.max(...lines.map((l) => l.length)) * 6 + 10, h = lines.length * 10 + 6;
+          const bx = Math.round(SW / 2 - w / 2), by = SK_Y + 22;
+          roundBox(bx - 1, by - 1, w + 2, h + 2, 3, col.dark); roundBox(bx, by, w, h, 2.5, '#fffaf0');
+          for (let r = 0; r < 4; r += 0.5) fine(SW / 2 - 2 + r * 0.5, by - 4 + r, 5 - r, 0.5, r < 3.5 ? col.dark : '#fffaf0');
+          lines.forEach((l, i) => text(l, bx + 5, by + 4 + i * 10));
+        }
+        for (const f of floats) {
+          ctx.globalAlpha = f.t > 40 ? (60 - f.t) / 20 : 1;
+          const w = f.s.length * 6;
+          text(f.s, Math.round(SW / 2 - w / 2), SK_Y - 34 - f.row * 10 - Math.round(f.t * 0.5), 1, f.c);
+        }
+        ctx.globalAlpha = 1;
+        ctx.restore();
+        // where it is, when it's up the hill above the screen
+        if (m.on && state === 'play' && sy(m.y) < 30) {
+          const x = Math.max(12, Math.min(SW - 12, sx(m.x))), flash = (tick >> 3) & 1;
+          ctx.fillStyle = col.dark; ctx.beginPath(); ctx.moveTo(x, 36); ctx.lineTo(x - 6, 29); ctx.lineTo(x + 6, 29); ctx.fill();
+          ctx.fillStyle = flash ? '#d83030' : '#f08070'; ctx.beginPath(); ctx.moveTo(x, 34); ctx.lineTo(x - 4, 30); ctx.lineTo(x + 4, 30); ctx.fill();
+        }
+        // along the top: your score and multiplier (with how far to its next step), how far down
+        // you are, your doughnuts and a coffee's boost, and how close the abominable snowman is
+        fine(0, 0, SW, 27, 'rgba(248, 250, 255, 0.88)'); fine(0, 27, SW, 1, col.dark);
+        text(skNum(g.score(me)), 6, 4, 2);
+        const mx = 6 + Math.max(4, skNum(g.score(me)).length) * 12 + 8, maxed = me.mult >= SKI.MULT_MAX;
+        roundBox(mx, 3, 30, 14, 3, col.dark); roundBox(mx + 1, 4, 28, 12, 2.5, me.mult >= 7 ? '#f0b030' : me.mult >= 4 ? '#88c8f0' : '#e8e8ec');
+        const ms = 'x' + me.mult;
+        text(ms, mx + 15 - ms.length * 3, 6, 1);
+        fine(mx + 2, 19, 26, 3, '#d8dce8'); fine(mx + 2, 19, Math.round(26 * (maxed ? 1 : me.clean / SKI.CLEAN) * 2) / 2, 3, maxed ? '#f0b030' : '#58a848');
+        const dist = skNum(me.best) + ' m';
+        text(dist, mx + 38, 6, 1, '#2858a8');
+        for (let i = 0; i < SKI.DONUTS; i++) {
+          ctx.globalAlpha = i < me.donuts ? 1 : 0.25;
+          ctx.drawImage(skDonutPic(), mx + 38 + i * 13, 15);
+        }
+        ctx.globalAlpha = 1;
+        if (me.boost) { ctx.drawImage(skCoffeePic(), mx + 80, 13); fine(mx + 90, 19, 20, 3, '#d8dce8'); fine(mx + 90, 19, Math.round(20 * me.boost / SKI.BOOST * 2) / 2, 3, '#a0683c'); }
+        if (m.on) {
+          const gap = Math.max(0, me.y - m.y), k = 1 - Math.min(1, gap / SKI.MAX_GAP), close = gap < 15;
+          const bx = SW - 96;
+          text('ABOMINABLE', bx, 3, 1, close && (tick >> 3) & 1 ? '#d83030' : col.dark);
+          roundBox(bx - 1, 13, 92, 9, 2, col.dark); fine(bx, 14, 90, 7, '#e8e8ec');
+          fine(bx, 14, Math.round(90 * k * 2) / 2, 7, close ? '#d83030' : k > 0.5 ? '#e8a030' : SK_FACE[1]);
+          if (m.eat) text('EATING', bx + 26, 14, 1, '#f8f8f8');
+        } else if (state === 'play' && g.phase === 'play' && me.best > SKI.MON_FROM - 150) {
+          text('Something big', SW - 84, 4, 1, '#686878'); text('is following...', SW - 90, 15, 1, '#686878');
+        } else text('Best ' + skNum(getBest('ski')), SW - 6 - ('Best ' + skNum(getBest('ski'))).length * 6, 9, 1, '#686878');
+        if (banner) { box(60, 150, 200, 24); ctext(banner.s, 158, '#b83028'); }
+        if (g.phase === 'ready') {
+          box(46, 112, 228, 92);
+          const word = g.t < SKI.READY / 2 ? 'Ready...' : 'Set...';
+          text(word, (SW - word.length * 12) >> 1, 120, 2);
+          ctext('Left/Right: turn  Down: tuck', 142);
+          ctext('Space: jump, and tricks off ramps', 154);
+          ctext('X: throw a doughnut back', 166);
+          ctext('Up: snowplough   Enter: pause', 178);
+          ctext('Every metre counts times your x!', 190, '#2858a8');
+        }
+        if (state === 'done') {
+          const lines = ['The abominable snowman got you!', skNum(g.score(me)) + ' points, ' + skNum(me.best) + ' m',
+            record ? 'New record!' : 'Best ' + skNum(getBest('ski'))];
+          box(40, 64, 240, 100);
+          lines.forEach((l, i) => ctext(l, 78 + i * 16, i === 2 && record ? GOLD : undefined));
+          ctext(me.crashes + (me.crashes === 1 ? ' crash, ' : ' crashes, ') + me.gates + (me.gates === 1 ? ' gate, ' : ' gates, ') + me.tricks + (me.tricks === 1 ? ' trick' : ' tricks'), 126, '#686878');
+          if (t > 30 && (tick >> 4) & 1) ctext('Space: ski again  X: leave', 146);
+        }
+      },
+    };
     return self;
   }
 
@@ -4897,7 +5566,7 @@
     stack: { title: 'PHOTOCOPIER' }, simon: { title: 'CONTROL PANEL' }, lunch: { title: 'FIND MY LUNCH' },
     candy: { title: 'CANDY TABLE' }, squat: { title: 'SQUAT RACK', unit: ' lb' }, fan: { title: 'FAN BALANCING' },
     coil: { title: 'COOLING COIL', unit: 's' }, damper: { title: 'DAMPERS' }, filter: { title: 'FILTER CHANGE' },
-    snake: { title: 'SNAKE' }, galaxy: { title: 'GALAXY GUARD' }, pong: { title: 'BEAT THE TV AT PONG', unit: times, count: true }, chess: { title: 'CHESS CHECKMATES', unit: times, count: true }, checkers: { title: 'CHECKERS WINS', unit: times, count: true }, parts: { title: 'PARTS SORTING' }, cable: { title: 'CABLE TIDY' },
+    snake: { title: 'SNAKE' }, galaxy: { title: 'GALAXY GUARD' }, ski: { title: 'SALES SKI TRIP' }, pong: { title: 'BEAT THE TV AT PONG', unit: times, count: true }, chess: { title: 'CHESS CHECKMATES', unit: times, count: true }, checkers: { title: 'CHECKERS WINS', unit: times, count: true }, parts: { title: 'PARTS SORTING' }, cable: { title: 'CABLE TIDY' },
     engrave: { title: 'ENGRAVER', unit: '%' }, ball: { title: 'EXERCISE BALL', unit: 's' },
     desk: { title: 'FRONT DESK' }, jam: { title: 'PAPER JAM' }, laundry: { title: 'LAUNDRY' },
     forms: { title: 'JHONNA\'S FORMS' }, trophy: { title: 'NATHAN\'S TROPHIES' }, brickpts: { title: 'JOE\'S BRICK BATTLE' },
@@ -5218,7 +5887,7 @@
   const FAME_GROUPS = [
     ['OFFICE', ['coffee', 'cookies', 'toss', 'lunch', 'candy', 'stack', 'simon', 'desk', 'jam', 'filter']],
     ['FITNESS ROOM', ['punch5', 'squat', 'run', 'pullreps', 'ball', 'laundry']],
-    ['SCREENS AND CODY\'S CASINO', ['pong', 'snake', 'galaxy', 'brawl', 'pinball', 'poker', 'pokerlive', 'blackjack', 'slots']],
+    ['SCREENS AND CODY\'S CASINO', ['pong', 'snake', 'galaxy', 'ski', 'brawl', 'pinball', 'poker', 'pokerlive', 'blackjack', 'slots']],
     ['BOARDROOM AND 2ND FLOOR', ['fan', 'coil', 'damper', 'parts', 'cable', 'cprpts', 'engrave', 'golf9', 'legopts']],
     ['COWORKERS AND DOGS', ['dark', 'dancepts', 'trophy', 'forms', 'wokpieces', 'carrotpts', 'brickpts', 'catchrun']],
     ['BOARD AND CARD GAMES', ['chess', 'checkers', 'cards', 'cardwins']],
@@ -18672,7 +19341,7 @@
     cards: 'Playing Morale Madness',
     deck: 'Sorting their cards',
     dark: 'Playing Damir\'s Lights', duel: 'Playing Air Duel', fan: 'Playing Fan Balancing', coil: 'Playing Cooling Coil',
-    damper: 'Playing Dampers', filter: 'Playing Filter Change', snake: 'Playing Snake', galaxy: 'Playing Galaxy Guard', parts: 'Playing Parts Sorting',
+    damper: 'Playing Dampers', filter: 'Playing Filter Change', snake: 'Playing Snake', galaxy: 'Playing Galaxy Guard', ski: 'Playing Sales Ski Trip', parts: 'Playing Parts Sorting',
     cable: 'Playing Cable Tidy', cpr: 'Playing CPR', engrave: 'Playing Engraver', pulldown: 'Playing Lat Pulldown',
     ball: 'Playing Exercise Ball', desk: 'Playing Front Desk', jam: 'Playing Paper Jam', laundry: 'Playing Laundry',
     elevator: 'Riding the elevator', forms: 'Playing Jhonna\'s Forms', trophy: 'Playing Nathan\'s Trophies',
@@ -27878,7 +28547,7 @@
     }
     const GAME = { coffee: CoffeeGame, cookies: CookieGame, punch: PunchGame, run: RunGame, pong: PongGame, toss: TossGame, stack: StackGame, simon: SimonGame, lunch: LunchGame, candy: CandyGame, squat: SquatGame, golf: GolfGame, dark: DarkGame, battle: BattleGame,
       fan: FanGame, coil: CoilGame, damper: DamperGame, filter: FilterGame,
-      snake: SnakeGame, galaxy: GalaxyGame, parts: PartsGame, cable: CableGame, cpr: CprGame,
+      snake: SnakeGame, galaxy: GalaxyGame, ski: SkiGame, parts: PartsGame, cable: CableGame, cpr: CprGame,
       engrave: EngraveGame, pulldown: PulldownGame, ball: BallGame,
       desk: FrontDeskGame, jam: JamGame, laundry: LaundryGame, forms: FormsGame,
       dance: DanceGame, party: PartyTime, nathan: NathanGame, wade: WadeGolfGame, lego: LegoGame, build: () => LegoGame(true), wok: WokGame, carrot: CarrotGame, jar: CandyJarGame, poker: PokerApp, blackjack: BlackjackApp, slots: SlotsGame,
@@ -28015,5 +28684,5 @@
   requestAnimationFrame(frame);
 
   // Expose a little state for debugging in the console.
-  window.GAME = { P, MAPS, warpTo, npcs, critters, questNote, stapler, mp, press, release, get quest() { return quest; }, get hockey() { return hockey; }, get brawl() { return brawlNow; }, get cookies() { return cookieNow; }, get pinball() { return pinballNow; }, get cards() { return cardsNow; }, get playtime() { return { unsent: playUnsent(), since: playSince, part: playPart }; }, get open() { return ui.length; }, talkTo, cardEarned, cardDeck, cardWhere, get myCards() { return [...cardsMine()]; }, get lair() { return lairText(lair); } };
+  window.GAME = { P, MAPS, warpTo, npcs, critters, questNote, stapler, mp, press, release, get quest() { return quest; }, get hockey() { return hockey; }, get brawl() { return brawlNow; }, get cookies() { return cookieNow; }, get pinball() { return pinballNow; }, get ski() { return skiNow; }, get cards() { return cardsNow; }, get playtime() { return { unsent: playUnsent(), since: playSince, part: playPart }; }, get open() { return ui.length; }, talkTo, cardEarned, cardDeck, cardWhere, get myCards() { return [...cardsMine()]; }, get lair() { return lairText(lair); } };
 })();

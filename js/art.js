@@ -111,6 +111,9 @@ window.Art = (function () {
     // a fan of Morale Madness cards, too big for the picture (see BIG32), for a name that's won half
     // of them (see CARD_PRIZES in js/game.js)
     { name: 'Card crown', hd: 'cardcrown', item: 'cardcrown' },
+    // for a name that's made it far enough down the hill in one run of Sales Ski Trip (see SkiGame in
+    // js/game.js)
+    { name: 'Ski goggles', hd: 'goggles', item: 'goggles' },
   ];
   // where the crown, the Santa hat, the humbug antlers and the masks are in HATS
   const CROWN = HATS.findIndex((h) => h.hd === 'crown'), SANTA = HATS.findIndex((h) => h.hd === 'santa'), ANTLERS = HATS.findIndex((h) => h.hd === 'antlers');
@@ -1398,6 +1401,65 @@ window.Art = (function () {
         '......kkkIIIIWGkk',
         '.......kkkWWWWkk',
         '.........kkkkkk',
+      ],
+    },
+    // the ski goggles, for getting far enough down the hill in Sales Ski Trip (see SkiGame in
+    // js/game.js): a white rim round an orange mirror lens, on a red strap that goes round the back
+    goggles: {
+      down: [
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '......kkkkkkkkkkkkkkkkkkkk......',
+        '......kIIIIIIIIIIIIIIIIIIk......',
+        '...krrkIIoooooooooooooooGkrrk...',
+        '...krrkIRRRRRRRRRRRRRRRRGkrrk...',
+        '......kIrrrrrrrkkrrrrrrrGk......',
+        '......kGGGGGGGk..kGGGGGGGk......',
+        '......kkkkkkkk....kkkkkkkk......',
+      ],
+      up: [
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '.....kkkkkkkkkkkkkkkkkkkkkk.....',
+        '...kRRRRRRRRRRRRRRRRRRRRRRRRk...',
+        '...krrrrrrrrrrrrrrrrrrrrrrrrk...',
+        '....kkkkkkkkkkkkkkkkkkkkkkkk....',
+      ],
+      left: [
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '.....kkkkkkkkk..................',
+        '.....kIIIIIIIkkkkkkkkkkkkk......',
+        '....kkIooooooGRRRRRRRRRRRRk.....',
+        '....kkIRRRRRRGrrrrrrrrrrrrk.....',
+        '.....kIrrrrrrGkkkkkkkkkkkk......',
+        '.....kGGGGGGGk..................',
+        '.....kkkkkkkkk..................',
       ],
     },
   };

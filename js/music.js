@@ -544,4 +544,50 @@ window.MUSIC = {
       { type: 'drums', vol: 0.45, notes: 'k . h k s . h . | k . h k s h s h' },
     ],
   },
+
+  // Sales Ski Trip: bright and bouncy, in G, for a day on the slopes
+  ski: {
+    bpm: 144,
+    voices: [
+      { type: 'square', vol: 0.028, notes:
+        'G5 - D5 - G5 - B5 - | A5 - G5 - E5 - D5 - | C5 - E5 - G5 - E5 - | D5 - - - - - B4 - |' +
+        'G5 - D5 - G5 - B5 - | A5 - G5 - E5 - G5 A5 | B5 - A5 - G5 - E5 - | D5 - E5 - F#5 - G5 - |' +
+        'E5 - - D5 E5 - G5 - | D5 - - B4 D5 - G5 - | C5 - - B4 C5 - E5 - | D5 - - - A4 - D5 - |' +
+        'E5 - - D5 E5 - G5 - | B5 - A5 - G5 - E5 - | C5 - E5 - D5 - F#5 - | G5 - - - - - . . |' },
+      { type: 'square', vol: 0.012, notes:
+        'G4 B4 D5 B4 G4 B4 D5 B4 | D4 F#4 A4 F#4 D4 F#4 A4 F#4 | C4 E4 G4 E4 C4 E4 G4 E4 | D4 F#4 A4 F#4 D4 F#4 A4 F#4 |' +
+        'G4 B4 D5 B4 G4 B4 D5 B4 | D4 F#4 A4 F#4 D4 F#4 A4 F#4 | E4 G4 B4 G4 E4 G4 B4 G4 | D4 F#4 A4 F#4 D4 F#4 A4 F#4 |' +
+        'C4 E4 G4 E4 C4 E4 G4 E4 | G4 B4 D5 B4 G4 B4 D5 B4 | A3 C4 E4 C4 A3 C4 E4 C4 | D4 F#4 A4 F#4 D4 F#4 A4 F#4 |' +
+        'C4 E4 G4 E4 C4 E4 G4 E4 | G4 B4 D5 B4 G4 B4 D5 B4 | A3 C4 E4 C4 D4 F#4 A4 F#4 | G4 B4 D5 B4 G4 B4 D5 B4 |' },
+      { type: 'triangle', vol: 0.1, notes:
+        'G2 . D3 . G2 . D3 . | D2 . A2 . D2 . A2 . | C3 . G2 . C3 . G2 . | D2 . A2 . D2 . F#2 . |' +
+        'G2 . D3 . G2 . D3 . | D2 . A2 . D2 . A2 . | E2 . B2 . E2 . B2 . | D2 . A2 . D2 . F#2 . |' +
+        'C3 . G2 . C3 . G2 . | G2 . D3 . G2 . D3 . | A2 . E2 . A2 . E2 . | D2 . A2 . D2 . A2 . |' +
+        'C3 . G2 . C3 . G2 . | G2 . D3 . G2 . D3 . | A2 . E2 . D2 . A2 . | G2 . D3 . G2 . . . |' },
+      { type: 'drums', vol: 0.4, notes: 'k . h h s . h h | k . h h s . h k' },
+    ],
+  },
+
+  // ...and the abominable snowman after you: quicker, in A minor
+  yeti: {
+    bpm: 168,
+    voices: [
+      { type: 'square', vol: 0.028, notes:
+        'A4 - C5 - E5 - A5 - | G#5 - - - E5 - - - | F5 - E5 - D5 - C5 - | B4 - - - G#4 - E4 - |' +
+        'A4 - C5 - E5 - A5 - | G#5 - - - B5 - - - | C6 - B5 - A5 - G#5 - | A5 - - - - - . . |' +
+        'F5 - - E5 F5 - A5 - | E5 - - D5 E5 - G#5 - | D5 - - C5 D5 - F5 - | E5 - - - B4 - E5 - |' +
+        'F5 - E5 - D5 - C5 - | E5 - D5 - C5 - B4 - | C5 - B4 - A4 - G#4 - | A4 - - - E4 - A4 - |' },
+      { type: 'square', vol: 0.012, notes:
+        'A3 C4 E4 C4 A3 C4 E4 C4 | G#3 B3 E4 B3 G#3 B3 E4 B3 | D4 F4 A4 F4 D4 F4 A4 F4 | G#3 B3 E4 B3 G#3 B3 E4 B3 |' +
+        'A3 C4 E4 C4 A3 C4 E4 C4 | G#3 B3 E4 B3 G#3 B3 E4 B3 | A3 C4 E4 C4 G#3 B3 E4 B3 | A3 C4 E4 C4 A3 C4 E4 C4 |' +
+        'F3 A3 C4 A3 F3 A3 C4 A3 | G#3 B3 E4 B3 G#3 B3 E4 B3 | D4 F4 A4 F4 D4 F4 A4 F4 | G#3 B3 E4 B3 G#3 B3 E4 B3 |' +
+        'D4 F4 A4 F4 D4 F4 A4 F4 | G#3 B3 E4 B3 G#3 B3 E4 B3 | A3 C4 E4 C4 G#3 B3 E4 B3 | A3 C4 E4 C4 A3 C4 E4 C4 |' },
+      { type: 'triangle', vol: 0.1, notes:
+        'A1 A1 A2 A1 A1 A1 A2 A1 | E2 E2 E3 E2 E2 E2 E3 E2 | D2 D2 D3 D2 D2 D2 D3 D2 | E2 E2 E3 E2 E2 E2 E3 E2 |' +
+        'A1 A1 A2 A1 A1 A1 A2 A1 | E2 E2 E3 E2 E2 E2 E3 E2 | A1 A1 A2 A1 E2 E2 E3 E2 | A1 A1 A2 A1 A1 A1 A2 A1 |' +
+        'F2 F2 F3 F2 F2 F2 F3 F2 | E2 E2 E3 E2 E2 E2 E3 E2 | D2 D2 D3 D2 D2 D2 D3 D2 | E2 E2 E3 E2 E2 E2 E3 E2 |' +
+        'D2 D2 D3 D2 D2 D2 D3 D2 | E2 E2 E3 E2 E2 E2 E3 E2 | A1 A1 A2 A1 E2 E2 E3 E2 | A1 A1 A2 A1 A1 A1 A2 A1 |' },
+      { type: 'drums', vol: 0.45, notes: 'k . h k s . h k | k k h k s . s s' },
+    ],
+  },
 };

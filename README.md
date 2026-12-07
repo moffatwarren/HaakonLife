@@ -63,7 +63,7 @@ needs to be (see **Testing**), and if not, nothing goes up and GitHub emails you
     a new card turning over), the office computers' desktop and SDG, chess and checkers, and poker
     (Spring Roll Hold'em and Live Hold'em), which take the mouse as their menus do. Humbug Sweeper
     stays on the keys on purpose: its times go on a leaderboard and the Christmas Cup, and a mouse
-    would beat the D-pad on a phone. So does Galaxy Guard, the computers' other game.
+    would beat the D-pad on a phone. So do Galaxy Guard and Sales Ski Trip, the computers' other games.
   - **Chess and checkers:** the cursor follows the pointer round the board. Click a piece of yours to
     pick it up, then a square it can go to. A click anywhere else on the board puts it back, and the
     right button is B (the menu). A click off the side picker at the start doesn't walk you away.
@@ -200,6 +200,50 @@ Walk up to these and press A:
     mothership and `GG_POWERS` the power-ups. The pictures are in `GG_SPRITES`, `GG_PLANETS`,
     `GG_SHOTS` and `GG_BOMBS`, drawn with paths at double resolution and given their glow by
     `ggGlow`. Its songs are `galaxy` and `galaxyboss` (the mothership) in `js/music.js`
+- **Sales Ski Trip** (every office computer, beside its own program and Galaxy Guard): the sales
+  team's day on the slopes. You ski down a hill that never ends, in whatever you wear in the office,
+  looking down on it from above, and from 600 m down an abominable snowman in a red toque is after
+  you.
+  - **Skiing:** Left and Right turn you a step at a time, and keep turning while you hold them.
+    Straight down is quickest, a little across nearly as quick, well across slower, and side on
+    stops you. Down points you straight down again, and held while you're going straight it tucks
+    you in for a quarter more speed. Up snowploughs. Deep snow slows you right down, and on ice
+    you can't turn.
+  - **What's on the hill:** pines, bare birches, rocks and stumps, busier the further down you go
+    (the first 60 m straight down from the start are clear). Space hops, high enough to clear a
+    rock or a stump but not a tree. The sales team is out too (Mike H., Howard, Tho, Wade, JP,
+    STEPHEN, Mike Friesen and Mauro, on skis, snowboards and a toboggan), and from 1,500 m so is
+    the odd moose. Ski into anybody and they have something to say about it. Hitting anything is
+    a crash: you're down in the snow for over a second, and then you can't crash again for a
+    moment while you get going.
+  - **Jumps and tricks:** a ramp throws you up and out, further the faster you hit it. Space in
+    the air off a ramp does a trick, each named after a part of the job (the Cold Call, the Upsell,
+    the Closer and so on). There's time for two if you start straight away, and three going flat
+    out with a coffee in you. Land in the middle of one and it's a wipeout, the same as a crash.
+  - **Points:** every metre down the hill is worth your multiplier, x1 to x10 (the badge beside
+    your score). It goes up one for every 150 m without a crash (the bar under it), every pair of
+    flags you ski between and every trick you land, and a crash puts it back to x1. So your score
+    is how far you got, times how cleanly you skied it.
+  - **The abominable snowman:** "Something big is following..." from 450 m, and at 600 m it comes
+    roaring down the hill behind you, white and shaggy. The ABOMINABLE bar is how close it is, and
+    while it's off the top of the screen a red arrow shows where. It starts out a little slower
+    than you, but it gets quicker the further down you go, and it's never more than 60 m behind,
+    so every crash or slow stretch lets it close in. A coffee is four seconds of extra speed. You can carry up to three
+    doughnuts, and X throws one back to it: it sits down to eat it for three seconds.
+  - **The end:** in the end it catches everybody, so there's no top score. It scoops you up and
+    carries you off back up the hill, leaving your skis in the snow, and your score goes on the
+    SALES SKI TRIP board. Space skis again, and X or Enter leaves. During a run Enter brings up
+    the menu (keep skiing, start again, leave), since X is for doughnuts. It keeps to the keys,
+    like Galaxy Guard.
+  - **The ski goggles:** get 3,000 m down the hill in one run and they're yours, with your head
+    things in the character editor (see **Special items**).
+  - **The code:** the rules are `js/ski.js` (`SKI`), with no drawing or keys, so the same hill could
+    be raced live one day, and `server/test/ski.test.js` plays them. `SkiGame` in `js/game.js` draws
+    it: the pictures are `skPinePic`, `skYetiPic` and the rest, painted with paths at double
+    resolution, and you're your own character on red skis. Its songs are `ski` and `yeti`
+    (once it's after you) in `js/music.js`. It was tuned by simulation, not by hand: a computer
+    skier that sees the whole screen scores about 28,000 and is caught about 3.6 km down, and one
+    that only sees 6 m ahead scores about 4,000 and is caught about 1.6 km down.
 - **Zin's computer** (office 126): Spring Roll Hold'em, no-limit Texas Hold'em against Cody and Dmitriy, played for spring rolls. The arrows pick Fold, Call, Raise or All in and A does it; or click, or tap, the button (see **The mouse** and **Tapping the screen**)
 - **Cody's casino** (cubicle 142): see below
 - **Your Secret Lair** (the empty room by the ground floor's elevator): see below
@@ -1027,7 +1071,7 @@ The scores live in a free Firebase Realtime Database. To set one up:
         ".indexOn": ["score"],
         "$player": {
           ".write": "newData.exists() && (!data.exists() || newData.child('score').val() > data.child('score').val()) && ($game !== 'humbug26' || (now >= 1795766400000 && now < 1798790400000))",
-          ".validate": "$game.matches(/^(ball|blackjack|bob|brawl|brickpts|cable|candy|cards|cardwins|carrotpts|carve|catchrun|checkers|chess|chop|cocoa|coffee|coil|cookies|costumepts|cprpts|damper|dancepts|dark|desk|engrave|eotm|fan|filter|forklift|forms|galaxy|ghosts|golf9|hockey|humbug|humbug26|jam|laundry|legopts|linda|lunch|mallow|mummy|paint|parts|pinball|poker|pokerlivelost|pokerlivewon|pong|pullreps|punch5|racelake|racemaple|raceplant|raceprairie|racesnow|run|simon|slots|snake|snowball|snowman|spruce|squat|stack|toss|treat|trophy|wokpieces)$/) && $player.length <= 12 && $player.matches(/^[a-z0-9_]+$/) && newData.hasChildren(['name','score','t']) && newData.child('score').isNumber() && newData.child('score').val() >= -100000 && newData.child('score').val() <= 10000000 && newData.child('t').val() == now",
+          ".validate": "$game.matches(/^(ball|blackjack|bob|brawl|brickpts|cable|candy|cards|cardwins|carrotpts|carve|catchrun|checkers|chess|chop|cocoa|coffee|coil|cookies|costumepts|cprpts|damper|dancepts|dark|desk|engrave|eotm|fan|filter|forklift|forms|galaxy|ghosts|golf9|hockey|humbug|humbug26|jam|laundry|legopts|linda|lunch|mallow|mummy|paint|parts|pinball|poker|pokerlivelost|pokerlivewon|pong|pullreps|punch5|racelake|racemaple|raceplant|raceprairie|racesnow|run|simon|ski|slots|snake|snowball|snowman|spruce|squat|stack|toss|treat|trophy|wokpieces)$/) && $player.length <= 12 && $player.matches(/^[a-z0-9_]+$/) && newData.hasChildren(['name','score','t']) && newData.child('score').isNumber() && newData.child('score').val() >= -100000 && newData.child('score').val() <= 10000000 && newData.child('t').val() == now",
           "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12 && newData.val().toLowerCase().replace(' ', '_').replace('.', '_').replace(\"'\", '_').replace('-', '_') === $player" },
           "score": { ".validate": true },
           "t": { ".validate": true },
@@ -1264,7 +1308,7 @@ items/live/warren/antlers: 0
 ```
 
 `santa` is the Santa hat, `candycane` the candy cane, `lights` the tangled lights, `antlers` the humbug antlers, `sweeper` the Sweeper, `crown` the crown,
-`startrail` the star trail, `slippers` the bunny slippers, `ghostmask` the ghost mask, `ribbon` the ribbon, `goldbacks` the gold card backs, `cardcrown` the card crown, `cardstorm` the card storm and `owncard` your own card. 1 means it's theirs, so it's one of their choices in the character editor (gold backs and your own card aren't worn: the backs are simply on, and the card goes in your deck). 0 means it
+`startrail` the star trail, `slippers` the bunny slippers, `ghostmask` the ghost mask, `ribbon` the ribbon, `goldbacks` the gold card backs, `cardcrown` the card crown, `cardstorm` the card storm, `owncard` your own card and `goggles` the ski goggles. 1 means it's theirs, so it's one of their choices in the character editor (gold backs and your own card aren't worn: the backs are simply on, and the card goes in your deck). 0 means it
 isn't, and the game won't offer it to them, even at Christmas, from the elf, the present, the cup or a quest. No number
 means they've never been given it.
 
@@ -1274,7 +1318,7 @@ A 1 puts it in their catalogue, and a 0 takes it out, and out of their lair (see
 
 In the game the Santa hat comes from coming in over Christmas, the candy cane from the elf in the
 parking lot, the tangled lights from opening the present on Christmas Day, the antlers and the Sweeper from winning the Christmas Cup, the gold backs, card crown, card storm and your own card from winning cards in
-Morale Madness, and the mask and the ribbon from the quests (see
+Morale Madness, the ski goggles from getting 3,000 m down the hill in one run of Sales Ski Trip, and the mask and the ribbon from the quests (see
 **Linda's list** and **Employee of the Month**), which add a 1 where there's no number. The game
 never sets a number for the crown, the star trail or the bunny slippers: the Office Champion, or whoever
 has played the most, wears them with no
@@ -1302,7 +1346,7 @@ items/live/warren/santaTold: 1
 
 So if you put a 1 on the Data tab for somebody, it's theirs straight away, and when they earn it
 in the game (by coming in over Christmas, getting it off the elf, opening the present, winning the
-cup or finishing the quest) they still get the message and the offer to wear it, once, on whichever device they're on.
+cup, skiing far enough or finishing the quest) they still get the message and the offer to wear it, once, on whichever device they're on.
 The game never decides to tell somebody by looking at their number. You can leave the marks alone.
 The crown, the star trail and the bunny slippers work the same way from the other side: being told you're
 the Office Champion, or have played the most, doesn't go by your number either, and you're told again each
@@ -2531,7 +2575,7 @@ pants and their colours.
 | --- | --- |
 | Office and lunch room | `coffee`, `cookies` (Jenn's Cookie Showdown), `pinball` (Haakon Pinball), `toss`, `lunch`, `candy`, `chess` and `checkers` (against a coworker; add `&fen=` and a position to start from there), `stack`, `jam`, `desk`, `filter`, `simon` |
 | Fitness room | `punch`, `squat`, `run`, `pulldown`, `ball`, `laundry` |
-| TVs and computers | `pong`, `snake`, `galaxy` (Galaxy Guard), `poker`, `blackjack`, `computer` (the desktop) |
+| TVs and computers | `pong`, `snake`, `galaxy` (Galaxy Guard), `ski` (Sales Ski Trip), `poker`, `blackjack`, `computer` (the desktop) |
 | Boardroom and 2nd floor | `fan`, `coil`, `damper`, `parts`, `cable`, `cpr`, `engrave`, `golf`, `build` (Joe's Lego shelf) |
 | Coworkers | `dark` (Damir), `battle` (Richard), `dance` (Patrick), `nathan`, `wade`, `jar` (Kiki), `forms` (Jhonna), `wok` (Nik), `carrot` (Dmitriy), `lego` (Joe) |
 | Morale Madness | `deck` (MY CARDS), and `cards` (a game). `&deck=` is your deck (`plant`, `sales`, `office`, `engineering` or `starter`, the usual, or a version of your own card, like `youwall`, for the best deck of every card with that and a legendary in it), `&foe=` who you play, `&level=` how good they are (1 to 4), `&first=0` or `1` who goes first, `&seed=` the same deal every time |
@@ -2579,7 +2623,7 @@ for working on the game live.
 Best scores are saved in the browser, and sent to the online leaderboards when
 `BOARD_URL` is set. For testing, `index.html#play&game=punch`
 (or `run`, `pong`, `toss`, `stack`, `simon`, `lunch`, `candy`, `squat`, `golf`,
-`dark`, `coffee`, `battle`, `fan`, `coil`, `damper`, `filter`, `snake`, `galaxy`, `parts`,
+`dark`, `coffee`, `battle`, `fan`, `coil`, `damper`, `filter`, `snake`, `galaxy`, `ski`, `parts`,
 `cable`, `cpr`, `engrave`, `pulldown`, `ball`, `desk`, `jam`, `laundry`,
 `forms`, `nathan`, `wade`, `lego`, `wok`, `carrot`, `jar`, `dance`, `party`, `race`, `brawl`, `pinball`, `poker`, `pokerlive`, `hockey1`, `hockey2` and `hockey3` (live hockey, with `&yard=1` to be out at the rink), `racelive`, `brawllive`, `signhockey`, `signpoker`, `signrace` and `signbrawl` (the sign-up sheets; all of these from `pokerlive` on need `&server=`), `blackjack`, `build`, `forklift`, `paint`,
 `chop`, `mallow`, `spruce`, `snowman`, `cocoa`, `snowball`, `hockey`, `chess`, `checkers`) opens a game straight away. With `chess`, `&fen=` and a position in the usual chess notation starts from there, which is the quick way to try a checkmate or a promotion. It works with `checkers` too, for trying a double jump or a crowning: the ranks from 8 down to 1 written the same way (`M` a black man, `K` a black king, the same in lower case for red), whose turn (`b` or `r`), a `-` and a count of moves since a jump or a man moved, like `7k/8/5m2/8/3m4/2M5/8/6M1 b - 0`.
