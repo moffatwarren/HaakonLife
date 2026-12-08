@@ -61,12 +61,16 @@ needs to be (see **Testing**), and if not, nothing goes up and GitHub emails you
     something to scroll. Pointing never makes a sound: only clicking does.
   - **Mini-games keep to the keys,** their own menus too, except Morale Madness (a game, MY CARDS and
     a new card turning over), the office computers' desktop and SDG, chess and checkers, and poker
-    (Spring Roll Hold'em and Live Hold'em), which take the mouse as their menus do. Humbug Sweeper
-    stays on the keys on purpose: its times go on a leaderboard and the Christmas Cup, and a mouse
-    would beat the D-pad on a phone. So do Galaxy Guard and Sales Ski Trip, the computers' other games.
+    (Spring Roll Hold'em and Live Hold'em), which take the mouse as their menus do, and Haakon
+    After Hours, where the mouse turns you and fires. Humbug Sweeper stays on the keys on purpose:
+    its times go on a leaderboard and the Christmas Cup, and a mouse would beat the D-pad on a phone. So do Galaxy Guard and Sales Ski Trip, the computers' other games.
   - **Chess and checkers:** the cursor follows the pointer round the board. Click a piece of yours to
     pick it up, then a square it can go to. A click anywhere else on the board puts it back, and the
     right button is B (the menu). A click off the side picker at the start doesn't walk you away.
+  - **Haakon After Hours:** click the picture and it keeps the pointer (pointer lock), so moving
+    the mouse turns you and looks up and down, the left button fires, the right one opens doors and the wheel changes
+    weapons. Esc gives the pointer back and pauses. On the screens after a level, at the end and
+    when you're done for, a click goes on, like A. This is `ahMouse` and `ahLock` in `js/game.js`.
   - **Poker:** point at Fold, Call, Raise or All in to pick it, and click to do it. Raising, click
     along the bar for how much (all the way right is all in), then the button with the amount on it
     to bet it; a click anywhere else puts it back. Between hands a click deals the next one, and on
@@ -291,6 +295,80 @@ Walk up to these and press A:
 - **Air handling fan** (Boardroom 114): hold the wheel inside the target CFM band without tripping the motor, for long enough to balance the branch, then the next. The bands narrow, and from the 4th branch the load shifts and the band drifts, quicker each branch, until a branch runs out of time or the motor trips
 - **Cooling coil** (Boardroom 114): hold the superheat in the green while the load wanders; frost it or flood it and you lose
 - **Dampers** (Boardroom 114): three branches share one fan, so balancing them is a puzzle, not three dials
+- **Haakon After Hours** (the games console on a cart in front of the TV in Boardroom 114): a
+  first-person shooter in the spirit of the old ones, flat monsters in a 3D world, drawn at the
+  game's own resolution. You stayed late, and the office came to life: dust bunnies, mould blobs,
+  office chairs and printers. Fight your way round the ground floor, up the stairwell, and across
+  the 2nd floor to the elevators, where something big is waiting.
+  - **On a keyboard:** W and S (or Up and Down) walk, A and D step aside, and Left and Right turn,
+    slowly at first. Space fires (J too), E opens doors and presses switches, 1, 2 and 3 pick a
+    weapon and Q goes to the next. M is the map of what you've seen so far, and Enter pauses (keep
+    playing, the mouse speed, start again, leave). The mouse speed goes from 1 to 10 (4 to start
+    with) and is saved in this browser.
+  - **With the mouse:** click the picture and it keeps the pointer. Moving the mouse turns you and
+    looks up and down, the left button fires, the right one opens doors and the wheel changes
+    weapons. Esc gives the pointer back, and pauses. Looking up and down slides the picture, the way
+    the old games that let you look up did, and it's only for seeing: a shot still finds whatever's
+    in line with you, up or down, so the keys and a phone don't need it.
+  - **With A and B** (a phone or a controller): on a phone the thumbstick walks and turns, as far as
+    you push it, A fires, and B tapped opens doors. Held, B makes the stick step aside instead, and
+    Up or Down change weapons. A controller's left stick walks and steps aside, its right stick
+    turns and looks up and down, its D-pad walks and turns, the triggers fire and the bumpers
+    change weapons.
+  - **Weapons:** the stapler, up close, which never runs out; the foam dart pistol, with 50 darts to
+    start; and the foam scattergun, seven slugs at a time, which is waiting in the lunch room (and
+    upstairs in meeting room 179). Like the old games you only aim left and right: a shot finds
+    whatever's in line with you, up or down, as long as you can see the middle or the top of it, so
+    a dust bunny can hide behind a cubicle wall.
+  - **The monsters** wait until they see you or hear a shot, then come for you. Dust bunnies bite,
+    mould blobs spit spores, office chairs charge, and printers stay put and fire sheets of paper.
+  - **The boss,** at the end of the 2nd floor: a vending machine, on its way up in the broken
+    elevator. It throws cans of pop three at a time, and charges you and knocks you back, but if it
+    runs into a pillar or a wall instead it's dazed for a moment. Down to half, it gets mad: its
+    lights go red and it throws five at a time, more often. While it's after you, its name and how
+    much it has left show along the bottom of the view.
+  - **The pop can hat:** beat the vending machine and it's yours, with your head things in the
+    character editor (see **Special items**): a white helmet with a can of its pop on each side,
+    and a straw from each one round to your mouth. You're asked whether to wear it when the floor's
+    tally comes up, or as you leave if you go before then. This is `popHatTell` in `js/game.js`.
+  - **What you pick up and shoot:** coffee and first aid kits for health, doughnuts (which go past
+    100), hard hats and the hi-vis vest for armour, darts and slugs, and the red, blue and yellow
+    security fobs, which open the doors of their colour. Pressurized fire extinguishers explode when
+    shot, blasting nearby monsters (and you, if you're too close) and setting off any other
+    extinguishers nearby.
+  - **Points:** every monster (100 for a dust bunny up to 300 for a printer, and 5,000 for the
+    vending machine), 25 for everything you pick up and 1,000 for each secret. At the end of the
+    level come bonuses for time to spare under par (25 a second), the health you have left, and
+    getting every monster, every item and every secret. The total goes on the HAAKON AFTER HOURS
+    board, when you finish or when you're done for. Done for, Space tries the floor you're on again,
+    or from the elevator hall if you got that far, with what you had and the points you'd scored
+    when you got there (the boardroom from scratch); at the end it brings up PLAY AGAIN and LEAVE.
+  - **Levels:** two, and what you're carrying goes up with you, all but the fobs.
+    - **THE BOARDROOM** (the ground floor): grab the blue fob in the copy room to unlock reception's
+      security office for the red fob, which opens the server room. The switch in there opens both
+      the stairwell and a service shortcut back to the cubicles, and the switch at the top of the
+      stairs ends the level. Its three secrets are behind a slightly ajar locker in the fitness room,
+      a loose boardroom panel and the lunch room fridge.
+    - **THE 2ND FLOOR**: you come up into the stairwell, and the door back down is jammed. The blue
+      fob is in the copy room, among the printers, and opens the haunted office. Go for the yellow fob
+      in there and the racks along its wall swing open, with something in each. The yellow fob opens
+      the electrical room, where the main breaker puts the power back on and lifts the shutter to the
+      elevator lobby. Past it is the elevator hall: walk in and the broken elevator opens, and out
+      comes the vending machine. Beat it and your elevator comes, and its LOBBY button ends the
+      level. Its three secrets are behind some loose boxes in Davisson's office, Joe's Lego shelf
+      (there's a party going on behind it) and a loose panel at the bottom of the stairs.
+  - **The code:** the rules are `js/afterhours.js` (`AFTERHOURS`), with no drawing or keys, so co-op
+    and a foam deathmatch can run on the game server one day, and `server/test/afterhours.test.js`
+    plays them. A level is its rows, a character to a cell: `ROOMS` are the cells every level
+    shares, and a level's own `cells` go over them for that level. A level with a boss has `boss`:
+    the doors it opens once the boss is beaten (a monster with `boss` in `KINDS`, which gets the bar
+    on the screen). A trigger with `checkpoint` is where you try again from once you've got that
+    far. The pictures are `js/afterart.js` (`AfterArt`): the walls, floors and ceilings, the
+    monsters and your weapons (in your own hands and sleeves), all in one palette with 32 shades of
+    each colour for the dark. `AfterHoursGame` in `js/game.js` reads the keys, the mouse and the
+    controller and draws it all: `ahView` is the 3D view, a column at a time at the screen's full
+    640 x 400 pixels (looking up and down moves its horizon), `ahMap` the map and `bar` the status
+    bar. Its song is `afterhours` in `js/music.js`.
 - **Supply cupboard**: match filter sizes before the pressure-drop alarm tops out. Every bank of four you finish, the pressure climbs faster, up to the 9th bank. Every bank after that keeps the 9th one's pace, so it goes on until the alarm wins
 - **The other TVs** (the left-hand sets): Snake, so they aren't all Pong
 - **Parts on the floor** (2nd floor): sort them into bins as they come past on the belt
@@ -1071,7 +1149,7 @@ The scores live in a free Firebase Realtime Database. To set one up:
         ".indexOn": ["score"],
         "$player": {
           ".write": "newData.exists() && (!data.exists() || newData.child('score').val() > data.child('score').val()) && ($game !== 'humbug26' || (now >= 1795766400000 && now < 1798790400000))",
-          ".validate": "$game.matches(/^(ball|blackjack|bob|brawl|brickpts|cable|candy|cards|cardwins|carrotpts|carve|catchrun|checkers|chess|chop|cocoa|coffee|coil|cookies|costumepts|cprpts|damper|dancepts|dark|desk|engrave|eotm|fan|filter|forklift|forms|galaxy|ghosts|golf9|hockey|humbug|humbug26|jam|laundry|legopts|linda|lunch|mallow|mummy|paint|parts|pinball|poker|pokerlivelost|pokerlivewon|pong|pullreps|punch5|racelake|racemaple|raceplant|raceprairie|racesnow|run|simon|ski|slots|snake|snowball|snowman|spruce|squat|stack|toss|treat|trophy|wokpieces)$/) && $player.length <= 12 && $player.matches(/^[a-z0-9_]+$/) && newData.hasChildren(['name','score','t']) && newData.child('score').isNumber() && newData.child('score').val() >= -100000 && newData.child('score').val() <= 10000000 && newData.child('t').val() == now",
+          ".validate": "$game.matches(/^(afterhours|ball|blackjack|bob|brawl|brickpts|cable|candy|cards|cardwins|carrotpts|carve|catchrun|checkers|chess|chop|cocoa|coffee|coil|cookies|costumepts|cprpts|damper|dancepts|dark|desk|engrave|eotm|fan|filter|forklift|forms|galaxy|ghosts|golf9|hockey|humbug|humbug26|jam|laundry|legopts|linda|lunch|mallow|mummy|paint|parts|pinball|poker|pokerlivelost|pokerlivewon|pong|pullreps|punch5|racelake|racemaple|raceplant|raceprairie|racesnow|run|simon|ski|slots|snake|snowball|snowman|spruce|squat|stack|toss|treat|trophy|wokpieces)$/) && $player.length <= 12 && $player.matches(/^[a-z0-9_]+$/) && newData.hasChildren(['name','score','t']) && newData.child('score').isNumber() && newData.child('score').val() >= -100000 && newData.child('score').val() <= 10000000 && newData.child('t').val() == now",
           "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12 && newData.val().toLowerCase().replace(' ', '_').replace('.', '_').replace(\"'\", '_').replace('-', '_') === $player" },
           "score": { ".validate": true },
           "t": { ".validate": true },
@@ -1308,7 +1386,7 @@ items/live/warren/antlers: 0
 ```
 
 `santa` is the Santa hat, `candycane` the candy cane, `lights` the tangled lights, `antlers` the humbug antlers, `sweeper` the Sweeper, `crown` the crown,
-`startrail` the star trail, `slippers` the bunny slippers, `ghostmask` the ghost mask, `ribbon` the ribbon, `goldbacks` the gold card backs, `cardcrown` the card crown, `cardstorm` the card storm, `owncard` your own card and `goggles` the ski goggles. 1 means it's theirs, so it's one of their choices in the character editor (gold backs and your own card aren't worn: the backs are simply on, and the card goes in your deck). 0 means it
+`startrail` the star trail, `slippers` the bunny slippers, `ghostmask` the ghost mask, `ribbon` the ribbon, `goldbacks` the gold card backs, `cardcrown` the card crown, `cardstorm` the card storm, `owncard` your own card, `goggles` the ski goggles and `pophat` the pop can hat. 1 means it's theirs, so it's one of their choices in the character editor (gold backs and your own card aren't worn: the backs are simply on, and the card goes in your deck). 0 means it
 isn't, and the game won't offer it to them, even at Christmas, from the elf, the present, the cup or a quest. No number
 means they've never been given it.
 
@@ -1318,7 +1396,7 @@ A 1 puts it in their catalogue, and a 0 takes it out, and out of their lair (see
 
 In the game the Santa hat comes from coming in over Christmas, the candy cane from the elf in the
 parking lot, the tangled lights from opening the present on Christmas Day, the antlers and the Sweeper from winning the Christmas Cup, the gold backs, card crown, card storm and your own card from winning cards in
-Morale Madness, the ski goggles from getting 3,000 m down the hill in one run of Sales Ski Trip, and the mask and the ribbon from the quests (see
+Morale Madness, the ski goggles from getting 3,000 m down the hill in one run of Sales Ski Trip, the pop can hat from beating the vending machine in Haakon After Hours, and the mask and the ribbon from the quests (see
 **Linda's list** and **Employee of the Month**), which add a 1 where there's no number. The game
 never sets a number for the crown, the star trail or the bunny slippers: the Office Champion, or whoever
 has played the most, wears them with no
@@ -2097,7 +2175,7 @@ All through October (by your device's date) the office does Halloween:
 - The lights dim, the doors shut, and Lam, Linda and eight coworkers picked at random
   turn up in costume. Talk to them to hear about their outfits.
 - While the party is on there are five **party games** around the room (and the
-  boardroom's usual games, the fan, coil, dampers, fridge and TVs, are switched off):
+  boardroom's usual games, the fan, coil, dampers, fridge, TVs and games console, are switched off):
   - **Tub of water** (bottom-left corner): bobbing for apples. Slide along the tub and
     dunk when an apple is under you. Golden apples are worth 3; a rubber duck costs 2 seconds.
   - **Toilet rolls** (top-left corner): mummy wrap. Alternate left and right to wrap a
@@ -2503,7 +2581,7 @@ nothing gets saved for real, and you're in the `test` world, away from live play
   `&santahat=1` to have the Santa hat for this visit. Add `&look=m100a00000000` to be wearing it,
   and walk around to see the tail swing. A `#play` address skips the name screen, so it's never
   given the hat by itself: to see that for real, use `#christmas=1` and come in through the title.
-- Add `&unlock=santa` (or `candycane`, `lights`, `ghostmask`, `ribbon`, `cup`, `champion`, `slippers`, `lair`, `lairpiece`, or several with commas) to a
+- Add `&unlock=santa` (or `candycane`, `lights`, `ghostmask`, `ribbon`, `cup`, `champion`, `slippers`, `pophat`, `lair`, `lairpiece`, or several with commas) to a
   `#play` link to bring up the message you get when that becomes yours, with the picture of you in it.
   Add `&have=candycane&look=m20000000300` to be holding the candy cane, and `&have=lights&look=m20008200000`
   to be in the tangled lights (add `&visit=ada` too to see them shine in a lair with the lights low).
@@ -2576,7 +2654,7 @@ pants and their colours.
 | Office and lunch room | `coffee`, `cookies` (Jenn's Cookie Showdown), `pinball` (Haakon Pinball), `toss`, `lunch`, `candy`, `chess` and `checkers` (against a coworker; add `&fen=` and a position to start from there), `stack`, `jam`, `desk`, `filter`, `simon` |
 | Fitness room | `punch`, `squat`, `run`, `pulldown`, `ball`, `laundry` |
 | TVs and computers | `pong`, `snake`, `galaxy` (Galaxy Guard), `ski` (Sales Ski Trip), `poker`, `blackjack`, `computer` (the desktop) |
-| Boardroom and 2nd floor | `fan`, `coil`, `damper`, `parts`, `cable`, `cpr`, `engrave`, `golf`, `build` (Joe's Lego shelf) |
+| Boardroom and 2nd floor | `afterhours` (Haakon After Hours; add `&level=2` to start on THE 2ND FLOOR), `fan`, `coil`, `damper`, `parts`, `cable`, `cpr`, `engrave`, `golf`, `build` (Joe's Lego shelf) |
 | Coworkers | `dark` (Damir), `battle` (Richard), `dance` (Patrick), `nathan`, `wade`, `jar` (Kiki), `forms` (Jhonna), `wok` (Nik), `carrot` (Dmitriy), `lego` (Joe) |
 | Morale Madness | `deck` (MY CARDS), and `cards` (a game). `&deck=` is your deck (`plant`, `sales`, `office`, `engineering` or `starter`, the usual, or a version of your own card, like `youwall`, for the best deck of every card with that and a legendary in it), `&foe=` who you play, `&level=` how good they are (1 to 4), `&first=0` or `1` who goes first, `&seed=` the same deal every time |
 | Dogs | `catch`, `dogs` (the dogs' leaderboard) |
@@ -2623,7 +2701,7 @@ for working on the game live.
 Best scores are saved in the browser, and sent to the online leaderboards when
 `BOARD_URL` is set. For testing, `index.html#play&game=punch`
 (or `run`, `pong`, `toss`, `stack`, `simon`, `lunch`, `candy`, `squat`, `golf`,
-`dark`, `coffee`, `battle`, `fan`, `coil`, `damper`, `filter`, `snake`, `galaxy`, `ski`, `parts`,
+`dark`, `coffee`, `battle`, `afterhours`, `fan`, `coil`, `damper`, `filter`, `snake`, `galaxy`, `ski`, `parts`,
 `cable`, `cpr`, `engrave`, `pulldown`, `ball`, `desk`, `jam`, `laundry`,
 `forms`, `nathan`, `wade`, `lego`, `wok`, `carrot`, `jar`, `dance`, `party`, `race`, `brawl`, `pinball`, `poker`, `pokerlive`, `hockey1`, `hockey2` and `hockey3` (live hockey, with `&yard=1` to be out at the rink), `racelive`, `brawllive`, `signhockey`, `signpoker`, `signrace` and `signbrawl` (the sign-up sheets; all of these from `pokerlive` on need `&server=`), `blackjack`, `build`, `forklift`, `paint`,
 `chop`, `mallow`, `spruce`, `snowman`, `cocoa`, `snowball`, `hockey`, `chess`, `checkers`) opens a game straight away. With `chess`, `&fen=` and a position in the usual chess notation starts from there, which is the quick way to try a checkmate or a promotion. It works with `checkers` too, for trying a double jump or a crowning: the ranks from 8 down to 1 written the same way (`M` a black man, `K` a black king, the same in lower case for red), whose turn (`b` or `r`), a `-` and a count of moves since a jump or a man moved, like `7k/8/5m2/8/3m4/2M5/8/6M1 b - 0`.

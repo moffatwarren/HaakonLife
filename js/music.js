@@ -590,4 +590,27 @@ window.MUSIC = {
       { type: 'drums', vol: 0.45, notes: 'k . h k s . h k | k k h k s . s s' },
     ],
   },
+
+  // Haakon After Hours: a driving riff in E minor, for the office after dark
+  afterhours: {
+    bpm: 150,
+    voices: [
+      { type: 'square', vol: 0.026, notes:
+        'E4 - E4 G4 - E4 A4 - | G4 - E4 - D4 - E4 - | E4 - E4 G4 - E4 B4 - | A4 - G4 - F#4 - D4 - |' +
+        'E4 - E4 G4 - E4 A4 - | G4 - E4 - D4 - B3 - | C4 - C4 E4 - C4 G4 - | F#4 - - - D4 - - - |' +
+        'E5 - - D5 E5 - G5 - | F#5 - - E5 D5 - B4 - | C5 - - B4 C5 - E5 - | D5 - - - A4 - - - |' +
+        'E5 - - D5 E5 - G5 - | A5 - G5 - F#5 - E5 - | D5 - B4 - C5 - A4 - | B4 - - - - - . . |' },
+      { type: 'square', vol: 0.011, notes:
+        'E3 B3 E4 B3 E3 B3 E4 B3 | E3 B3 E4 B3 E3 B3 E4 B3 | E3 B3 E4 B3 E3 B3 E4 B3 | D3 A3 D4 A3 D3 A3 D4 A3 |' +
+        'E3 B3 E4 B3 E3 B3 E4 B3 | E3 B3 E4 B3 E3 B3 E4 B3 | C3 G3 C4 G3 C3 G3 C4 G3 | D3 A3 D4 A3 D3 A3 D4 A3 |' +
+        'C3 G3 C4 G3 C3 G3 C4 G3 | D3 A3 D4 A3 D3 A3 D4 A3 | A2 E3 A3 E3 A2 E3 A3 E3 | D3 A3 D4 A3 D3 A3 D4 A3 |' +
+        'C3 G3 C4 G3 C3 G3 C4 G3 | D3 A3 D4 A3 D3 A3 D4 A3 | G2 D3 G3 D3 A2 E3 A3 E3 | B2 F#3 B3 F#3 B2 F#3 B3 F#3 |' },
+      { type: 'triangle', vol: 0.1, notes:
+        'E1 E1 E2 E1 E1 E1 E2 E1 | E1 E1 E2 E1 E1 E1 E2 E1 | E1 E1 E2 E1 E1 E1 E2 E1 | D2 D2 D3 D2 D2 D2 D3 D2 |' +
+        'E1 E1 E2 E1 E1 E1 E2 E1 | E1 E1 E2 E1 E1 E1 E2 E1 | C2 C2 C3 C2 C2 C2 C3 C2 | D2 D2 D3 D2 D2 D2 D3 D2 |' +
+        'C2 C2 C3 C2 C2 C2 C3 C2 | D2 D2 D3 D2 D2 D2 D3 D2 | A1 A1 A2 A1 A1 A1 A2 A1 | D2 D2 D3 D2 D2 D2 D3 D2 |' +
+        'C2 C2 C3 C2 C2 C2 C3 C2 | D2 D2 D3 D2 D2 D2 D3 D2 | G1 G1 G2 G1 A1 A1 A2 A1 | B1 B1 B2 B1 B1 B1 B2 B1 |' },
+      { type: 'drums', vol: 0.45, notes: 'k . h k s . h k | k k h . s . h h' },
+    ],
+  },
 };

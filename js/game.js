@@ -4,7 +4,7 @@
   // only whatever uses that script would break, much later on. Stop here instead: with no
   // window.GAME, index.html reloads the page, and a reload always asks for the newest index.html.
   // (tools/check_games.mjs makes sure every script has a name in this list.)
-  if (['FONT', 'Art', 'LotArt', 'OFFICE_MAPS', 'PEOPLE', 'MUSIC', 'HOCKEY', 'RACE', 'TrackArt', 'BRAWL', 'CHESS', 'CHECKERS', 'SWEEPER', 'COOKIES', 'PINBALL', 'SKI', 'CARD_LIST', 'CARDS', 'CARD_ART'].some((name) => !window[name])) return;
+  if (['FONT', 'Art', 'LotArt', 'OFFICE_MAPS', 'PEOPLE', 'MUSIC', 'HOCKEY', 'RACE', 'TrackArt', 'BRAWL', 'CHESS', 'CHECKERS', 'SWEEPER', 'COOKIES', 'PINBALL', 'SKI', 'AFTERHOURS', 'AfterArt', 'CARD_LIST', 'CARDS', 'CARD_ART'].some((name) => !window[name])) return;
 
   // View: 20 x 15 tiles of 16px.
   const SW = 320, SH = 240;
@@ -666,6 +666,28 @@
     alarm: () => { for (let i = 0; i < 6; i++) tone(i & 1 ? 660 : 880, 0.11, 'square', 0.035, 0, i * 0.12); },
     // Sales Ski Trip: the abominable snowman's roar
     roar: () => { tone(98, 0.8, 'sawtooth', 0.06, -40); tone(131, 0.7, 'sawtooth', 0.04, -60, 0.05); noise(0.7, 360, 0.09); },
+    // Haakon After Hours, each as loud as v (0 to 1) says, for how far off it is: a foam dart, the
+    // scattergun and its pump, the stapler, a door sliding, a switch, you hurt or bumping into nothing,
+    // and the monsters: a dust bunny's squeak and its nip, a mould blob's gurgle and its spit, an office
+    // chair's rattle and its roll, and a printer's chirp and a sheet of paper fed out
+    dart: (v = 1) => { noise(0.05, 2600, 0.07 * v); tone(560, 0.07, 'triangle', 0.06 * v, -300); },
+    scatter: (v = 1) => { noise(0.25, 800, 0.14 * v); tone(130, 0.18, 'square', 0.07 * v, -60); },
+    pump: (v = 1) => { noise(0.04, 1900, 0.07 * v); noise(0.05, 1300, 0.07 * v, 0.13); tone(260, 0.03, 'square', 0.03 * v, 0, 0.13); },
+    staple: (v = 1) => { noise(0.03, 3400, 0.09 * v); tone(1100, 0.04, 'square', 0.035 * v, -500); },
+    slide: (v = 1) => { noise(0.45, 240, 0.08 * v); tone(62, 0.45, 'sawtooth', 0.03 * v, 18); },
+    lever: (v = 1) => { tone(240, 0.05, 'square', 0.06 * v, -60); noise(0.06, 1500, 0.07 * v, 0.05); },
+    ouch: (v = 1) => { tone(300, 0.14, 'square', 0.05 * v, -140); noise(0.08, 700, 0.05 * v); },
+    oof: () => tone(130, 0.12, 'square', 0.05, -35),
+    squeak: (v = 1) => { tone(1500, 0.07, 'sine', 0.06 * v, 600); tone(1900, 0.06, 'sine', 0.05 * v, -500, 0.08); },
+    nip: (v = 1) => { noise(0.05, 1300, 0.08 * v); tone(420, 0.05, 'square', 0.04 * v, -150); },
+    gurgle: (v = 1) => { tone(95, 0.3, 'sawtooth', 0.045 * v, 50); noise(0.25, 360, 0.06 * v); },
+    spit: (v = 1) => { noise(0.1, 900, 0.08 * v); tone(260, 0.09, 'sine', 0.06 * v, 260); },
+    rattle: (v = 1) => { for (let i = 0; i < 5; i++) { tone(150 + i * 12, 0.04, 'square', 0.03 * v, 0, i * 0.05); noise(0.03, 2400, 0.03 * v, i * 0.05); } },
+    roll: (v = 1) => { noise(0.5, 320, 0.08 * v); tone(80, 0.45, 'sawtooth', 0.03 * v, 30); },
+    chirp: (v = 1) => { tone(1760, 0.06, 'square', 0.03 * v); tone(1320, 0.08, 'square', 0.03 * v, 0, 0.08); },
+    feed: (v = 1) => { noise(0.06, 4200, 0.06 * v); tone(900, 0.05, 'square', 0.02 * v, 300); },
+    // (and a fire extinguisher going off: not boom, which is Galaxy Guard's and the fighting game's)
+    blast: (v = 1) => { noise(0.45, 520, 0.16 * v); noise(0.3, 2400, 0.08 * v, 0.04); tone(95, 0.35, 'sawtooth', 0.09 * v, -65); },
     // the bell on the Santa hat, which goes with every other stride, so it's very quiet
     bell: () => {
       const k = 1 + Math.random() * 0.05;
@@ -5604,6 +5626,8 @@
     brawl: { title: 'HAAKON BRAWL', unit: (n) => n + (n === 1 ? ' KO' : ' KOs') },
     // Haakon Pinball: your best score in a game, three balls and any you win back
     pinball: { title: 'HAAKON PINBALL', unit: (n) => PINBALL.fmt(n) },
+    // Haakon After Hours: the most points in one run, from the first floor until you're done for or out
+    afterhours: { title: 'HAAKON AFTER HOURS' },
     // the most you've scored in one game of hockey against a coworker (played to the end)
     hockey: { title: 'HOCKEY GOALS', unit: goals },
     // Morale Madness: how many cards you have, starter cards and all, and how many times you've beaten another player
@@ -5888,7 +5912,7 @@
     ['OFFICE', ['coffee', 'cookies', 'toss', 'lunch', 'candy', 'stack', 'simon', 'desk', 'jam', 'filter']],
     ['FITNESS ROOM', ['punch5', 'squat', 'run', 'pullreps', 'ball', 'laundry']],
     ['SCREENS AND CODY\'S CASINO', ['pong', 'snake', 'galaxy', 'ski', 'brawl', 'pinball', 'poker', 'pokerlive', 'blackjack', 'slots']],
-    ['BOARDROOM AND 2ND FLOOR', ['fan', 'coil', 'damper', 'parts', 'cable', 'cprpts', 'engrave', 'golf9', 'legopts']],
+    ['BOARDROOM AND 2ND FLOOR', ['afterhours', 'fan', 'coil', 'damper', 'parts', 'cable', 'cprpts', 'engrave', 'golf9', 'legopts']],
     ['COWORKERS AND DOGS', ['dark', 'dancepts', 'trophy', 'forms', 'wokpieces', 'carrotpts', 'brickpts', 'catchrun']],
     ['BOARD AND CARD GAMES', ['chess', 'checkers', 'cards', 'cardwins']],
     ['HAAKON GRAND PRIX', ['racelake', 'racemaple', 'racesnow', 'raceprairie', 'raceplant']],
@@ -19338,6 +19362,7 @@
     lunch: 'Playing Find My Lunch', candy: 'Playing Candy Table', squat: 'Playing Squat Rack', golf: 'Playing mini golf',
     cookies: 'In a cookie eating contest',
     pinball: 'Playing Haakon Pinball',
+    afterhours: 'Playing Haakon After Hours',
     cards: 'Playing Morale Madness',
     deck: 'Sorting their cards',
     dark: 'Playing Damir\'s Lights', duel: 'Playing Air Duel', fan: 'Playing Fan Balancing', coil: 'Playing Cooling Coil',
@@ -25856,6 +25881,663 @@
     return self;
   }
 
+  // ---------- Haakon After Hours: the shooter on the games console in Boardroom 114 ----------
+  // You stayed late, and the office has come to life: dust bunnies, mould, office chairs and printers.
+  // The rules are js/afterhours.js (the levels, moving about, doors, the monsters and your weapons), and
+  // the pictures js/afterart.js. AfterHoursGame reads the keys, the mouse, a controller or the on-screen
+  // stick, steps the rules and draws it all: the 3D view over the top 200 rows (ahView), every real pixel
+  // of it, and the status bar along the bottom (bar).
+  //
+  // The mouse is here at the user's request, the way these games are played on a computer: click the
+  // picture and it keeps the pointer (pointer lock), so moving the mouse turns you and looks up and down,
+  // the left button fires and the right one opens doors and presses switches. Esc gives the pointer back,
+  // and pauses.
+  const AH = window.AFTERHOURS, AH_W = 640, AH_H = 400, AH_HOR = 200, AH_F = 320;
+  let afterhoursNow = null; // (the rules of the game on the screen, for testing: GAME.afterhours)
+  let ahLayer = null; // (and the game itself, for the mouse)
+  const ahMouse = { dx: 0, dy: 0, fire: false, use: 0, wheel: 0 };
+  const ahLocked = () => document.pointerLockElement === canvas;
+  function ahLock() {
+    try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* this browser can't */ }
+  }
+  function ahUnlock() { try { if (ahLocked()) document.exitPointerLock(); } catch (e) { /* it's gone already */ } }
+  // (these only note what the mouse did, for the game's next update to use)
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || !ahLayer || !ahLayer.playing) return;
+    if (!ahLocked()) { ahLock(); return; } // (the first click only takes hold of the pointer)
+    if (e.button === 0) ahMouse.fire = true;
+    if (e.button === 2) ahMouse.use++;
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!ahLocked()) return;
+    // (a second button going down while one's held comes as a move)
+    if (e.button === 2 && e.buttons & 2) ahMouse.use++;
+    ahMouse.fire = !!(e.buttons & 1);
+  });
+  canvas.addEventListener('pointerup', (e) => { if (ahLocked()) ahMouse.fire = !!(e.buttons & 1); });
+  document.addEventListener('mousemove', (e) => { if (ahLocked()) { ahMouse.dx += e.movementX || 0; ahMouse.dy += e.movementY || 0; } });
+  canvas.addEventListener('wheel', (e) => { if (ahLayer) ahMouse.wheel += Math.sign(e.deltaY); });
+  document.addEventListener('pointerlockchange', () => { if (!ahLocked()) ahMouse.fire = false; });
+  addEventListener('blur', () => { ahMouse.fire = false; });
+  // A controller's right stick turns you and looks up and down, its triggers fire, and its bumpers change
+  // weapons. (The rest of it works as everywhere else: see "Controllers".)
+  function ahPad() {
+    let pads = [];
+    try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { /* not allowed here */ }
+    const o = { turn: 0, look: 0, fire: false, prev: false, next: false };
+    for (const gp of pads) {
+      if (!gp || !gp.connected) continue;
+      const ax = gp.axes[2] || 0, ay = gp.axes[3] || 0, on = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed);
+      if (Math.abs(ax) > Math.abs(o.turn)) o.turn = ax;
+      if (Math.abs(ay) > Math.abs(o.look)) o.look = ay;
+      if (on(6) || on(7)) o.fire = true;
+      if (on(4)) o.prev = true;
+      if (on(5)) o.next = true;
+    }
+    const dead = (v) => (Math.abs(v) < 0.15 ? 0 : Math.sign(v) * (Math.abs(v) - 0.15) / 0.85);
+    o.turn = dead(o.turn); o.look = dead(o.look);
+    return o;
+  }
+
+  // The 3D view: AH_W x AH_H real pixels, worked out a column at a time, like the old games. Each column
+  // goes out from you cell by cell across the grid, and in each cell draws the floor and the ceiling up
+  // to where it leaves that cell, then whatever's at its far edge: a wall, which ends the column, or the
+  // face of a step, a table or a desk up from there, or the bottom of a door coming down, after which the
+  // column carries on above and below them. Every pixel keeps how far away it is (zb), so the monsters,
+  // what you pick up and what flies about (sprites) are hidden behind what's in front of them. It all
+  // goes by AfterArt's palette, darkened through AfterArt.shades by each cell's light and how far off it
+  // is, and your weapon goes over the top a picture pixel to a screen pixel. Looking up and down slides
+  // the horizon (hor) down and up the screen, as the old games that let you look up did, so walls stay
+  // upright.
+  function ahView() {
+    const cv = document.createElement('canvas');
+    cv.width = AH_W; cv.height = AH_H; cv.hi = 2;
+    const c = cv.getContext('2d'), img = c.createImageData(AH_W, AH_H), out = new Uint32Array(img.data.buffer), zb = new Float32Array(AH_W * AH_H);
+    // (the row the horizon's on, and for each row, how far off the floor is there for each unit it's below
+    // your eyes: less than nothing above the horizon)
+    const rowK = new Float32Array(AH_H);
+    let hor = null;
+    function horizon(h) {
+      if (h === hor) return;
+      hor = h;
+      for (let y = 0; y < AH_H; y++) rowK[y] = AH_F / (y + 0.5 - hor);
+    }
+    horizon(AH_HOR);
+    const { TEX, SPRITES } = AfterArt.load(), SH = AfterArt.shades, MAX = AfterArt.MAX, BLACK = SH[31 * MAX];
+    const DOOR_H = AH.DOOR_H, FOG = 1.3; // (how many rows of shade darker a cell further off)
+    let texs = null, forMap = null, seen = null;
+    // A piece of a wall in column sx, rows y0 to y1 - 1, at depth d: picture t, column u (0 to 1 across
+    // it), its bottom row at height z0 (up) or its top row at z0 (down), shade row r.
+    function wall(sx, y0, y1, t, u, d, z0, up, r, eye) {
+      const tx = (u * 64) | 0, tw = t.w, th = t.h, tp = t.px, base = r * MAX, k = d / AH_F;
+      for (let y = y0; y < y1; y++) {
+        const z = eye - (y + 0.5 - hor) * k;
+        let v = up ? Math.floor((z - z0) * 64) : Math.floor((z0 - z) * 64);
+        v %= th; if (v < 0) v += th;
+        const i = y * AH_W + sx;
+        out[i] = SH[base + tp[(up ? th - 1 - v : v) * tw + tx]]; zb[i] = d;
+      }
+    }
+    const shade = (l, d, lit) => { const r = (31 - l - lit + d * FOG) | 0; return r < 0 ? 0 : r > 31 ? 31 : r; };
+    // o: { light (extra light, in rows of shade, from a shot), flicker (how much darker the flickering
+    // lights are just now), look (rows the horizon is down the screen, from looking up: less than nothing
+    // looking down), sprites [{ x, y, z, pic }], weapon { pic, x, y, r } }
+    function draw(g, p, o) {
+      const m = g.map, W = m.w, HH = m.h;
+      horizon(AH_HOR + Math.round(o.look || 0));
+      if (forMap !== m) { forMap = m; texs = m.tex.map((n) => TEX[n] || null); seen = new Uint8Array(W * HH); }
+      const fl = m.floor, ce = m.ceil, so = m.solid, wl = m.wall, wm = m.wmask, rm = m.room, wls = m.walls, sd = m.side, ff = m.ff, cf = m.cf;
+      const li = m.light, fk = m.flicker, spec = m.spec, lit = o.light || 0, flick = o.flicker || 0, plain = TEX.drywall;
+      const px = p.x, py = p.y, eye = p.z + AH.EYE, ca = Math.cos(p.ang), sa = Math.sin(p.ang), rx = -sa, ry = ca;
+      for (let sx = 0; sx < AH_W; sx++) {
+        // (the ray's way across the grid, as much of it forwards as a step of 1, so how far along it it's
+        // gone is how far in front of you that is)
+        const k = (sx + 0.5 - AH_W / 2) / AH_F, dx = ca + rx * k, dy = sa + ry * k;
+        let cx = Math.floor(px), cy = Math.floor(py);
+        const stx = dx < 0 ? -1 : 1, sty = dy < 0 ? -1 : 1, ddx = dx ? Math.abs(1 / dx) : 1e30, ddy = dy ? Math.abs(1 / dy) : 1e30;
+        let sdx = (dx < 0 ? px - cx : cx + 1 - px) * ddx, sdy = (dy < 0 ? py - cy : cy + 1 - py) * ddy;
+        let top = 0, bot = AH_H, a = cx + cy * W;
+        if (cx >= 0 && cy >= 0 && cx < W && cy < HH && !so[a]) {
+          for (let n = 0; n < 128 && top < bot; n++) {
+            let d, side;
+            if (sdx < sdy) { d = sdx; sdx += ddx; cx += stx; side = 0; } else { d = sdy; sdy += ddy; cy += sty; side = 1; }
+            seen[a] = 1;
+            const fa = fl[a], ca2 = ce[a], la = li[a] - (fk[a] ? flick : 0);
+            // cell a's floor, out to d
+            if (fa < eye) {
+              let y0 = Math.ceil(hor - 0.5 + (eye - fa) * AH_F / d);
+              if (y0 < top) y0 = top;
+              if (y0 < bot) {
+                const t = texs[ff[a]] || plain, tp = t.px, hh = eye - fa;
+                for (let y = y0; y < bot; y++) {
+                  const dep = hh * rowK[y], wx = px + dx * dep, wy = py + dy * dep, i = y * AH_W + sx;
+                  out[i] = SH[shade(la, dep, lit) * MAX + tp[((wy * 64) & 63) * 64 + ((wx * 64) & 63)]]; zb[i] = dep;
+                }
+                bot = y0;
+              }
+            }
+            // and its ceiling
+            if (ca2 > eye) {
+              let y1 = Math.floor(hor - 0.5 - (ca2 - eye) * AH_F / d) + 1;
+              if (y1 > bot) y1 = bot;
+              if (y1 > top) {
+                const t = texs[cf[a]] || plain, tp = t.px, hh = eye - ca2;
+                for (let y = top; y < y1; y++) {
+                  const dep = hh * rowK[y], wx = px + dx * dep, wy = py + dy * dep, i = y * AH_W + sx;
+                  out[i] = SH[shade(la, dep, lit) * MAX + tp[((wy * 64) & 63) * 64 + ((wx * 64) & 63)]]; zb[i] = dep;
+                }
+                top = y1;
+              }
+            }
+            if (top >= bot || cx < 0 || cy < 0 || cx >= W || cy >= HH) break;
+            // what's at the far edge
+            const b = cx + cy * W;
+            let u = side ? px + dx * d : py + dy * d;
+            u -= Math.floor(u);
+            if (side ? dy > 0 : dx < 0) u = 1 - u;
+            const r = shade(la, d, lit) + side; // (a little darker one way, so corners show)
+            if (so[b]) {
+              // a wall: a special one (seen from where it's meant to be), or this room's own
+              let tn = wl[b];
+              if (!tn || (wm[b] && !(wm[b] & (1 << rm[a])))) tn = wls[a];
+              wall(sx, top, bot, texs[tn] || plain, u, d, fa, true, r > 31 ? 31 : r, eye);
+              top = bot;
+              break;
+            }
+            const fb = fl[b], cb = ce[b];
+            // the face of a step, a table or a desk up from here
+            if (fb > fa) {
+              let y0 = Math.ceil(hor - 0.5 + (eye - fb) * AH_F / d);
+              if (y0 < top) y0 = top;
+              if (y0 < bot) { wall(sx, y0, bot, texs[sd[b]] || texs[wls[a]] || plain, u, d, fb, false, r > 31 ? 31 : r, eye); bot = y0; }
+            }
+            // the bottom of a door, or a lower ceiling
+            if (cb < ca2 && top < bot) {
+              let y1 = Math.floor(hor - 0.5 - (cb - eye) * AH_F / d) + 1;
+              if (y1 > bot) y1 = bot;
+              if (y1 > top) {
+                const rr = r > 31 ? 31 : r, room = texs[wls[a]] || plain;
+                if (spec[b] && spec[b].door) {
+                  // the door itself up to DOOR_H (or its own dh), and the wall over it above that
+                  const yd = Math.max(top, Math.min(y1, Math.floor(hor - 0.5 - (fb + (spec[b].dh || DOOR_H) - eye) * AH_F / d) + 1));
+                  if (yd > top) wall(sx, top, yd, room, u, d, fa, true, rr, eye);
+                  if (y1 > yd) wall(sx, yd, y1, texs[sd[b]] || room, u, d, cb, true, rr, eye);
+                } else wall(sx, top, y1, room, u, d, fa, true, rr, eye);
+                top = y1;
+              }
+            }
+            a = b;
+          }
+        }
+        // (anything left: nothing out there)
+        for (let y = top; y < bot; y++) { const i = y * AH_W + sx; out[i] = BLACK; zb[i] = 1e9; }
+      }
+      // the sprites, furthest first, each only where it's nearer than what's there
+      const list = [];
+      for (const s of o.sprites) {
+        const ex = s.x - px, ey = s.y - py, dep = ex * ca + ey * sa;
+        if (dep < 0.12) continue;
+        s.dep = dep; s.lat = ex * rx + ey * ry;
+        list.push(s);
+      }
+      list.sort((A, B) => B.dep - A.dep);
+      for (const s of list) {
+        const pic = s.pic, dep = s.dep, sc = AH_F / dep / 64, w = pic.w * sc, h = pic.h * sc;
+        const left = AH_W / 2 + s.lat * AH_F / dep - w / 2, foot = hor + (eye - s.z) * AH_F / dep, head = foot - h;
+        const x0 = Math.max(0, Math.ceil(left - 0.5)), x1 = Math.min(AH_W, Math.ceil(left + w - 0.5));
+        const y0 = Math.max(0, Math.ceil(head - 0.5)), y1 = Math.min(AH_H, Math.ceil(foot - 0.5));
+        if (x0 >= x1 || y0 >= y1) continue;
+        const cell = Math.floor(s.x) + Math.floor(s.y) * W, l = cell >= 0 && cell < W * HH ? li[cell] - (fk[cell] ? flick : 0) : 20;
+        const base = shade(l, dep, lit + (s.bright || 0)) * MAX, pw = pic.w, pp = pic.px;
+        for (let sx = x0; sx < x1; sx++) {
+          const tx = ((sx + 0.5 - left) / sc) | 0;
+          if (tx < 0 || tx >= pw) continue;
+          for (let y = y0; y < y1; y++) {
+            const i = y * AH_W + sx;
+            if (zb[i] <= dep) continue;
+            const v = pp[(((y + 0.5 - head) / sc) | 0) * pw + tx];
+            if (v) out[i] = SH[base + v];
+          }
+        }
+      }
+      // your weapon
+      const wp = o.weapon;
+      if (wp) {
+        const pic = wp.pic, x0 = Math.round(wp.x - pic.w / 2), y0 = Math.round(wp.y - pic.h), base = wp.r * MAX;
+        for (let j = Math.max(0, -y0); j < pic.h && y0 + j < AH_H; j++)
+          for (let i = Math.max(0, -x0); i < pic.w && x0 + i < AH_W; i++) {
+            const v = pic.px[j * pic.w + i];
+            if (v) out[(y0 + j) * AH_W + x0 + i] = SH[base + v];
+          }
+      }
+      c.putImageData(img, 0, 0);
+    }
+    return { cv, draw, SPRITES, get seen() { return seen; } };
+  }
+
+  // the map of what you've seen so far (Map, or the map button), over the 3D view, with you in the middle
+  // and the way you're facing up
+  function ahMap(g, p, seen) {
+    const m = g.map, S = 7, ca = Math.cos(p.ang), sa = Math.sin(p.ang);
+    fine(0, 0, SW, 200, 'rgba(10, 10, 18, 0.9)');
+    if (!seen) return;
+    // (a point on the map to the screen: turned so you face up)
+    const at = (x, y) => { const ex = x - p.x, ey = y - p.y; return [160 + (-ex * sa + ey * ca) * S, 110 - (ex * ca + ey * sa) * S]; };
+    ctx.save();
+    try {
+      ctx.beginPath(); ctx.rect(0, 0, SW, 200); ctx.clip();
+      ctx.lineCap = 'round';
+      const edge = (x0, y0, x1, y1, colour, w) => {
+        const [ax, ay] = at(x0, y0), [bx, by] = at(x1, y1);
+        ctx.strokeStyle = colour; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      };
+      const DOORS = { door: '#c8a060', red: '#ff5040', blue: '#4080ff', yellow: '#ffd040', tag: '#60c060' };
+      for (let y = 0; y < m.h; y++)
+        for (let x = 0; x < m.w; x++) {
+          const i = x + y * m.w;
+          if (!seen[i] || m.solid[i]) continue;
+          const sp = m.spec[i], door = sp && sp.door && sp.door !== 'secret' && !sp.hidden ? DOORS[sp.door] : null;
+          // its four edges: a wall, a step, or where the floor's the same, nothing
+          for (const [nx, ny, x0, y0, x1, y1] of [[x - 1, y, x, y, x, y + 1], [x + 1, y, x + 1, y, x + 1, y + 1], [x, y - 1, x, y, x + 1, y], [x, y + 1, x, y + 1, x + 1, y + 1]]) {
+            const j = nx >= 0 && ny >= 0 && nx < m.w && ny < m.h ? nx + ny * m.w : -1;
+            if (j < 0 || m.solid[j]) {
+              // (a switch or the way out shows green, darker once it's been pressed)
+              const sj = j >= 0 ? m.spec[j] : null, sw = sj && (sj.tag || sj.exit);
+              edge(x0, y0, x1, y1, !sw ? '#e8b048' : m.wall[j] === m.tex.indexOf(sj.on) ? '#2a8040' : '#60e070', 1.5);
+            } else if (door && !(m.spec[j] && m.spec[j].door)) edge(x0, y0, x1, y1, door, 1);
+            else if (Math.abs(m.floor[j] - m.floor[i]) > 0.1 && i < j) edge(x0, y0, x1, y1, '#7a6a50', 0.75);
+          }
+        }
+      // you: an arrow
+      ctx.fillStyle = '#f8f8f8'; ctx.beginPath(); ctx.moveTo(160, 105); ctx.lineTo(164, 115); ctx.lineTo(160, 113); ctx.lineTo(156, 115); ctx.closePath(); ctx.fill();
+    } finally { ctx.restore(); }
+    text(AH.LEVELS[g.level].name, 6, 6, 1, '#f0b030');
+    text('MAP', SW - 24, 6, 1, '#f0b030');
+  }
+
+  const ahTime = (ticks) => { const s = Math.floor(ticks / 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  // Beat the vending machine at the end of the 2nd floor and the pop can hat is yours: the message,
+  // with you in it
+  function popHatTell() {
+    sfx('fanfare');
+    itemOffer(['pophat'], 'You beat the vending machine, and that earns you the pop can hat! A can of its pop on each side, and a straw for each. It\'s with your head things in the character editor.',
+      'You put the pop can hat on and take a long sip. That vending machine finally gave you something for free.');
+  }
+
+  // (first: the level to start on, for testing: see GAME)
+  function AfterHoursGame(first = 0) {
+    const view = ahView(), SPR = view.SPRITES;
+    const you = Art.lookColours(myLook), WEAPONS = AfterArt.weapons(you.s, you.w); // (in your own hands and sleeves)
+    let g, me, state, t, record, dirty, fx, hits, msgs, flash, bob, bobK, turnHeld, bUsed, bWas, digitsWas, lastTurn, help, sens, deadAt, pitch, wasLocked = false;
+    // (the game as it was when you got to this floor, or to a checkpoint on it, to try it again from)
+    let startOfFloor = null, checkpoint = false;
+    // (the A that started you off, still held down, doesn't fire until you let go of it)
+    let fireWait = true;
+    // the pop can hat, once you've earned it: offered when the floor's tally is up, or as you leave
+    let hatDue = false;
+    function hatTell() {
+      if (!hatDue) return;
+      hatDue = false;
+      popHatTell();
+    }
+    // The mouse speed, 1 to 10: how far you turn for each pixel the mouse goes is a step of MOUSE_STEP
+    // (in radians) for each. (Saved under a new name since the steps got smaller, so a speed picked on
+    // the old ones doesn't come back as something else.)
+    const MOUSE_STEP = 0.00014, MOUSE_SPEEDS = 10;
+    sens = Math.min(MOUSE_SPEEDS, +store.get('ah.mousespeed') || 4);
+    // how far up you're looking (radians: less than nothing for down), to as far as PITCH either way
+    const PITCH = Math.atan(150 / AH_F);
+    // a new run, from the first level
+    function fresh() {
+      g = afterhoursNow = AH.create({ seed: (Math.random() * 2 ** 31) | 0, players: [{ name: playerName || 'You' }], level: first });
+      me = g.players[0];
+      state = 'play'; t = 0; record = false; dirty = true;
+      fx = []; hits = {}; msgs = []; flash = 0; bob = 0; bobK = 0; turnHeld = 0; bUsed = false; bWas = false; digitsWas = {}; lastTurn = 0; help = 420; deadAt = 0; pitch = 0;
+      ahMouse.dx = 0; ahMouse.dy = 0; ahMouse.use = 0; ahMouse.wheel = 0;
+      startOfFloor = g.save(); checkpoint = false; fireWait = true;
+    }
+    fresh();
+    const note = (s) => { msgs.push({ s, t: 0 }); if (msgs.length > 3) msgs.shift(); };
+    // on to the next floor, or back to the start of this one: the screen as it is at the start of a floor
+    function onFloor() {
+      me = g.players[0];
+      state = 'play'; t = 0; record = false; dirty = true;
+      fx = []; hits = {}; msgs = []; flash = 0; deadAt = 0; fireWait = true;
+      note(AH.LEVELS[g.level].name);
+    }
+    // a sound from somewhere in the level: quieter the further it is
+    const near = (x, y) => (x === undefined ? 1 : Math.max(0, 1 - Math.hypot(x - me.x, y - me.y) / 22));
+    function sound(name, x, y) { const v = near(x, y); if (v > 0.04) sfx(name, v); }
+    const SIGHT = { bunny: 'squeak', blob: 'gurgle', chair: 'rattle', printer: 'chirp', vending: 'roar' };
+    const PUFFS = { bunny: 'dust', blob: 'goo', chair: 'sparks', printer: 'sparks', vending: 'sparks', tank: 'sparks', spore: 'goo', paper: 'puff', can: 'fizz' };
+    function puff(kind, x, y, z) { fx.push({ x, y, z, frames: SPR[kind].frames, t: 0 }); }
+    function hear(e) {
+      if (e.p !== undefined && e.p !== 0 && e.e !== 'door') return;
+      switch (e.e) {
+        case 'fire': if (e.w === 'stapler') sfx('whiff'); else { sfx(e.w === 'scatter' ? 'scatter' : 'dart', 1); flash = Math.max(flash, 5); } break;
+        case 'raise': sfx('lift', 0.3); break;
+        case 'hit': puff(PUFFS[e.kind] || 'puff', e.x, e.y, e.z); if (e.id) hits[e.id] = 5; sfx('tap'); break;
+        case 'puff': puff('puff', e.x, e.y, e.z); break;
+        case 'staple': puff(PUFFS[e.kind] || 'puff', e.x, e.y, e.z); if (e.id) hits[e.id] = 5; sfx('staple', 1); break;
+        case 'boom': sound('blast', e.x, e.y); flash = Math.max(flash, 10); break;
+        case 'thunk': sfx('bump'); break;
+        case 'pickup': {
+          const I = AH.ITEMS[e.kind];
+          sfx(I.weapon ? 'power' : I.fob ? 'cup' : 'blip', true); note(e.msg);
+          break;
+        }
+        case 'secret': sfx('ding'); note(e.msg); break;
+        // (somewhere to try again from, if you're done for: the game as it is now, this tick over)
+        case 'checkpoint': startOfFloor = g.save(); checkpoint = true; break;
+        case 'say': sfx(e.ding ? 'ding' : e.locked ? 'buzz' : 'select'); note(e.msg); break;
+        case 'mad': sound('roar', e.x, e.y); note(e.msg); break;
+        case 'oof': sfx('oof'); break;
+        case 'door': { const m = g.map, x = e.i % m.w + 0.5, y = Math.floor(e.i / m.w) + 0.5; sound('slide', x, y); break; }
+        case 'switch': sfx('lever', 1); break;
+        case 'exit': sfx('lever', 1); break;
+        case 'land': sfx('thump'); break;
+        case 'hurt': sfx('ouch', 1); break;
+        case 'dead': sfx('drain'); break;
+        case 'sight': sound(SIGHT[e.kind], e.x, e.y); break;
+        case 'attack': if (e.kind === 'printer') sound('chirp', e.x, e.y); break;
+        case 'bite': sound('nip', e.x, e.y); break;
+        case 'throw': sound(e.kind === 'paper' ? 'feed' : e.kind === 'can' ? 'clunk' : 'spit', e.x, e.y); break;
+        case 'charge': sound('roll', e.x, e.y); break;
+        case 'smack': sound('nip', e.x, e.y); sfx('thump'); break;
+        case 'bonk': if (e.kind === 'vending') sfx('crash', near(e.x, e.y)); else if (near(e.x, e.y) > 0.3) sfx('clunk', near(e.x, e.y)); break;
+        case 'pain': sound(e.kind === 'vending' ? 'clunk' : SIGHT[e.kind], e.x, e.y); break;
+        case 'kill':
+          if (e.kind === 'blob') sfx('splat'); else if (e.kind === 'bunny') sfx('pop');
+          else if (e.kind === 'vending') {
+            sound('blast', e.x, e.y); flash = Math.max(flash, 10);
+            if (itemEarned(playerName || 'New Hire', 'pophat')) { hatDue = true; note('POP CAN HAT EARNED!'); }
+          } else sfx('crash', near(e.x, e.y));
+          break;
+        case 'splat': puff(PUFFS[e.kind], e.x, e.y, e.z); if (near(e.x, e.y) > 0.3) sfx('splat'); break;
+      }
+    }
+    // what you're doing with the keys, the mouse, a controller or the stick on the screen, this tick
+    function input() {
+      const kd = keysDown, pad = ahPad();
+      let move = 0, strafe = 0, turn = 0, cycle = 0, weapon = 0, use = false;
+      // (A and D step aside on a keyboard; the arrows, a D-pad or the stick pushed over turn you,
+      // unless B is held, when they step aside too)
+      const keyL = kd.has('KeyA'), keyR = kd.has('KeyD'), keyUp = kd.has('KeyW') || kd.has('ArrowUp') || kd.has('KeyS') || kd.has('ArrowDown');
+      const touchy = stick.x || stick.y, ctl = !touchy && (ctlStick.x || ctlStick.y);
+      if (touchy) {
+        move = -stick.y;
+        if (held.b) { strafe = stick.x; if (Math.abs(stick.x) > 0.3) bUsed = true; } else turn = stick.x * Math.abs(stick.x) * 0.075;
+      } else if (ctl) {
+        move = -ctlStick.y; strafe = ctlStick.x;
+      } else {
+        move = (held.up ? 1 : 0) - (held.down ? 1 : 0);
+        strafe = (keyR ? 1 : 0) - (keyL ? 1 : 0);
+        const tl = held.left && !keyL, tr = held.right && !keyR, td = (tr ? 1 : 0) - (tl ? 1 : 0);
+        if (held.b && td) { strafe += td; bUsed = true; }
+        else if (td) { turnHeld++; turn = td * (turnHeld < 8 ? 0.035 : 0.07); } else turnHeld = 0;
+      }
+      turn += pad.turn * 0.07;
+      // the mouse
+      const want = ahMouse.dx * MOUSE_STEP * sens + lastTurn;
+      ahMouse.dx = 0;
+      // and looking up and down, with the mouse or a controller's right stick (only for what you see: a
+      // shot still finds what's in line with you, up or down)
+      pitch = Math.max(-PITCH, Math.min(PITCH, pitch - ahMouse.dy * MOUSE_STEP * sens - pad.look * 0.02));
+      ahMouse.dy = 0;
+      const MAXT = 0.4;
+      turn += Math.max(-MAXT, Math.min(MAXT, want));
+      lastTurn = want - Math.max(-MAXT, Math.min(MAXT, want)); // (anything over the most a tick turns, next tick)
+      turn = Math.max(-MAXT, Math.min(MAXT, turn));
+      // B on its own, let go of, opens a door or presses a switch (as E does, and the right button); held
+      // with up or down (not the keyboard's), it changes weapons
+      if (held.b && !keyUp && (pressed.has('up') || pressed.has('down'))) { cycle = pressed.has('up') ? -1 : 1; bUsed = true; }
+      if (held.b && !bWas) bUsed = false;
+      if (!held.b && bWas && !bUsed) use = true;
+      bWas = held.b;
+      if (pressed.has('a') && kd.has('KeyE') && !kd.has('Space') && !kd.has('KeyJ')) use = true;
+      if (ahMouse.use) { use = true; ahMouse.use = 0; }
+      // weapons: 1 to 3, Q for the next, the wheel, or a controller's bumpers
+      for (const [code, w] of [['Digit1', 1], ['Digit2', 2], ['Digit3', 3], ['Numpad1', 1], ['Numpad2', 2], ['Numpad3', 3]]) {
+        if (kd.has(code) && !digitsWas[code]) weapon = w;
+        digitsWas[code] = kd.has(code);
+      }
+      if (kd.has('KeyQ') && !digitsWas.KeyQ) cycle = 1;
+      digitsWas.KeyQ = kd.has('KeyQ');
+      if (pad.prev && !digitsWas.prev) cycle = -1;
+      if (pad.next && !digitsWas.next) cycle = 1;
+      digitsWas.prev = pad.prev; digitsWas.next = pad.next;
+      if (ahMouse.wheel) { cycle = Math.sign(ahMouse.wheel); ahMouse.wheel = 0; }
+      // (E is A everywhere else, so here it's only fire along with Space or J)
+      if (!held.a) fireWait = false;
+      const fire = (held.a && !fireWait && !(kd.has('KeyE') && !kd.has('Space') && !kd.has('KeyJ'))) || ahMouse.fire || pad.fire;
+      return { move: Math.max(-1, Math.min(1, move)), strafe: Math.max(-1, Math.min(1, strafe)), turn, fire, use, weapon, cycle };
+    }
+    // the run's over, on a level or for good: what it scored goes up on the board
+    function finish() {
+      record = saveBest('afterhours', g.score());
+      ahUnlock();
+    }
+    const leave = () => { ahUnlock(); remove(self); afterhoursNow = ahLayer = null; hatTell(); };
+    function menu(paused, at = 0) {
+      sfx('menu'); ahUnlock(); wasLocked = false;
+      const opts = paused ? ['KEEP PLAYING', 'MOUSE SPEED ' + sens, 'START AGAIN', 'LEAVE'] : ['PLAY AGAIN', 'LEAVE'];
+      const w = Math.max(...opts.map((o) => o.length), paused ? 'MOUSE SPEED 10'.length : 0) * 6 + 22; // (as wide whatever the speed)
+      ui.push(Choice(opts, (SW - w) >> 1, 70, (i) => {
+        if (opts[i] === 'START AGAIN' || opts[i] === 'PLAY AGAIN') fresh();
+        else if (opts[i] === 'LEAVE') leave();
+        else if (i === 1 && paused) { sens = sens % MOUSE_SPEEDS + 1; store.set('ah.mousespeed', sens); menu(true, 1); }
+      }, { startCloses: paused, start: at }));
+    }
+    // what's standing about, lying around, after you and flying, for the 3D view
+    function sprites() {
+      const list = [];
+      const add = (x, y, z, pic, bright) => list.push({ x, y, z, pic, bright });
+      for (const d of g.decor) {
+        const S = SPR[d.kind];
+        if (Array.isArray(S)) add(d.x, d.y, d.z, S[0]);
+        else {
+          const D = AH.DECOR[d.kind];
+          const pic = d.st === 'boom' ? S.boom[Math.min(S.boom.length - 1, Math.floor(d.t / (D.boomT / S.boom.length)))]
+            : (S[d.st] || S.ok)[0];
+          add(d.x, d.y, d.z, pic, d.st === 'boom' ? 18 : d.st === 'fuse' ? 10 : hits[d.id] ? 12 : 0);
+        }
+      }
+      for (const it of g.items) if (!it.taken) add(it.x, it.y, it.z, SPR[it.kind][0]);
+      for (const mo of g.mons) {
+        // (a monster that's gone mad has its own pictures)
+        const K = AH.KINDS[mo.kind], S = K.mad && mo.hp <= K.hp * K.mad && SPR[mo.kind].mad || SPR[mo.kind];
+        let pic;
+        if (mo.st === 'dead') pic = S.dead[0];
+        else if (mo.st === 'die') pic = S.die[Math.min(S.die.length - 1, Math.floor(mo.t / (K.dieT / S.die.length)))];
+        else if (mo.st === 'pain') pic = S.pain[0];
+        else if (mo.st === 'dazed') pic = (S.dazed || S.pain)[0];
+        else if (mo.st === 'windup') pic = (S.windup || S.attack)[0];
+        else if (mo.st === 'charge') pic = (S.charge || S.attack)[0];
+        else if (mo.st === 'bite' || mo.st === 'aim') pic = S.attack[mo.kind === 'printer' ? (mo.t >> 3) & 1 : 0];
+        else pic = S.walk[mo.st === 'idle' ? 0 : (Math.floor(mo.walk * 5) & 1) % S.walk.length];
+        add(mo.x, mo.y, mo.z, pic, hits[mo.id] ? 10 : 0);
+      }
+      for (const s of g.shots) { const f = SPR[s.kind].fly[(g.t >> 2) & 1]; add(s.x, s.y, s.z - f.h / 128, f); }
+      for (const e of fx) { const f = e.frames[Math.min(e.frames.length - 1, e.t >> 2)]; add(e.x, e.y, e.z - f.h / 128, f); }
+      return list;
+    }
+    // your weapon: which picture, and where (bobbing as you walk, down while you change)
+    function weapon() {
+      const W = AH.WEAPONS[me.weapon], frames = WEAPONS[W.id === 'scatter' ? 'scatter' : W.id === 'pistol' ? 'pistol' : 'stapler'];
+      const since = g.t - me.shot;
+      let f = 0;
+      if (W.id === 'stapler') f = since < 6 ? 1 : since < 12 ? 2 : since < 18 ? 1 : 0;
+      else if (W.id === 'pistol') f = since < 4 ? 1 : since < 10 ? 2 : 0;
+      else f = since < 5 ? 1 : since < 16 ? 0 : since < 30 ? 2 : since < 42 ? 3 : 0;
+      const down = me.wst === 'lower' ? (AH.RAISE - me.wt) / AH.RAISE : me.wst === 'raise' ? me.wt / AH.RAISE : 0;
+      const cell = Math.floor(me.x) + Math.floor(me.y) * g.map.w, l = g.map.light[cell] || 20;
+      const r = Math.max(0, Math.min(31, 31 - l - 4 - (flash ? 6 : 0)));
+      return { pic: frames[f], x: AH_W / 2 + Math.cos(bob) * 10 * bobK + (W.id === 'scatter' ? 0 : 40), y: AH_H + 4 + Math.abs(Math.sin(bob)) * 10 * bobK + down * 140 + (me.dead ? 200 : 0), r };
+    }
+    // the status bar along the bottom
+    const faces = {};
+    function face(dir) {
+      if (!faces[dir]) {
+        const px = Art.lookPixels(wornLook(myLook), dir === 'right' ? 'left' : dir, 0), cv = document.createElement('canvas');
+        cv.width = 32; cv.height = 32; cv.hi = 2;
+        const c = cv.getContext('2d'), im = c.createImageData(32, 32), o32 = new Uint32Array(im.data.buffer);
+        for (let i = 0; i < 1024; i++) o32[dir === 'right' ? (i & ~31) + 31 - (i & 31) : i] = px[i];
+        c.putImageData(im, 0, 0);
+        faces[dir] = cv;
+      }
+      return faces[dir];
+    }
+    function bar() {
+      const Y = 200, AMBER = '#ffb030', LOW = '#ff5040', DIM = '#6a6a78';
+      fine(0, Y, SW, 40, '#30303c'); fine(0, Y, SW, 1, '#5a5a6a'); fine(0, Y + 1, SW, 0.5, '#101016');
+      const panel = (x, w, label) => { roundBox(x, Y + 3, w, 35, 2.5, '#1c1c26'); if (label) text(label, x + ((w - label.length * 6) >> 1), Y + 29, 1, '#9a9aa8'); };
+      const big = (s, x, c) => { text(s, x + 1, Y + 8, 2, '#000000'); text(s, x, Y + 7, 2, c); };
+      const W = AH.WEAPONS[me.weapon], ammo = W.ammo ? me.ammo[W.ammo] : null;
+      panel(2, 50, 'AMMO'); big(ammo === null ? '--' : String(ammo), 27 - (ammo === null ? 2 : String(ammo).length) * 6, ammo !== null && ammo < 10 ? LOW : AMBER);
+      panel(54, 58, 'HEALTH'); const hp = Math.max(0, me.hp) + '%'; big(hp, 83 - hp.length * 6, me.hp < 25 ? LOW : AMBER);
+      panel(114, 34, 'ARMS');
+      for (let w = 0; w < 3; w++) {
+        const x = 119 + w * 9, now = me.weapon === w, has = me.owned[w];
+        if (now) roundBox(x - 2, Y + 7, 9, 12, 1.5, '#3c3c50');
+        text(String(w + 1), x, Y + 9, 1, now ? AMBER : has ? '#e8e8f0' : DIM);
+      }
+      // you: looking the way a hit came from
+      panel(150, 32, '');
+      let dir = 'down';
+      if (me.pain > 20) { const rel = Math.atan2(Math.sin(me.hurtFrom - me.ang), Math.cos(me.hurtFrom - me.ang)); dir = rel > 0.5 ? 'right' : rel < -0.5 ? 'left' : 'down'; }
+      ctx.drawImage(face(dir), 3, 0, 10, 11, 151, Y + 4, 30, 33);
+      if (me.dead || me.pain > 20) fine(151, Y + 4, 30, 33, me.dead ? 'rgba(160, 0, 0, 0.45)' : 'rgba(255, 60, 40, 0.25)');
+      panel(184, 58, 'ARMOUR'); const ar = me.armour + '%'; big(ar, 213 - ar.length * 6, AMBER);
+      // the security fobs you have
+      panel(244, 12, '');
+      [['red', '#ff4030'], ['blue', '#4080ff'], ['yellow', '#ffd040']].forEach(([k, c], i) => {
+        const y = Y + 7 + i * 10;
+        roundBox(247, y, 6, 8, 1, me.fobs[k] ? c : '#2a2a36');
+        if (me.fobs[k]) fine(248, y + 1, 1, 3, '#ffffff');
+      });
+      // darts and slugs, how many of the most you can carry
+      panel(258, 60, '');
+      [['darts', 'pistol'], ['slugs', 'scatter']].forEach(([k, w], i) => {
+        const y = Y + 9 + i * 14, on = W.ammo === k;
+        if (k === 'darts') { fine(263, y + 1, 2, 5, '#3070e0'); fine(263, y, 2, 2, '#f08020'); fine(266, y + 1, 2, 5, '#3070e0'); fine(266, y, 2, 2, '#f08020'); }
+        else { fine(263, y, 3, 6, '#f0c020'); fine(263, y, 3, 2, '#f08020'); fine(267, y, 3, 6, '#f0c020'); fine(267, y, 3, 2, '#f08020'); }
+        text(me.ammo[k] + '/' + AH.AMMO_MAX[k], 273, y, 1, on ? AMBER : '#c8ccd8');
+      });
+    }
+    const self = {
+      music: 'afterhours', doing: 'afterhours', escStart: true, stick: true,
+      // (whether the mouse is yours just now: the game on top, being played)
+      get playing() { return state === 'play' && top() === self && me && !me.dead; },
+      // (on the screens between levels and at the end, and when you're done for, a click goes on, like A)
+      point(x, y, button) { return state === 'play' && !me.dead ? null : button; },
+      update() {
+        t++;
+        if (help > 0) help--;
+        for (const s of msgs) s.t++;
+        msgs = msgs.filter((s) => s.t < 240);
+        // (the pointer let go of, by Esc or anything else, while you were playing: that pauses)
+        const locked = ahLocked();
+        if (wasLocked && !locked && state === 'play' && !me.dead) { menu(true); return; }
+        wasLocked = locked;
+        if (state === 'tally') {
+          // (the pop can hat, once the tally's all up, or as you go on, if that's sooner)
+          if (hatDue && (t === 90 || (t > 40 && (pressed.has('a') || pressed.has('start'))))) { hatTell(); return; }
+          if (t > 40 && (pressed.has('a') || pressed.has('start'))) {
+            if (g.next()) { startOfFloor = g.save(); checkpoint = false; onFloor(); }
+            else { state = 'over'; t = 0; finish(); sfx(record ? 'fanfare' : 'menu'); }
+          }
+          return;
+        }
+        if (state === 'over') { if (t > 30 && (pressed.has('a') || pressed.has('start'))) menu(false); return; }
+        if (pressed.has('start')) { menu(true); return; }
+        if (pressed.has('map')) { self.map = !self.map; sfx('select'); }
+        if (me.dead) {
+          // done for: A starts this floor again, or from its checkpoint if you got that far, with what you
+          // had when you got there, once it's sunk in (the first floor afresh)
+          if (!deadAt) { deadAt = t; finish(); }
+          if (t - deadAt > 60 && pressed.has('a')) { if (g.level > first || checkpoint) { g.load(startOfFloor); onFloor(); } else fresh(); }
+          return;
+        }
+        const inp = input();
+        g.step([inp]);
+        g.events.forEach(hear);
+        if (AH.WEAPONS[me.weapon].id === 'scatter' && g.t - me.shot === 16) sfx('pump', 1);
+        dirty = true;
+        if (flash) flash--;
+        for (const id in hits) if (--hits[id] <= 0) delete hits[id];
+        for (const e of fx) e.t++;
+        fx = fx.filter((e) => e.t < e.frames.length * 4);
+        // (your weapon bobs as you walk)
+        const sp = Math.hypot(me.vx, me.vy) / 0.1;
+        bobK += (Math.min(1, sp) - bobK) * 0.15; bob += sp * 0.14;
+        if (g.phase === 'done') { state = 'tally'; t = 0; ahUnlock(); }
+      },
+      draw() {
+        const flick = (g.t >> 2) % 13 < 2 ? 8 : (g.t * 7) % 23 === 0 ? 4 : 0;
+        if (dirty) {
+          view.draw(g, me, { light: flash ? 6 : 0, flicker: flick, look: AH_F * Math.tan(pitch), sprites: sprites(), weapon: state === 'play' && !self.map ? weapon() : null });
+          dirty = false;
+        }
+        ctx.drawImage(view.cv, 0, 0);
+        // hurt, and picking something up: the screen goes red, or gold, for a moment
+        if (me.pain) fine(0, 0, SW, 200, 'rgba(255, 30, 20, ' + Math.min(0.45, me.pain * 0.012) + ')');
+        if (me.bonus) fine(0, 0, SW, 200, 'rgba(255, 210, 80, ' + me.bonus * 0.015 + ')');
+        if (self.map) ahMap(g, me, view.seen);
+        else if (state === 'play' && !me.dead) {
+          fine(158.5, 99.5, 3, 1, 'rgba(0, 0, 0, 0.45)'); fine(159.5, 98.5, 1, 3, 'rgba(0, 0, 0, 0.45)');
+          fine(159.5, 99.5, 1, 1, 'rgba(255, 255, 255, 0.85)');
+        }
+        // what you picked up, or found, or were told
+        msgs.forEach((s, i) => { text(s.s, 5, 5 + i * 10, 1, '#000000'); text(s.s, 4, 4 + i * 10, 1, '#f8e8b0'); });
+        // how to play, for a while at the start
+        if (help > 0 && state === 'play' && !self.map && !me.dead && top() === self) {
+          const lines = buttonHints()
+            ? ['Stick: move and turn   A: fire   B: open doors', 'Hold B: step aside   B + Up, Down: weapons']
+            : ['W, S: move   A, D: step aside   Arrows: turn', 'Space: fire   E: open doors   1, 2, 3: weapons', 'Click for the mouse: move it to turn, click to fire'];
+          const y0 = 194 - lines.length * 10;
+          fine(0, y0 - 3, SW, lines.length * 10 + 4, 'rgba(10, 10, 18, ' + Math.min(0.75, help / 60) + ')');
+          if (help > 20) lines.forEach((s, i) => text(s, (SW - s.length * 6) >> 1, y0 + i * 10, 1, '#f8e8b0'));
+        } else if (state === 'play' && !me.dead && !ahLocked() && !buttonHints() && top() === self && (t >> 5) & 1 && t < 600) {
+          text('Click to use the mouse', (SW - 22 * 6) >> 1, 186, 1, 'rgba(248, 232, 176, 0.8)');
+        }
+        // a boss that's after you: its name, and how much it has left
+        const boss = state === 'play' && !self.map && g.mons.find((mo) => AH.KINDS[mo.kind].boss && mo.st !== 'idle' && mo.st !== 'dead');
+        if (boss) {
+          const K = AH.KINDS[boss.kind], name = 'THE ' + K.name.toUpperCase(), bw = 180, bx = (SW - bw) >> 1;
+          roundBox(bx - 5, 177, bw + 10, 20, 2.5, 'rgba(10, 10, 18, 0.7)');
+          text(name, (SW - name.length * 6) >> 1, 180, 1, '#f8e8b0');
+          fine(bx, 190, bw, 4, '#3a1414');
+          fine(bx, 190, bw * Math.max(0, boss.hp) / K.hp, 4, K.mad && boss.hp <= K.hp * K.mad ? '#ff5040' : '#f0b030');
+        }
+        bar();
+        if (me.dead) {
+          fine(0, 0, SW, 200, 'rgba(120, 0, 0, 0.35)');
+          const s1 = 'YOU\'RE DONE FOR', s2 = g.score() + ' points' + (record ? ', a new record!' : '');
+          text(s1, (SW - s1.length * 12) >> 1, 70, 2, '#000000'); text(s1, ((SW - s1.length * 12) >> 1) - 1, 69, 2, '#ffd0c0');
+          text(s2, (SW - s2.length * 6) >> 1, 96, 1, '#ffd0c0');
+          if (deadAt && t - deadAt > 60 && (tick >> 4) & 1) ctext(buttonHints() ? 'A: try again   START: menu' : 'Space: try again   Enter: menu', 120, '#ffd0c0');
+        }
+        if (state === 'tally' || state === 'over') {
+          box(40, 20, 240, 172);
+          const L = AH.LEVELS[g.level], s = g.stats, b = g.bonus || {}, pct = (a, n) => (n ? Math.floor(a * 100 / n) : 100) + '%';
+          const c2 = (str, y, c) => text(str, (SW - str.length * 6) >> 1, y, 1, c);
+          c2(L.name + ' DONE', 30);
+          const rows = [['KILLS', pct(s.kills, s.ofKills)], ['ITEMS', pct(s.items, s.ofItems)], ['SECRETS', pct(s.secrets, s.ofSecrets)], ['TIME', ahTime(g.t)], ['PAR', ahTime(L.par * 60)],
+            ['TIME BONUS', b.time || 0], ['HEALTH BONUS', b.health || 0], ['EVERY MONSTER', b.kills || 0], ['EVERY ITEM', b.items || 0], ['EVERY SECRET', b.secrets || 0]];
+          const shown = state === 'over' ? rows.length : Math.min(rows.length, Math.floor(t / 8));
+          rows.slice(0, shown).forEach(([k, v], i) => { text(k, 64, 46 + i * 10, 1, col.mid); text(String(v), 256 - String(v).length * 6, 46 + i * 10, 1); });
+          if (shown === rows.length) c2('SCORE ' + g.score(), 152);
+          if (state === 'over') {
+            c2(L.next ? L.next + ' is still being built.' : 'You made it out! Same time tomorrow?', 166, col.mid);
+            c2(record ? 'A new record!' : 'Best ' + getBest('afterhours'), 176, col.mid);
+          } else if (t > 40 && (tick >> 4) & 1) c2(buttonHints() ? 'A: go on' : 'Space: go on', 170);
+        }
+      },
+    };
+    ahLayer = self;
+    return self;
+  }
+
   // ---------- player / world ----------
   const S0 = MAPS.start;
   // free, fx, fy, vx, vy, face, dist, stride, glide: going any way (see updatePlayer; free
@@ -26199,6 +26881,8 @@
         : ['Another arcade cabinet: HAAKON BRAWL. A line of coworkers is waiting to take you on.', 'FIGHT', () => BrawlGame()],
       // Haakon Pinball
       '{': ['A pinball machine: HAAKON PINBALL. Work your way up from co-op student to president, one job at a time.', 'PLAY', PinballGame],
+      // Haakon After Hours, on the games console in front of the boardroom's TV
+      '?': ['A games console on a cart, wired up to the TV. The game in it is HAAKON AFTER HOURS: you stayed late, and the office came to life.', 'PLAY', AfterHoursGame],
     };
     // the boardroom's everyday games are off while the Halloween party is on
     if (GAMES[t] && hw.state === 'party' && P.floor === hw.floor && roomAt(P.floor, tx, ty) === hw.room) {
@@ -28509,9 +29193,9 @@
       const who = playerName || store.get('name') || '';
       if (who) fameAll(who).then((boards) => { if (boards) awaySeen(who, boards); }, () => {});
     }
-    // &unlock=santa,candycane,lights,ghostmask,ribbon,cup,champion,slippers,lair,lairpiece brings up the message you get when
+    // &unlock=santa,candycane,lights,ghostmask,ribbon,cup,champion,slippers,pophat,lair,lairpiece brings up the message you get when
     // each of those becomes yours, for this visit only
-    const unlocks = { santa: santaTell, candycane: elfTell, lights: presentTell, ghostmask: questTold('ghostmask'), ribbon: questTold('ribbon'), cup: () => cupPrize('You won the Christmas Cup!'), champion: champSay, slippers: playedSay,
+    const unlocks = { santa: santaTell, candycane: elfTell, lights: presentTell, ghostmask: questTold('ghostmask'), ribbon: questTold('ribbon'), cup: () => cupPrize('You won the Christmas Cup!'), champion: champSay, slippers: playedSay, pophat: popHatTell,
       // (stepping into your Secret Lair the first time, with three pieces you've earned, and one piece on its own)
       lair: () => lairWelcome(['mug', 'lucky7', 'helmet'].map((id) => LAIR_BY_ID[id])),
       lairpiece: () => { lairDue.add('chessking'); lairTell(); } };
@@ -28554,7 +29238,7 @@
       pokertable: () => PokerApp(null, true), pokerlive: LivePoker, bjtable: () => BlackjackApp(null, true),
       hockey: () => HockeyGame(gateKeeper || npcs.find((n) => !n.ghost && !n.extra)), hockey1: () => LiveHockey(2), hockey2: () => LiveHockey(4), hockey3: () => LiveHockey(6), signhockey: () => SignUp('hockey'), signpoker: () => SignUp('poker'),
       race: () => RaceGame(q.has('track') ? +q.get('track') : undefined, q.has('car') ? +q.get('car') : undefined, q.has('auto')), racelive: () => LiveRace(null, false, +q.get('track') || 0), signrace: () => SignUp('race'),
-      brawl: () => BrawlGame(q.has('round') ? +q.get('round') : undefined), brawllive: () => LiveBrawl(null, false, +q.get('stage') || 0), signbrawl: () => SignUp('brawl'), pinball: PinballGame,
+      brawl: () => BrawlGame(q.has('round') ? +q.get('round') : undefined), brawllive: () => LiveBrawl(null, false, +q.get('stage') || 0), signbrawl: () => SignUp('brawl'), pinball: PinballGame, afterhours: () => AfterHoursGame(Math.max(0, (+q.get('level') || 1) - 1)),
       chess: () => ChessGame(null, null, q.get('fen')), checkers: () => CheckersGame(null, null, q.get('fen')),
       deck: () => DeckApp(),
       cards: () => CardsGame(null, { deck: q.get('deck'), foe: q.get('foe'), level: +q.get('level') || 0, seed: +q.get('seed') || 0, first: q.has('first') ? +q.get('first') : undefined }),
@@ -28684,5 +29368,5 @@
   requestAnimationFrame(frame);
 
   // Expose a little state for debugging in the console.
-  window.GAME = { P, MAPS, warpTo, npcs, critters, questNote, stapler, mp, press, release, get quest() { return quest; }, get hockey() { return hockey; }, get brawl() { return brawlNow; }, get cookies() { return cookieNow; }, get pinball() { return pinballNow; }, get ski() { return skiNow; }, get cards() { return cardsNow; }, get playtime() { return { unsent: playUnsent(), since: playSince, part: playPart }; }, get open() { return ui.length; }, talkTo, cardEarned, cardDeck, cardWhere, get myCards() { return [...cardsMine()]; }, get lair() { return lairText(lair); } };
+  window.GAME = { P, MAPS, warpTo, npcs, critters, questNote, stapler, mp, press, release, get quest() { return quest; }, get hockey() { return hockey; }, get brawl() { return brawlNow; }, get cookies() { return cookieNow; }, get pinball() { return pinballNow; }, get afterhours() { return afterhoursNow; }, get ski() { return skiNow; }, get cards() { return cardsNow; }, get playtime() { return { unsent: playUnsent(), since: playSince, part: playPart }; }, get open() { return ui.length; }, talkTo, cardEarned, cardDeck, cardWhere, get myCards() { return [...cardsMine()]; }, get lair() { return lairText(lair); } };
 })();

@@ -36,6 +36,7 @@ Map glyphs
              6 the Haakon Grand Prix racing cabinet (two tiles tall)
              } the Haakon Brawl fighting game's cabinet (two tiles tall)
              { the Haakon Pinball machine (two tiles tall)
+             ? the games console with Haakon After Hours on it, in front of the boardroom's TV
   walkable:  j computer parts scattered on the floor
 
 The parking lot (behind the fitness room) is a fifth map, only open for Christmas
@@ -256,6 +257,7 @@ for x in range(42, 60):
 for x in range(54, 61):
     f1.put(x, 15, 'LFLaFLF'[x - 54])
 f1.fill(60, 6, 60, 13, 'V')
+f1.put(59, 9, '?')  # the games console, in front of the TV (Haakon After Hours)
 
 # --- offices east of boardroom ---
 f1.vline(67, 3, 8); f1.vline(73, 3, 26)

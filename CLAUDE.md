@@ -18,6 +18,7 @@ changing, and update it in the same change.
 | `js/cookies.js` | Jenn's Cookie Showdown's rules (the cookie eating contest), with no drawing or keys. Only played against the computer so far |
 | `js/pinball.js` | Haakon Pinball's table and rules, with no drawing or keys. Only played on your own so far |
 | `js/ski.js` | Sales Ski Trip's rules (the skiing game on every office computer, with the abominable snowman), with no drawing or keys. Only played on your own so far |
+| `js/afterhours.js`, `js/afterart.js` | Haakon After Hours (the first-person shooter on the games console in Boardroom 114): its rules, with no drawing or keys, and its pictures. Only played on your own so far |
 | `server/` | The game server (Node + `ws`): who's here, messages, `games/` (two-player matches), `tables/` (anyone can join) |
 | `tools/` | Map builder, checks, screenshots, backups, and `test.html`, the page for testing |
 
@@ -82,7 +83,8 @@ in a browser (see "Testing in a browser").
   points, onto the stairs and out of the doors too, right click is B), and every menu and screen outside the mini-games (`point` on a
   layer, or `MODE_MOUSE`: see "the mouse" in `js/game.js`). Mini-games keep to the keys, their own
   menus too, except Morale Madness, the office computers' desktop and SDG, chess and checkers
-  (`tableGame`), and poker (`PokerApp`, `LivePoker`), which the user asked for. Don't add the mouse to
+  (`tableGame`), poker (`PokerApp`, `LivePoker`), and Haakon After Hours (`AfterHoursGame`, where it
+  takes the pointer to turn you, look up and down and fire), which the user asked for. Don't add the mouse to
   another mini-game unless asked: the user took it out of Humbug Sweeper as unfair, since it's a race
   on a leaderboard and phone players only have a D-pad. The user has turned down camera rotation. A
   new menu or screen outside a mini-game needs a `point` (see `anyClick` for one that just waits for
@@ -161,7 +163,7 @@ keep their own copy of the rules, which has to be kept in step by hand. Don't co
   and from Node 22 or newer connect a `WebSocket` to `ws://127.0.0.1:PORT/session`. That's WebDriver
   BiDi: `session.new`, `script.addPreloadScript`, `browsingContext.create`, `.navigate` and
   `.captureScreenshot`, `script.evaluate`. In the page, `window.GAME` has `press`, `release`, `warpTo`,
-  `P`, `mp`, `hockey`, `brawl` (the fight on the screen), `cookies` (the cookie contest), `pinball` (the pinball game) and `ski` (the run down the hill), and `problemWhere()` says what's open.
+  `P`, `mp`, `hockey`, `brawl` (the fight on the screen), `cookies` (the cookie contest), `pinball` (the pinball game), `ski` (the run down the hill) and `afterhours` (the shooter's rules), and `problemWhere()` says what's open.
 - **Random input for every game:** in a preload script, replace `requestAnimationFrame` and
   `performance.now` with a fake clock running 100 ms a frame, and press random keys through
   `GAME.press` and `GAME.release`. 1800 frames a game takes about 2 minutes for all of them. Count

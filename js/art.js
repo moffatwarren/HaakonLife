@@ -114,6 +114,9 @@ window.Art = (function () {
     // for a name that's made it far enough down the hill in one run of Sales Ski Trip (see SkiGame in
     // js/game.js)
     { name: 'Ski goggles', hd: 'goggles', item: 'goggles' },
+    // for beating the vending machine at the end of the 2nd floor in Haakon After Hours (see
+    // AfterHoursGame in js/game.js)
+    { name: 'Pop can hat', hd: 'pophat', item: 'pophat' },
   ];
   // where the crown, the Santa hat, the humbug antlers and the masks are in HATS
   const CROWN = HATS.findIndex((h) => h.hd === 'crown'), SANTA = HATS.findIndex((h) => h.hd === 'santa'), ANTLERS = HATS.findIndex((h) => h.hd === 'antlers');
@@ -1461,6 +1464,70 @@ window.Art = (function () {
         '.....kIrrrrrrGkkkkkkkkkkk.......',
         '.....kGGGGGGGk..................',
         '.....kkkkkkkkk..................',
+      ],
+    },
+    // the pop can hat, for beating the vending machine in Haakon After Hours (see AfterHoursGame in
+    // js/game.js): a white helmet with one of its red cans of pop upside down in a holder on each side,
+    // and a striped straw from each one round to your mouth
+    pophat: {
+      down: [
+        '___________kkkkkkkkkk___________',
+        '_________kkkkWWWWWGkkkk_________',
+        '________kkkWWWWWWWWWGkkk________',
+        '_______kkWIIIIIWWWWWWWGkk_______',
+        '_kkkkk_kkWIIIIIWWWWWWWGkk_kkkkk_',
+        'kkGGgkkkWWIIIIIWWWWWWWWGkkkgGGkk',
+        'kkRrXkkWWWWWWWWWWWWWWWWGGkkXrRkk',
+        'kkRrXkkWWWWWWWWWWWWWWWWWGkkXrRkk',
+        'kkIIGkkWWWWWWWWWWWWWWWWWWkkGIIkk',
+        'kkRrXkkWWWWWWWWWWWWWWWWWWkkXrRkk',
+        'kkRrXkkggggggggggggggggggkkXrRkk',
+        'kkGggkk..................kkggGkk',
+        '.kkkkk......k.......k.....kkkkk',
+        '..kIk......................kIk',
+        '..kIk......................kIk',
+        '..kRkkk..................kkkRk',
+        '...kRIIRRIIRRII..IIRRIIRRIIRk',
+        '....kkk..................kkk',
+      ],
+      up: [
+        '___________kkkkkkkkkk___________',
+        '_________kkkkWWWWWGkkkk_________',
+        '________kkkWWWWWWWWWGkkk________',
+        '_______kkWIIIIIWWWWWWWGkk_______',
+        '_kkkkk_kkWIIIIIWWWWWWWGkk_kkkkk_',
+        'kkGGgkkkWWIIIIIWWWWWWWWGkkkgGGkk',
+        'kkRrXkkWWWWWWWWWWWWWWWWGGkkXrRkk',
+        'kkRrXkkWWWWWWWWWWWWWWWWWGkkXrRkk',
+        'kkIIGkkWWWWWWWWWWWWWWWWWWkkGIIkk',
+        'kkRrXkkWWWWWWWWWWWWWWWWWWkkXrRkk',
+        'kkRrXkkggggggggggggggggggkkXrRkk',
+        'kkGggkk..................kkggGkk',
+        '.kkkkk....................kkkkk',
+        '..kIk......................kIk',
+        '..kIk......................kIk',
+        '..kRkkk..................kkkRk',
+        '...kRIIk................kIIRk',
+        '....kkk..................kkk',
+      ],
+      left: [
+        '___________kkkkkkkkkk___________',
+        '_________kkkkWWWWWGkkkk_________',
+        '________kkkWWWWWWWWWGkkk________',
+        '_______kkWIIIIIkkkkkWWGkk_______',
+        '_______kkWIIIIkkGGgkkWGkk_______',
+        '______kkWWIIIIkkRrXkkWWGkk______',
+        '_____kkWWWWWWWkkRrXkkWWGGkk_____',
+        '.....kkWWWWWWWkkIIGkkWWWGkk',
+        '....kkWWWWWWWWkkRrXkkWWWWWkk',
+        '...kkWWWWWWWWWkkRrXkkWWWWWWkk',
+        '....kkkgggggggkkGggkkggggkkk',
+        '.....kkk.......kkkkk....kkk',
+        '.......k...k.....Ik.k...k',
+        '...............RI',
+        '.............IR',
+        '...........RI',
+        '...........R',
       ],
     },
   };
@@ -4841,6 +4908,41 @@ window.Art = (function () {
       '',
       '',
     ],
+    // the games console on its cart in front of the boardroom's TV, with HAAKON AFTER HOURS in it: the
+    // console on the top shelf with its lights on, and the controller hanging off by its lead
+    console: [
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '........kkkkkkkkkkkkkkkkk',
+      '.......kkkkkkkkkkkkkkkkkkk',
+      '.......kkgggggggggggggggkk',
+      '.......kkKKKKKKKKKKKKKKKkk',
+      '.......kkKKkkkkkkkKKoKlKkk',
+      '....kkkkkKKKKKKKKKKKKKKKkkkkk',
+      '...kkkkkkKKKKKKKKKKKKKKKkkkkkk',
+      '...kkGGGGGGGGGGGGGGGGGGGGGGGkk',
+      '...kkgggggggggggggggggggggggkk',
+      '...kkkkGgkkkKkkkkkkkkkkkGgkkkk',
+      '....kkkGgkkkKkkkkkkkkkkkGgkkk',
+      '.....kkGgiiiiiiiikk...kkGgkk',
+      '.....kkGgUrUUUUuUkkkkkkkGgkk',
+      '.....kkGgUUUUUUUUkkkkkkkGgkk',
+      '.....kkGGGGGGGGGGGGGGGGGGGkk',
+      '.....kkgggggggggggggggggggkk',
+      '.....kkGgkkkkkkkkkkkkkkkGgkk',
+      '.....kkGgkkkkkkkkkkkkkkkGgkk',
+      '....kkkGgkkk.........kkkGgkkk',
+      '....kkKKKKkk.........kkKKKKkk',
+      '....kkKKKKkk.........kkKKKKkk',
+      '....kkkkkkkk.........kkkkkkkk',
+      '.....kkkkkk...........kkkkkk',
+    ],
     // the pinball machine beside the door, two tiles tall: HAAKON PINBALL's backbox lit up at the back,
     // with a fan on the glass and the score under it, the table under its glass with the fans, the
     // filters, the duct ramp and the flippers, then the flipper buttons, the coin door and the
@@ -5489,7 +5591,7 @@ window.Art = (function () {
     m: 'monitor', R: 'monitor', '^': 'forklift', M: 'appliance', c: 'chair', '<': 'chairLeft', '>': 'chairRight', '"': 'chairUp', '(': 'floorLamp', ')': 'tableLamp', '|': 'lavaLamp', p: 'plant', w: 'toilet', n: 'sink', f: 'fridge',
     v: 'recycling', x: 'copier', b: 'shelf', h: 'shower', o: 'ball', W: 'washer', t: 'trophies', g: 'snackShelf', z: 'serverRack',
     y: 'computerRack', O: 'dryer', G: 'punchingBag', N: 'locker', I: 'pulldown', e: 'dumbbells', F: 'fan', a: 'damper', s: 'engraver',
-    L: 'coil', K: 'panel', U: 'cupboard', Y: 'printer', B: 'box', H: 'partsShelf', J: 'junk',
+    L: 'coil', K: 'panel', U: 'cupboard', Y: 'printer', B: 'box', H: 'partsShelf', J: 'junk', '?': 'console',
   };
   // ---------- the Secret Lair's keepsakes ----------
   // What each game earns you for your Secret Lair (see LAIR_PIECES in js/game.js): not the game's own
