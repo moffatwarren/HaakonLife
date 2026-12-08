@@ -102,7 +102,15 @@ window.AFTERHOURS = (function engine() {
   const CROUCH_H = 0.5, EYE_C = 0.36, CROUCH_WALK = 0.5; // crouching: how tall you are, your eyes, your speed
   const CROUCH_STEP = 1 / 7; // (how far a tick takes you down or back up)
   const DM_PITCH = Math.atan(200 / 320); // the furthest anybody looks up or down
+  const DM_TURN_MAX = Math.PI; // the most anybody turns in a deathmatch tick (unclamped mouse flicks)
   const HIT_R = 0.3; // half the width of you, for a shot
+  const DM_WALK = 0.07, DM_SPRINT = 0.105, DM_CROUCH = DM_WALK * CROUCH_WALK; // deathmatch speeds: walk, toggle sprint, crouch
+  const SLIDE_MIN = 0.082, SLIDE_BOOST = 0.138, SLIDE_FRIC = 0.978, SLIDE_STOP = 0.048, SLIDE_COOL = 28; // sliding from a sprint
+  const JUMP_V = 0.075, JUMP_BUF = 5, COYOTE = 4; // jumping in a deathmatch: lift, input buffer, coyote ticks
+  const AIR_STEP = 0.15; // step-up while airborne (crates on a jump, without skipping mantling)
+  const BHOP_MAX = 0.145; // top horizontal speed in the air (slide-jumps, crouch-bhops, wall-jumps)
+  const WALL_VZ = 0.074, WALL_SP = 0.132, WALL_COOL = 10; // wall-jumping: lift, kick speed, cooldown ticks
+  const MANTLE_T = 14, MANTLE_MAX = 0.95; // mantling: duration (ticks), max ledge rise above feet to catch
 
   // ---------- what's in the levels ----------
   // The monsters: r, half their width; h, their height; hp; speed (cells a tick); what they attack with
@@ -668,7 +676,7 @@ window.AFTERHOURS = (function engine() {
   }
   const roll = (g, [lo, hi]) => lo + Math.floor(rnd(g) * (hi - lo + 1));
   const wrapAngle = (a) => { a %= Math.PI * 2; return a < 0 ? a + Math.PI * 2 : a; };
-  const num = (v, lo, hi) => (typeof v === 'number' && v === v ? Math.max(lo, Math.min(hi, v)) : 0);
+  const num = (v, lo, hi) => (typeof v === 'number' && v === v ? Math.max(lo, Math.min(hi, v)) || 0 : 0);
 
   // ---------- a game ----------
   function create(opts = {}) {
@@ -755,20 +763,24 @@ window.AFTERHOURS = (function engine() {
   // there's pitch and crouch too)
   function clean(inp, dm) {
     inp = inp && typeof inp === 'object' ? inp : {};
+    const tmax = dm ? DM_TURN_MAX * 2 : TURN_MAX;
     const o = {
-      move: num(inp.move, -1, 1), strafe: num(inp.strafe, -1, 1), turn: num(inp.turn, -TURN_MAX * (dm ? 2 : 1), TURN_MAX * (dm ? 2 : 1)),
+      move: num(inp.move, -1, 1), strafe: num(inp.strafe, -1, 1), turn: num(inp.turn, -tmax, tmax),
       fire: !!inp.fire, use: !!inp.use, weapon: Math.floor(num(inp.weapon, 0, WEAPONS.length)), cycle: Math.sign(num(inp.cycle, -1, 1)),
     };
-    if (dm) { o.pitch = num(inp.pitch, -DM_PITCH, DM_PITCH); o.crouch = !!inp.crouch; o.reload = !!inp.reload; }
+    if (dm) {
+      o.pitch = num(inp.pitch, -DM_PITCH, DM_PITCH); o.crouch = !!inp.crouch; o.reload = !!inp.reload;
+      o.jump = inp.jump === 2 ? 2 : inp.jump ? 1 : 0; o.sprint = !!inp.sprint;
+    }
     return o;
   }
 
   // Is anything in the way of o standing at (x, y)? Solid cells, a step too high, too little headroom, or
   // something solid (unless it's already in o's way where o is, and o's moving off it).
-  function fits(g, o, x, y) {
+  function fits(g, o, x, y, stepMax = STEP) {
     const m = g.map;
     if (!under(m, x, y, o.r)) return false;
-    if (UF - o.z > STEP + 1e-9) return false;
+    if (UF - o.z > stepMax + 1e-9) return false;
     if (UC - Math.max(UF, o.z) < o.h - 1e-9) return false;
     for (const t of solids(g)) {
       if (t === o) continue;
@@ -792,19 +804,23 @@ window.AFTERHOURS = (function engine() {
   // goes through a thin wall, and up any steps on the way. Returns how far it got.
   function slide(g, o, dx, dy) {
     if (!dx && !dy) return 0;
+    const stepMax = g.dm && o.vz !== undefined && (!under(g.map, o.x, o.y, o.r) || o.z > UF + 1e-6) ? AIR_STEP : STEP;
     const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / (o.r * 0.8)));
     const sx = dx / n, sy = dy / n;
     let moved = 0, bx = false, by = false;
     for (let k = 0; k < n; k++) {
       const mx = bx ? 0 : sx, my = by ? 0 : sy;
       if (!mx && !my) break;
-      if (fits(g, o, o.x + mx, o.y + my)) { o.x += mx; o.y += my; moved += Math.hypot(mx, my); }
-      else if (mx && fits(g, o, o.x + mx, o.y)) { o.x += mx; moved += Math.abs(mx); by = true; }
-      else if (my && fits(g, o, o.x, o.y + my)) { o.y += my; moved += Math.abs(my); bx = true; }
+      if (fits(g, o, o.x + mx, o.y + my, stepMax)) { o.x += mx; o.y += my; moved += Math.hypot(mx, my); }
+      else if (mx && fits(g, o, o.x + mx, o.y, stepMax)) { o.x += mx; moved += Math.abs(mx); by = true; }
+      else if (my && fits(g, o, o.x, o.y + my, stepMax)) { o.y += my; moved += Math.abs(my); bx = true; }
       else { bx = by = true; break; }
       // (up a step as soon as you're on it; and a monster, which doesn't fall the way you do, down one
       // as soon as it's off it)
-      if (under(g.map, o.x, o.y, o.r) && (o.z < UF || o.vz === undefined)) o.z = UF;
+      if (under(g.map, o.x, o.y, o.r) && (o.z < UF || o.vz === undefined)) {
+        if (o.vz !== undefined && UF > o.z + 1e-6) o.vz = 0;
+        o.z = UF;
+      }
     }
     if (o.vx !== undefined) { if (bx) o.vx = 0; if (by) o.vy = 0; }
     return moved;
@@ -843,7 +859,7 @@ window.AFTERHOURS = (function engine() {
     weaponTick(g, p, k, inp);
     if (inp.use) use(g, p, k);
   }
-  // Walking (forward fx, right fy, at speed times the usual) and falling.
+  // Walking (forward fx, right fy, at speed times the usual) and falling (solo mode).
   function walk(g, p, k, fx, fy, speed) {
     const m = g.map;
     // pushing: on the ground, or a little while you're falling
@@ -878,10 +894,10 @@ window.AFTERHOURS = (function engine() {
       if (had && p.ammo[I.ammo] >= AMMO_MAX[I.ammo]) return;
       p.owned[I.weapon] = true;
       let n = I.n;
-      // (in a deathmatch, one you didn't have comes loaded)
+      // (in a deathmatch, one you didn't have comes loaded, and doesn't yank your gun away mid-fight)
       if (p.mag && !had) { const load = Math.min(n, DM_WEAPONS[I.weapon].mag); p.mag[I.weapon] = load; n -= load; }
       p.ammo[I.ammo] = Math.min(AMMO_MAX[I.ammo], p.ammo[I.ammo] + n);
-      if (!had) switchTo(p, I.weapon);
+      if (!had && (!g.dm || (!p.refire && p.wst !== 'reload'))) switchTo(p, I.weapon);
     } else if (I.ammo) {
       if (p.ammo[I.ammo] >= AMMO_MAX[I.ammo]) return;
       const empty = !p.ammo[I.ammo];
@@ -910,7 +926,7 @@ window.AFTERHOURS = (function engine() {
   }
   // the best weapon you have ammo for
   const bestWeapon = (p) => { for (let w = WEAPONS.length - 1; w > 0; w--) if (p.owned[w] && hasAmmo(p, w)) return w; return 0; };
-  function weaponTick(g, p, k, inp) {
+  function weaponTick(g, p, k, inp, snap) {
     let want = -1;
     if (inp.weapon) want = inp.weapon - 1;
     if (inp.cycle) {
@@ -937,16 +953,16 @@ window.AFTERHOURS = (function engine() {
       else if (p.wt > 0) p.wt--;
       else if (!hasAmmo(p, p.weapon)) switchTo(p, bestWeapon(p));
       else if (p.mag && DM_WEAPONS[p.weapon].mag && !p.mag[p.weapon]) startReload(g, p, k); // (empty)
-      else if (inp.fire) fire(g, p, k);
+      else if (inp.fire) fire(g, p, k, snap);
     }
   }
-  function fire(g, p, k) {
+  function fire(g, p, k, snap) {
     // (in a deathmatch, the weapon as it is there, and a shot from its magazine)
     const W = g.dm ? DM_WEAPONS[p.weapon] : WEAPONS[p.weapon];
     if (W.ammo) { if (g.dm) p.mag[p.weapon]--; else p.ammo[W.ammo]--; }
     p.wt = W.delay; p.shot = g.t;
     g.events.push({ e: 'fire', p: k, w: W.id });
-    if (g.dm) { dmFire(g, p, k, W); return; }
+    if (g.dm) { dmFire(g, p, k, W, snap); return; }
     if (W.melee) { melee(g, p, k, W); return; }
     noise(g, p);
     const steady = !p.refire && W.pellets === 1;
@@ -1439,7 +1455,7 @@ window.AFTERHOURS = (function engine() {
       kitOut(p);
       placeAt(p, g.starts[order[k % order.length]]);
     });
-    g.step = (inputs) => dmStep(g, inputs || []);
+    g.step = (inputs, lag) => dmStep(g, inputs || [], lag);
     g.save = () => dmSave(g);
     g.load = (s) => dmLoad(g, s);
     g.retire = (k) => retire(g, k);
@@ -1459,6 +1475,8 @@ window.AFTERHOURS = (function engine() {
       mag: WEAPONS.map((W, i) => (i === 1 ? mag : 0)),
       weapon: 1, pending: -1, wst: 'raise', wt: RAISE, shot: -100, refire: 0, pain: 0, bonus: 0, stand: 1, h: TALL, r: R,
       vx: 0, vy: 0, vz: 0, dead: false, deadT: 0, pitch: 0,
+      jumpWas: false, jumpBuf: 0, coyote: 0, mT: 0, mX0: 0, mY0: 0, mZ0: 0, mX1: 0, mY1: 0, mZ1: 0,
+      sprint: false, slide: false, slideCool: 0, crouchWas: false, airSp: 0, wjCool: 0,
     });
   }
   const placeAt = (p, s) => Object.assign(p, { x: s.x, y: s.y, z: s.z, ang: s.ang });
@@ -1469,12 +1487,12 @@ window.AFTERHOURS = (function engine() {
     const others = g.players.filter((o, j) => j !== k && !o.dead && !o.left);
     const free = g.starts.filter((s) => others.every((o) => Math.hypot(o.x - s.x, o.y - s.y) > R * 3));
     const list = (free.length ? free : g.starts).map((s) => {
-      let d = 40;
+      let minD = 40, seen = 0;
       for (const o of others) {
-        d = Math.min(d, Math.hypot(o.x - s.x, o.y - s.y) + Math.abs(o.z - s.z) * 2);
-        if (sight(g.map, o.x, o.y, o.z + eyeOf(o), s.x, s.y, s.z + EYE)) d -= 6;
+        minD = Math.min(minD, Math.hypot(o.x - s.x, o.y - s.y) + Math.abs(o.z - s.z) * 2);
+        if (sight(g.map, o.x, o.y, o.z + eyeOf(o), s.x, s.y, s.z + EYE)) seen++;
       }
-      return { s, d };
+      return { s, d: minD - seen * 6 };
     });
     list.sort((a, b) => b.d - a.d);
     return list[Math.floor(rnd(g) * Math.min(2, list.length))].s;
@@ -1485,8 +1503,156 @@ window.AFTERHOURS = (function engine() {
     g.events.push({ e: 'spawn', p: k, x: p.x, y: p.y, z: p.z, a: p.ang });
   }
 
-  // A tick of the deathmatch.
-  function dmStep(g, inputs) {
+  // Try to catch a ledge straight in front of player k (crates, loading dock, air handlers, mezzanine).
+  // Checks headroom at current spot, midpoint and landing spot, and that nobody's already standing there.
+  function tryMantle(g, p, k, inp, ground) {
+    const m = g.map;
+    if (!under(m, p.x, p.y, R)) return false;
+    const curC = UC, minRise = (ground ? STEP : AIR_STEP) + 1e-6;
+    const ca = Math.cos(p.ang), sa = Math.sin(p.ang);
+    for (const dist of [0.55, 0.42, 0.30]) {
+      const tx = p.x + ca * dist, ty = p.y + sa * dist;
+      if (!under(m, tx, ty, R)) continue;
+      const tz = UF, tc = UC, rise = tz - p.z;
+      if (rise <= minRise || rise > MANTLE_MAX + 1e-6) continue;
+      const standOk = !inp.crouch && tc - tz >= TALL - 1e-9 && curC - tz >= TALL - 1e-9;
+      const needH = standOk ? TALL : CROUCH_H;
+      if (!standOk && (tc - tz < CROUCH_H - 1e-9 || curC - tz < CROUCH_H - 1e-9)) continue;
+      const mx = (p.x + tx) * 0.5, my = (p.y + ty) * 0.5;
+      if (!under(m, mx, my, R) || UF > tz + 1e-6 || UC - tz < needH - 1e-9) continue;
+      let blocked = false;
+      for (const t of solids(g)) {
+        if (t === p) continue;
+        const gap = t.r + R;
+        if (Math.abs(t.x - tx) < gap && Math.abs(t.y - ty) < gap && tz < t.z + t.h && t.z < tz + needH) { blocked = true; break; }
+      }
+      if (blocked) continue;
+      p.mT = MANTLE_T;
+      p.mX0 = p.x; p.mY0 = p.y; p.mZ0 = p.z;
+      p.mX1 = tx; p.mY1 = ty; p.mZ1 = tz;
+      p.vx = p.vy = p.vz = 0; p.jumpBuf = 0; p.coyote = 0; p.slide = false;
+      g.events.push({ e: 'mantle', p: k });
+      return true;
+    }
+    return false;
+  }
+  // Wall jump: airborne next to a wall or un-mantleable ledge, kick off with vertical lift and carry
+  // momentum along/off the wall (steered gently toward where you're looking).
+  function tryWallJump(g, p, k) {
+    const m = g.map, probe = 0.18;
+    if (!under(m, p.x, p.y, R) || UC - p.z <= p.h + 0.02) return false;
+    let nx = 0, ny = 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const blocked = !under(m, p.x + dx * probe, p.y + dy * probe, R) || UF > p.z + AIR_STEP + 1e-6 || UC - Math.max(UF, p.z) < p.h - 1e-9;
+      if (blocked) { nx -= dx; ny -= dy; }
+    }
+    const nl = Math.hypot(nx, ny);
+    if (!nl) return false;
+    nx /= nl; ny /= nl;
+    const sp = Math.hypot(p.vx, p.vy);
+    const carry = Math.min(BHOP_MAX, Math.max(WALL_SP, sp, p.airSp * 1.05));
+    const dot = p.vx * nx + p.vy * ny;
+    const tx = p.vx - dot * nx, ty = p.vy - dot * ny;
+    const ca = Math.cos(p.ang), sa = Math.sin(p.ang);
+    const ld = ca * nx + sa * ny;
+    const lx = ca - Math.min(0, ld) * nx, ly = sa - Math.min(0, ld) * ny;
+    let dx = nx * 0.65 + tx * 4 + lx * 0.45, dy = ny * 0.65 + ty * 4 + ly * 0.45;
+    const dl = Math.hypot(dx, dy) || 1;
+    dx = (dx / dl) * carry; dy = (dy / dl) * carry;
+    // (always push cleanly away from the wall)
+    const out = dx * nx + dy * ny;
+    if (out < 0.45 * carry) {
+      dx += nx * (0.45 * carry - out); dy += ny * (0.45 * carry - out);
+      const l2 = Math.hypot(dx, dy) || 1;
+      dx = (dx / l2) * carry; dy = (dy / l2) * carry;
+    }
+    p.vx = dx; p.vy = dy; p.vz = WALL_VZ;
+    p.wjCool = WALL_COOL; p.jumpBuf = 0; p.coyote = 0; p.slide = false; p.airSp = carry;
+    g.events.push({ e: 'walljump', p: k });
+    return true;
+  }
+  // Deathmatch movement: walk, toggle sprint, slide with initial burst, crouch-bhop and air-strafing.
+  function dmWalk(g, p, k, inp, jumped) {
+    const m = g.map;
+    under(m, p.x, p.y, R);
+    const ground = p.z <= UF + 1e-6;
+    let fx = inp.move, fy = inp.strafe;
+    const len = Math.hypot(fx, fy);
+    if (len > 1) { fx /= len; fy /= len; }
+    const ca = Math.cos(p.ang), sa = Math.sin(p.ang);
+    const wx = ca * fx - sa * fy, wy = sa * fx + ca * fy;
+    const targetSp = p.stand < 0.5 ? DM_CROUCH : (p.sprint && inp.move > 0 ? DM_SPRINT : DM_WALK);
+    if (ground && !jumped) {
+      if (p.slide) {
+        // gentle steering while sliding
+        const steer = ACC * 0.18;
+        p.vx += wx * steer; p.vy += wy * steer;
+      } else {
+        const push = targetSp * (1 - FRICTION);
+        p.vx += wx * push; p.vy += wy * push;
+      }
+      p.airSp = Math.hypot(p.vx, p.vy);
+    } else {
+      // Source-style air strafing: keeps existing slide/bhop/wall-jump speed, lets turning build up to BHOP_MAX
+      p.airSp = Math.max(p.airSp * 0.96, Math.hypot(p.vx, p.vy));
+      if (len > 0) {
+        const wLen = Math.min(1, len), ux = wx / wLen, uy = wy / wLen;
+        const curProj = p.vx * ux + p.vy * uy;
+        const wishSp = Math.min(targetSp, 0.065) * wLen;
+        const add = wishSp - curProj;
+        if (add > 0) {
+          const accel = Math.min(add, ACC * 0.55);
+          p.vx += ux * accel; p.vy += uy * accel;
+        }
+      }
+      const sp = Math.hypot(p.vx, p.vy);
+      if (sp > BHOP_MAX) { p.vx *= BHOP_MAX / sp; p.vy *= BHOP_MAX / sp; }
+    }
+    slide(g, p, p.vx, p.vy);
+    // rising, ceiling bonks, falling, and landing
+    under(m, p.x, p.y, R);
+    if (p.z > UF + 1e-6 || p.vz > 0) {
+      p.vz -= GRAVITY; p.z += p.vz;
+      if (p.vz > 0 && p.z + p.h > UC) { p.z = Math.max(UF, UC - p.h); p.vz = 0; }
+      if (p.z <= UF) { if (p.vz < -0.06) g.events.push({ e: 'land', p: k }); p.z = UF; p.vz = 0; }
+    } else { p.z = UF; p.vz = 0; }
+    if (p.z <= UF + 1e-6 && !jumped) {
+      const sp = Math.hypot(p.vx, p.vy);
+      const fric = p.slide ? SLIDE_FRIC : (!ground && inp.crouch && sp >= SLIDE_STOP ? (p.jumpBuf > 0 ? 0.992 : SLIDE_FRIC) : FRICTION);
+      p.vx *= fric; p.vy *= fric;
+      if (Math.abs(p.vx) < 1e-4) p.vx = 0;
+      if (Math.abs(p.vy) < 1e-4) p.vy = 0;
+      if (p.slide && Math.hypot(p.vx, p.vy) < SLIDE_STOP) p.slide = false;
+    }
+  }
+  // Carry a mantle forward one tick: rise straight up first (Phase 1) so the player never clips into a
+  // wall or crate face, then glide onto the ledge (Phase 2). Aborts cleanly if something blocks it.
+  function mantleTick(g, p, inp) {
+    const m = g.map;
+    p.mT--;
+    const u = 1 - p.mT / MANTLE_T;
+    if (u <= 0.65) {
+      const t1 = u / 0.65, ez = 1 - (1 - t1) * (1 - t1);
+      const nz = p.mZ0 + (p.mZ1 - p.mZ0) * ez;
+      if (!under(m, p.mX0, p.mY0, R) || UC - nz < CROUCH_H - 1e-9) { p.mT = 0; return; }
+      if (UC - nz < p.h - 1e-9) { p.stand = 0; p.h = CROUCH_H; }
+      p.x = p.mX0; p.y = p.mY0; p.z = nz;
+    } else {
+      const t2 = (u - 0.65) / 0.35, exy = 1 - (1 - t2) * (1 - t2);
+      const nx = p.mX0 + (p.mX1 - p.mX0) * exy, ny = p.mY0 + (p.mY1 - p.mY0) * exy;
+      if (!under(m, nx, ny, R) || UF > p.mZ1 + 1e-6 || UC - p.mZ1 < CROUCH_H - 1e-9) { p.mT = 0; return; }
+      if (UC - p.mZ1 < p.h - 1e-9) { p.stand = 0; p.h = CROUCH_H; }
+      p.x = nx; p.y = ny; p.z = p.mZ1;
+    }
+    p.vx = p.vy = p.vz = 0;
+    if (p.mT === 0 && inp.move > 0) {
+      p.vx = Math.cos(p.ang) * 0.045; p.vy = Math.sin(p.ang) * 0.045;
+    }
+  }
+
+  // A tick of the deathmatch. lag (optional, from the game server): for each player k, the other players'
+  // positions as k saw them when they fired, for hitscan lag compensation.
+  function dmStep(g, inputs, lag) {
     g.events = [];
     if (g.phase === 'done') return;
     g.t++;
@@ -1497,13 +1663,13 @@ window.AFTERHOURS = (function engine() {
       if (g.t >= DM.ready) { g.phase = 'play'; g.events.push({ e: 'go' }); }
       return;
     }
-    g.players.forEach((p, k) => dmPlayerTick(g, p, k, ins[k]));
+    g.players.forEach((p, k) => dmPlayerTick(g, p, k, ins[k], lag && lag[k]));
     if (g.phase !== 'play') return;
     doorsTick(g);
     for (const it of g.items) if (it.taken && g.t >= it.back) { it.taken = false; it.back = 0; g.events.push({ e: 'back', kind: it.kind, x: it.x, y: it.y }); }
     if (g.t >= DM.ready + g.time) dmEnd(g, places(g)[0]);
   }
-  function dmPlayerTick(g, p, k, inp) {
+  function dmPlayerTick(g, p, k, inp, snap) {
     if (p.left) return;
     if (p.pain > 0) p.pain--;
     if (p.bonus > 0) p.bonus--;
@@ -1513,19 +1679,70 @@ window.AFTERHOURS = (function engine() {
     p.im = inp.move; p.is = inp.strafe; p.ic = inp.crouch ? 1 : 0;
     const press = inp.fire && !p.fireWas;
     p.fireWas = inp.fire;
+    const jPress = inp.jump === 2 || (inp.jump === 1 && !p.jumpWas);
+    p.jumpWas = inp.jump > 0;
+    const cPress = inp.crouch && !p.crouchWas;
+    p.crouchWas = inp.crouch;
     if (p.dead) {
-      // done for: back in when you press fire (or use), once it's sunk in, or before long anyway
+      // done for: back in when you press fire, use or jump, once it's sunk in, or before long anyway
       p.deadT++;
-      if (p.deadT >= DM.respawnMax || (p.deadT >= DM.respawnMin && (press || inp.use))) respawn(g, p, k);
+      if (p.deadT >= DM.respawnMax || (p.deadT >= DM.respawnMin && (press || inp.use || jPress))) respawn(g, p, k);
       return;
     }
-    // crouching, or standing back up if there's room over you
-    const want = inp.crouch ? 0 : 1;
-    if (p.stand !== want) {
-      const s = want ? Math.min(1, p.stand + CROUCH_STEP) : Math.max(0, p.stand - CROUCH_STEP), h = tallOf(s);
-      if (!want || (under(g.map, p.x, p.y, R) && UC - p.z >= h - 1e-9)) { p.stand = s; p.h = h; }
+    if (p.slideCool > 0) p.slideCool--;
+    if (p.wjCool > 0) p.wjCool--;
+    if (jPress) p.jumpBuf = JUMP_BUF;
+    else if (p.jumpBuf > 0) p.jumpBuf--;
+    if (inp.sprint) p.sprint = !p.sprint;
+    if (p.mT > 0) {
+      p.slide = false;
+      mantleTick(g, p, inp);
+    } else {
+      under(g.map, p.x, p.y, R);
+      const ground = p.z <= UF + 1e-6, curC = UC, curF = UF;
+      if (ground) { p.coyote = COYOTE; p.wjCool = 0; }
+      else if (p.coyote > 0) p.coyote--;
+      // toggle sprint drops off naturally once you stop pushing forward on the ground
+      if (ground && !p.slide && inp.move <= 0 && !inp.sprint) p.sprint = false;
+      // sliding: hold crouch while running (with an initial speed burst), or land fast while holding crouch
+      if (!inp.crouch || !ground) {
+        p.slide = false;
+      } else if (!p.slide) {
+        const sp = Math.hypot(p.vx, p.vy);
+        if (sp >= SLIDE_MIN) {
+          if (cPress && p.slideCool === 0) {
+            const boost = Math.min(BHOP_MAX, Math.max(sp + 0.028, SLIDE_BOOST));
+            p.vx = (p.vx / sp) * boost; p.vy = (p.vy / sp) * boost;
+            p.slideCool = SLIDE_COOL;
+            p.slide = true; p.sprint = false;
+            g.events.push({ e: 'slide', p: k });
+          } else if (p.jumpBuf === 0) {
+            p.slide = true; p.sprint = false;
+          }
+        }
+      }
+      // crouching (faster snap down when sliding), or standing back up if there's room over you
+      const want = inp.crouch ? 0 : 1;
+      if (p.stand !== want) {
+        const step = p.slide ? CROUCH_STEP * 1.6 : CROUCH_STEP;
+        const s = want ? Math.min(1, p.stand + step) : Math.max(0, p.stand - step), h = tallOf(s);
+        if (!want || (under(g.map, p.x, p.y, R) && UC - p.z >= h - 1e-9)) { p.stand = s; p.h = h; }
+      }
+      // mantling (walk into a ledge + jump, or jump/hold jump near a higher ledge), wall-jumping, or jumping
+      let jumped = false;
+      const wantMantle = ground ? (p.jumpBuf > 0 && inp.move > 0) : ((inp.jump > 0 || p.jumpBuf > 0) && inp.move >= 0);
+      if (wantMantle && tryMantle(g, p, k, inp, ground)) {
+        mantleTick(g, p, inp);
+      } else {
+        if (p.jumpBuf > 0 && (ground || p.coyote > 0) && curC - p.z > p.h + 0.02) {
+          p.vz = JUMP_V; p.jumpBuf = 0; p.coyote = 0; p.slide = false; jumped = true;
+          g.events.push({ e: 'jump', p: k });
+        } else if (!ground && p.coyote === 0 && p.wjCool === 0 && p.jumpBuf > 0 && p.z > curF + 0.03 && tryWallJump(g, p, k)) {
+          jumped = true;
+        }
+        dmWalk(g, p, k, inp, jumped);
+      }
     }
-    walk(g, p, k, inp.move, inp.strafe, p.stand < 0.5 ? CROUCH_WALK : 1);
     // health coming back, a while after you were last hurt; and an overshield wearing off
     const calm = g.t - p.hurtT;
     if (p.hp < MAX_HP && calm >= DM.regen.wait && (calm - DM.regen.wait) % DM.regen.every === 0) p.hp++;
@@ -1534,18 +1751,19 @@ window.AFTERHOURS = (function engine() {
       if (it.taken || Math.abs(it.x - p.x) > R + 0.25 || Math.abs(it.y - p.y) > R + 0.25 || Math.abs(it.z - p.z) > 0.5) continue;
       pickUp(g, p, k, it);
     }
-    weaponTick(g, p, k, inp);
-    if (inp.use) use(g, p, k);
+    // (no firing or starting a reload mid-mantle, though switching still works)
+    weaponTick(g, p, k, p.mT > 0 ? { weapon: inp.weapon, cycle: inp.cycle } : inp, snap);
+    if (inp.use && !p.mT) use(g, p, k);
   }
 
   // A shot in a deathmatch: each pellet goes where you're looking, up or down too (pitch), a little off
   // for all but a steady single shot, to whoever's first in its way. The stapler, whoever's in reach.
-  function dmFire(g, p, k, W) {
+  function dmFire(g, p, k, W, snap) {
     if (W.melee) { dmStaple(g, p, k, W); return; }
     const steady = !p.refire && W.pellets === 1, slope = Math.tan(p.pitch);
     for (let n = 0; n < W.pellets; n++) {
       const a = p.ang + (steady ? 0 : (rnd(g) - rnd(g)) * W.spread), s = slope + (steady ? 0 : (rnd(g) - rnd(g)) * W.spread);
-      const hit = shotAt(g, p, k, a, s, RANGE);
+      const hit = shotAt(g, p, k, a, s, RANGE, snap);
       // (tr: where it went, for the line it leaves)
       g.events.push({ e: 'tr', p: k, x: hit.x, y: hit.y, z: hit.z, on: hit.who });
       if (hit.who >= 0) dmHurt(g, hit.who, roll(g, W.dmg), k, W.id, hit.x, hit.y, hit.z);
@@ -1554,12 +1772,14 @@ window.AFTERHOURS = (function engine() {
   }
   // Where a shot from player k's eyes along angle a, rising s for every cell it goes, ends: the first
   // player in its way (who), or the wall, floor or ceiling it hits (who -1), and how far that was (t).
-  function shotAt(g, p, k, a, s, range) {
+  function shotAt(g, p, k, a, s, range, snap) {
     const ca = Math.cos(a), sa = Math.sin(a), ez = p.z + eyeOf(p);
     let who = -1, t = trace3(g.map, p.x, p.y, ez, ca, sa, s, range);
     g.players.forEach((o, j) => {
       if (j === k || o.dead || o.left) return;
-      const tt = rayBox(p.x, p.y, ez, ca, sa, s, o.x - HIT_R, o.y - HIT_R, o.z, o.x + HIT_R, o.y + HIT_R, o.z + o.h);
+      const h = snap && snap[j];
+      const q = h && !h.dead && !h.left && Math.hypot(h.x - o.x, h.y - o.y) < 2.5 ? h : o;
+      const tt = rayBox(p.x, p.y, ez, ca, sa, s, q.x - HIT_R, q.y - HIT_R, q.z, q.x + HIT_R, q.y + HIT_R, q.z + q.h);
       if (tt >= 0 && tt < t) { t = tt; who = j; }
     });
     // (a puff off a wall stands just out from it)
@@ -1632,7 +1852,7 @@ window.AFTERHOURS = (function engine() {
     g.events.push({ e: 'hit', p: k, on: j, n, sh, x, y, z });
     if (sh && !o.shield) g.events.push({ e: 'popped', p: k, on: j }); // (their overshield's gone)
     if (o.hp > 0) return;
-    o.dead = true; o.deadT = 0; o.by = k; o.deaths++;
+    o.dead = true; o.deadT = 0; o.mT = 0; o.slide = false; o.sprint = false; o.by = k; o.deaths++;
     p.kills++;
     g.events.push({ e: 'kill', p: k, on: j, w });
     if (p.kills >= g.goal) dmEnd(g, k);
@@ -1662,7 +1882,9 @@ window.AFTERHOURS = (function engine() {
   // back (0 if it's there); and each
   // door's height, what it's doing and how long it's been.
   const DM_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'ang', 'pitch', 'stand', 'hp', 'dead', 'deadT', 'by', 'weapon', 'pending', 'wst', 'wt',
-    'shot', 'refire', 'pain', 'hurtFrom', 'bonus', 'kills', 'deaths', 'left', 'fireWas', 'im', 'is', 'ic', 'shield', 'hurtT'];
+    'shot', 'refire', 'pain', 'hurtFrom', 'bonus', 'kills', 'deaths', 'left', 'fireWas', 'im', 'is', 'ic', 'shield', 'hurtT',
+    'jumpWas', 'jumpBuf', 'coyote', 'mT', 'mX0', 'mY0', 'mZ0', 'mX1', 'mY1', 'mZ1',
+    'sprint', 'slide', 'slideCool', 'crouchWas', 'airSp', 'wjCool'];
   function dmSave(g) {
     return {
       v: VERSION, dm: 1, seed: g.seed, t: g.t, phase: g.phase, win: g.win,
@@ -1679,7 +1901,7 @@ window.AFTERHOURS = (function engine() {
       const a = s.ps[k];
       if (!a) return;
       DM_KEYS.forEach((key, i) => { p[key] = a[i]; });
-      for (const key of ['dead', 'left', 'fireWas']) p[key] = !!p[key];
+      for (const key of ['dead', 'left', 'fireWas', 'jumpWas', 'sprint', 'slide', 'crouchWas']) p[key] = !!p[key];
       p.ammo = { darts: a[n], slugs: a[n + 1], bolts: a[n + 2] };
       p.owned = WEAPONS.map((W, i) => !!(a[n + 3] & (1 << i)));
       p.mag = WEAPONS.map((W, i) => a[n + 4 + i] || 0);
@@ -1735,6 +1957,8 @@ window.AFTERHOURS = (function engine() {
   return {
     create, LEVELS, ROOMS, THINGS, KINDS, SHOTS, ITEMS, DECOR, WEAPONS, AMMO_MAX,
     EYE, TALL, R, STEP, RAISE, DOOR_H, MAX_HP, MAX_BONUS, VERSION,
-    ARENA, DM, DM_WEAPONS, CROUCH_H, EYE_C, DM_PITCH, HIT_R, eyeOf,
+    ARENA, DM, DM_WEAPONS, CROUCH_H, EYE_C, DM_PITCH, DM_TURN_MAX, HIT_R,
+    DM_WALK, DM_SPRINT, DM_CROUCH, SLIDE_MIN, SLIDE_BOOST, SLIDE_STOP,
+    JUMP_V, JUMP_BUF, BHOP_MAX, WALL_VZ, WALL_SP, MANTLE_T, MANTLE_MAX, eyeOf,
   };
 })();

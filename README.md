@@ -375,20 +375,31 @@ Walk up to these and press A:
     themselves on THE SHOP FLOOR, and the first to 10 knockouts wins, or whoever has the most after
     10 minutes. Whoever starts the lobby is its host, and starts the match whenever they like once
     at least one other player is there (if the host leaves, it's the next player in the list).
-    Nobody can join a match once it's on. It's made for a mouse and keyboard: the mouse aims, the
-    left button fires, W, A, S and D walk, C (held) crouches, R reloads, E or the right button opens
-    and shuts doors, and 1 to 5, Q or the wheel pick a weapon. Esc brings up the menu (keep playing, the mouse
-    speed, leave the match), and the match goes on while it's up.
+    Nobody can join a match once it's on. It's mouse and keyboard only (no controller, touch or
+    on-screen buttons): the mouse aims, the left button fires, W, A, S and D walk at a steady
+    walking pace, Shift toggles sprint, C or Left Ctrl (held) crouches — or launches into a boosted
+    slide when you're running, Space or scrolling down jumps (and wall-jumps or mantles ledges),
+    R reloads, E or the right button opens and shuts doors, and 1 to 5, Q or scrolling up pick a
+    weapon. Esc brings up the menu (keep playing, the mouse speed, leave the match), and the match
+    goes on while it's up.
     - **The rules:** everyone has 100 health and no armour. Your health comes back by itself: once
       you've gone 5 seconds without being hit, 20 a second, so it's full again within 10 seconds of
       the last hit. The number on the status bar goes green while it does. A shot is instant and goes exactly where
-      you aim, up and down too, to the first player or wall in its way. Crouching makes you half as
+      you aim, up and down too, to the first player or wall in its way, with short-window server lag
+      compensation so moving targets feel crisp. Crouching makes you half as
       tall, so a crate hides you, and you walk at half speed; it's also the only way through the duct.
-      Doors stay how they're left. Done for, you're out for a moment, then a click puts you back in
+      Pressing Shift toggles sprint (resetting when you stop pushing forward); holding C or Left Ctrl
+      while sprinting starts a fast slide with an initial speed burst, and jumping while sliding and
+      holding crouch lets you bunnyhop with that momentum. Jumping into a wall and pressing jump
+      again wall-jumps off it with speed, while pressing or holding jump against climbable ledges
+      lets you mantle onto crates, the loading dock, air handlers, stacked crates, office desks
+      (auto-crouching) and the mezzanine gaps, dipping your weapon for a moment while you climb.
+      Doors stay how they're left. Done for, you're out for a moment, then a click or Space puts you back in
       somewhere away from everybody (or you're put back after 5 seconds). You lose everything you'd
       picked up, and come back with the stapler and the pistol, with two magazines for it (one in it,
       24 darts in all). What you pick up comes back after a while: 15 seconds for ammo, 20 for bubble
-      wrap or a weapon and 30 for the rifle.
+      wrap or a weapon and 30 for the rifle. Picking up a new weapon while you're mid-fight loads it
+      into your inventory without yanking your current gun away.
     - **Bubble wrap** is an overshield. It lies where the first aid kits and the coffee are in the
       game on your own (nothing heals you in a deathmatch, since your health comes back by itself).
       A roll is 50, up to 100, and it takes hits before your health does. It wears off slowly, 2 a

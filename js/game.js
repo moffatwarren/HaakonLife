@@ -711,6 +711,11 @@
     // and reloading: the magazine out, then in again and the gun ready
     reload: (v = 1) => { noise(0.05, 1400, 0.45 * v); tone(260, 0.05, 'square', 0.18 * v, -80); noise(0.04, 2600, 0.3 * v, 0.12); },
     reloaded: (v = 1) => { noise(0.05, 1800, 0.2 * v); tone(400, 0.05, 'square', 0.08 * v, 120); noise(0.04, 3000, 0.14 * v, 0.08); tone(650, 0.04, 'square', 0.08 * v, 0, 0.08); },
+    // jumping, sliding, wall-jumping and mantling in the deathmatch
+    jump: (v = 1) => { noise(0.05, 1100, 0.25 * v); tone(180, 0.06, 'triangle', 0.08 * v, 140); },
+    mantle: (v = 1) => { noise(0.08, 1600, 0.35 * v); tone(220, 0.07, 'square', 0.07 * v, 90); noise(0.07, 1200, 0.3 * v, 0.09); },
+    floorSlide: (v = 1) => { noise(0.28, 1200, 0.38 * v); noise(0.18, 2800, 0.2 * v); tone(140, 0.16, 'triangle', 0.06 * v, -50); },
+    walljump: (v = 1) => { noise(0.06, 900, 0.42 * v); tone(150, 0.07, 'square', 0.12 * v, 110); tone(260, 0.05, 'triangle', 0.09 * v, 120); },
     slide: (v = 1) => { noise(0.45, 240, 0.08 * v); tone(62, 0.45, 'sawtooth', 0.03 * v, 18); },
     lever: (v = 1) => { tone(240, 0.05, 'square', 0.06 * v, -60); noise(0.06, 1500, 0.07 * v, 0.05); },
     ouch: (v = 1) => { tone(300, 0.14, 'square', 0.05 * v, -140); noise(0.08, 700, 0.05 * v); },
@@ -953,7 +958,8 @@
     if (e.code === 'Escape' && !e.repeat) escAs = mode === 'play' && (!ui.length || top().escStart) && !fade ? 'start' : 'b';
     if (e.code === 'Enter' && !e.repeat) enterAs = enterPicks() ? 'a' : 'start';
     const k = keyFor(e.code);
-    if (!k) return;
+    // (in After Hours, keep Ctrl + R / C / Q / 1-5 from hitting browser shortcuts while crouching)
+    if (!k) { if (ahLayer && ahLayer.playing && (e.code === 'ControlLeft' || e.code === 'ControlRight' || (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && /^(Key[CRQ]|Digit[1-5])$/.test(e.code)))) e.preventDefault(); return; }
     e.preventDefault();
     if (!e.repeat) press(k);
   });
@@ -25972,7 +25978,7 @@
   const AH = window.AFTERHOURS, AH_W = 640, AH_H = 400, AH_HOR = 200, AH_F = 320;
   let afterhoursNow = null; // (the rules of the game on the screen, for testing: GAME.afterhours)
   let ahLayer = null; // (and the game itself, for the mouse)
-  const ahMouse = { dx: 0, dy: 0, fire: false, use: 0, wheel: 0 };
+  const ahMouse = { dx: 0, dy: 0, fire: false, use: 0, wheel: 0, wheelSum: 0, jump: 0 };
   const ahLocked = () => document.pointerLockElement === canvas;
   function ahLock() {
     try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* this browser can't */ }
@@ -25993,7 +25999,14 @@
   });
   canvas.addEventListener('pointerup', (e) => { if (ahLocked()) ahMouse.fire = !!(e.buttons & 1); });
   document.addEventListener('mousemove', (e) => { if (ahLocked()) { ahMouse.dx += e.movementX || 0; ahMouse.dy += e.movementY || 0; } });
-  canvas.addEventListener('wheel', (e) => { if (ahLayer) ahMouse.wheel += Math.sign(e.deltaY); });
+  canvas.addEventListener('wheel', (e) => {
+    if (!ahLayer || !ahLayer.playing) return;
+    const d = e.deltaY * (e.deltaMode ? 40 : 1);
+    if (ahLayer.dm && d > 0) { ahMouse.jump++; return; } // (scroll down: jump straight away in deathmatch)
+    if (Math.sign(d) !== Math.sign(ahMouse.wheelSum)) ahMouse.wheelSum = 0;
+    ahMouse.wheelSum += d;
+    if (Math.abs(ahMouse.wheelSum) >= 40) { ahMouse.wheel += Math.sign(ahMouse.wheelSum); ahMouse.wheelSum = 0; }
+  });
   document.addEventListener('pointerlockchange', () => { if (!ahLocked()) ahMouse.fire = false; });
   addEventListener('blur', () => { ahMouse.fire = false; });
   // A controller's right stick turns you and looks up and down, its triggers fire, and its bumpers change
@@ -26324,7 +26337,7 @@
       me = g.players[0];
       state = 'play'; t = 0; record = false; dirty = true;
       fx = []; hits = {}; msgs = []; flash = 0; bob = 0; bobK = 0; turnHeld = 0; bUsed = false; bWas = false; digitsWas = {}; lastTurn = 0; help = 420; deadAt = 0; pitch = 0;
-      ahMouse.dx = 0; ahMouse.dy = 0; ahMouse.use = 0; ahMouse.wheel = 0;
+      ahMouse.dx = 0; ahMouse.dy = 0; ahMouse.use = 0; ahMouse.wheel = 0; ahMouse.wheelSum = 0; ahMouse.jump = 0;
       startOfFloor = g.save(); checkpoint = false; fireWait = true;
     }
     fresh();
@@ -26700,11 +26713,11 @@
     // got whom), big (a line across the middle), note (what you picked up), flash (your own shot lighting
     // things up), bob and bobK (your weapon bobbing as you walk), pics (each player's pictures), gotBy (who
     // got you), help (ticks the keys are shown for)
-    let fx, lines, nums, mark, flashT, flashB, hitB, feed, big, note, flash, bob = 0, bobK = 0, pics, gotBy, help;
+    let fx, lines, nums, mark, flashT, flashB, muzzleT, hitB, feed, big, note, flash, bob = 0, bobK = 0, pics, gotBy, help;
     function fresh() {
-      fx = []; lines = []; nums = []; mark = { t: 0, kill: false }; flashT = [0, 0, 0, 0]; flashB = []; hitB = false; feed = []; big = null; note = null;
+      fx = []; lines = []; nums = []; mark = { t: 0, kill: false }; flashT = [0, 0, 0, 0]; flashB = []; muzzleT = [0, 0, 0, 0]; hitB = false; feed = []; big = null; note = null;
       flash = 0; pics = []; gotBy = -1; help = 600; pitch = 0; lastTurn = 0;
-      ahMouse.dx = 0; ahMouse.dy = 0; ahMouse.use = 0; ahMouse.wheel = 0;
+      ahMouse.dx = 0; ahMouse.dy = 0; ahMouse.use = 0; ahMouse.wheel = 0; ahMouse.wheelSum = 0; ahMouse.jump = 0; ahMouse.wheelSum = 0; ahMouse.jump = 0;
     }
     fresh();
     function got(v) {
@@ -26717,7 +26730,7 @@
     }
     const nameOf = (k) => String((last && last.who[k] || {}).n || (pg && pg.players[k] ? pg.players[k].name : 'Player')).toUpperCase().slice(0, 10);
     const colOf = (k) => DM_COLS[k % DM_COLS.length];
-    const inputOf = (e) => ({ move: e[0], strafe: e[1], turn: e[2], pitch: e[3], fire: !!e[4], use: !!e[5], crouch: !!e[6], weapon: e[7], cycle: e[8], reload: !!e[9] });
+    const inputOf = (e) => ({ move: e[0], strafe: e[1], turn: e[2], pitch: e[3], fire: !!e[4], use: !!e[5], crouch: !!e[6], weapon: e[7], cycle: e[8], reload: !!e[9], jump: e[10] || 0, sprint: !!e[11] });
     // one tick of pg: you doing e, everyone else carrying on with what they were holding. live: this tick
     // is happening now (not being played again after a view), so what you did is heard and seen
     function tickPg(e, live) {
@@ -26750,60 +26763,64 @@
     function queue(e, now) {
       pend.push({ q: ++q, e }); out.push(e);
       if (pend.length > 90) pend.shift(); // (the server's not getting them: don't run ahead forever)
-      if (now || out.length >= 2) { wsSend({ k: 'tin', t: tb.t, d: { q: q - out.length + 1, i: out } }); out = []; }
+      if (now || out.length >= 2) {
+        const d = { q: q - out.length + 1, i: out };
+        if (loaded >= 0) d.s = loaded;
+        wsSend({ k: 'tin', t: tb.t, d });
+        out = [];
+      }
     }
     // What you're doing this tick, sent on its way: [move, strafe, turn, pitch, fire, use, crouch,
-    // weapon, cycle, reload] (see input in server/tables/afterhours.js). With the menu open, nothing but
-    // where you're looking. The keys and the mouse are AfterHoursGame's, with 1 to 5 for the weapons, C
-    // to crouch and R to reload.
+    // weapon, cycle, reload, jump, sprint] (see input in server/tables/afterhours.js). Mouse and keyboard
+    // ONLY (no controller, touch or on-screen buttons): WASD moves at walking pace, Shift toggles sprint,
+    // C or Left Ctrl (held) crouches or slides from a sprint, Space or scroll-down jumps / wall-jumps /
+    // mantles, scroll-up / Q / 1-5 swap weapons, left click fires, right click or E opens doors, R reloads.
     function act() {
-      if (menu >= 0) { const e = [0, 0, 0, r5(pitch), 0, 0, 0, 0, 0, 0]; queue(e, fireWas); fireWas = 0; return e; }
-      const kd = keysDown, pad = ahPad();
-      let move = (held.up ? 1 : 0) - (held.down ? 1 : 0), strafe = 0, turn = 0, cycle = 0, weapon = 0, use = false;
-      const keyL = kd.has('KeyA'), keyR = kd.has('KeyD'), keyUp = kd.has('KeyW') || kd.has('ArrowUp') || kd.has('KeyS') || kd.has('ArrowDown');
-      strafe = (keyR ? 1 : 0) - (keyL ? 1 : 0);
-      const tl = held.left && !keyL, tr = held.right && !keyR, td = (tr ? 1 : 0) - (tl ? 1 : 0);
-      if (held.b && td) { strafe += td; bUsed = true; }
-      else if (td) { turnHeld++; turn = td * (turnHeld < 8 ? 0.035 : 0.07); } else turnHeld = 0;
-      turn += pad.turn * 0.07;
-      // the mouse: turning, and looking up and down (which is where your shots go, too)
-      const want = ahMouse.dx * MOUSE_STEP * sens + lastTurn, MAXT = 0.4;
+      if (menu >= 0) { const e = [0, 0, 0, r5(pitch), 0, 0, 0, 0, 0, 0, 0, 0]; queue(e, fireWas); fireWas = 0; return e; }
+      const kd = keysDown;
+      const move = (kd.has('KeyW') ? 1 : 0) - (kd.has('KeyS') ? 1 : 0);
+      const strafe = (kd.has('KeyD') ? 1 : 0) - (kd.has('KeyA') ? 1 : 0);
+      let turn = 0, cycle = 0, weapon = 0, use = false;
+      // mouse only: turning (unclamped up to DM_TURN_MAX for fast flicks), and looking up and down
+      const want = ahMouse.dx * MOUSE_STEP * sens + lastTurn, MAXT = AH.DM_TURN_MAX;
       ahMouse.dx = 0;
-      pitch = Math.max(-AH.DM_PITCH, Math.min(AH.DM_PITCH, pitch - ahMouse.dy * MOUSE_STEP * sens - pad.look * 0.02));
+      pitch = Math.max(-AH.DM_PITCH, Math.min(AH.DM_PITCH, pitch - ahMouse.dy * MOUSE_STEP * sens));
       ahMouse.dy = 0;
-      turn += Math.max(-MAXT, Math.min(MAXT, want));
-      lastTurn = want - Math.max(-MAXT, Math.min(MAXT, want)); // (anything over the most a tick turns, next tick)
-      turn = Math.max(-MAXT, Math.min(MAXT, turn));
-      // B on its own, let go of, opens and shuts doors (as E does, and the right button); held with up or
-      // down (not the keyboard's), it changes weapons
-      if (held.b && !keyUp && (pressed.has('up') || pressed.has('down'))) { cycle = pressed.has('up') ? -1 : 1; bUsed = true; }
-      if (held.b && !bWas) bUsed = false;
-      if (!held.b && bWas && !bUsed) use = true;
-      bWas = held.b;
-      if (pressed.has('a') && kd.has('KeyE') && !kd.has('Space') && !kd.has('KeyJ')) use = true;
+      turn = Math.max(-MAXT, Math.min(MAXT, want));
+      lastTurn = want - turn;
+      // doors: E or right click
+      if (kd.has('KeyE') && !keysWas.KeyE) use = true;
+      keysWas.KeyE = kd.has('KeyE');
       if (ahMouse.use) { use = true; ahMouse.use = 0; }
-      // weapons: 1 to 5, Q for the next, the wheel, or a controller's bumpers
+      // weapons: 1 to 5, Q for the next, or scroll up
       for (let w = 1; w <= 5; w++) for (const code of ['Digit' + w, 'Numpad' + w]) {
         if (kd.has(code) && !keysWas[code]) weapon = w;
         keysWas[code] = kd.has(code);
       }
       if (kd.has('KeyQ') && !keysWas.KeyQ) cycle = 1;
       keysWas.KeyQ = kd.has('KeyQ');
-      if (pad.prev && !keysWas.prev) cycle = -1;
-      if (pad.next && !keysWas.next) cycle = 1;
-      keysWas.prev = pad.prev; keysWas.next = pad.next;
       if (ahMouse.wheel) { cycle = Math.sign(ahMouse.wheel); ahMouse.wheel = 0; }
       const reload = kd.has('KeyR') && !keysWas.KeyR ? 1 : 0;
       keysWas.KeyR = kd.has('KeyR');
-      // (E is A everywhere else, so here it's only fire along with Space or J)
-      const fire = (held.a && !(kd.has('KeyE') && !kd.has('Space') && !kd.has('KeyJ'))) || ahMouse.fire || pad.fire ? 1 : 0;
-      const e = [Math.sign(move), Math.sign(strafe), r5(turn), r5(pitch), fire, use ? 1 : 0, kd.has('KeyC') ? 1 : 0, weapon, cycle, reload];
-      queue(e, fire !== fireWas || use || weapon || cycle || reload);
+      // Shift toggles sprint; C or Left Ctrl (held) crouches / slides
+      const shDown = kd.has('ShiftLeft') || kd.has('ShiftRight');
+      const sprint = shDown && !keysWas.Shift ? 1 : 0;
+      keysWas.Shift = shDown;
+      const crouch = kd.has('KeyC') || kd.has('ControlLeft') ? 1 : 0;
+      // Space and scroll-down jump (and wall-jump / mantle); left click fires
+      const spDown = kd.has('Space'), spNew = spDown && !keysWas.Space;
+      keysWas.Space = spDown;
+      const wJump = ahMouse.jump > 0;
+      ahMouse.jump = 0;
+      const jump = spNew || wJump ? 2 : spDown ? 1 : 0;
+      const fire = ahMouse.fire ? 1 : 0;
+      const e = [move, strafe, r5(turn), r5(pitch), fire, use ? 1 : 0, crouch, weapon, cycle, reload, jump, sprint];
+      queue(e, fire !== fireWas || use || weapon || cycle || reload || jump === 2 || sprint);
       fireWas = fire;
       return e;
     }
     // Switching to another tab or app stops the game here, so let go of everything first.
-    const hidden = () => { if (document.visibilityState === 'hidden' && inMatch && last && last.ph === 'play') { queue([0, 0, 0, r5(pitch), 0, 0, 0, 0, 0, 0], true); fireWas = 0; } };
+    const hidden = () => { if (document.visibilityState === 'hidden' && inMatch && last && last.ph === 'play') { queue([0, 0, 0, r5(pitch), 0, 0, 0, 0, 0, 0, 0, 0], true); fireWas = 0; } };
     document.addEventListener('visibilitychange', hidden);
 
     // ---- what's heard and seen ----
@@ -26836,7 +26853,8 @@
         stepAt[j] = [x, y];
         if (!was || p.dead || p.left) { stepGo[j] = 0; return; }
         const d = Math.hypot(x - was[0], y - was[1]);
-        if (d > 0.5 || Math.abs(p.vz) > 1e-3) return; // (put somewhere else, or in the air)
+        const fl = pg.map.floor[Math.floor(p.x) + Math.floor(p.y) * pg.map.w];
+        if (d > 0.5 || Math.abs(p.vz) > 1e-3 || p.mT > 0 || p.slide || p.z > fl + 0.02) return; // (put somewhere else, in the air, sliding, or mantling)
         // (from standing still, the first step comes soon)
         if (d < 0.002) { stepGo[j] = Math.max(stepGo[j], STRIDE * 0.7); return; }
         stepGo[j] += d;
@@ -26867,6 +26885,10 @@
         case 'reload': sfx('reload', 1); break;
         case 'reloaded': sfx('reloaded', 1); break;
         case 'land': sfx('thump'); break;
+        case 'jump': sfx('jump', 0.4); break;
+        case 'mantle': sfx('mantle', 0.6); break;
+        case 'slide': sfx('floorSlide', 0.7); break;
+        case 'walljump': sfx('walljump', 0.65); break;
         case 'door': sfx('slide', 1); break;
         case 'pickup': { const I = AH.ITEMS[e.kind]; sfx(I && (I.weapon || I.shield) ? 'power' : 'blip', true); note = { s: e.msg, t: 150 }; break; }
       }
@@ -26890,10 +26912,15 @@
       const ours = e.p === at;
       switch (e.e) {
         case 'go': sfx('ding'); big = { s: 'GO!', t: 50, c: '#f8e8b0' }; break;
-        case 'fire': if (!ours) soundOf(DM_SFX[e.w] || 'dmpistol', e.p, e.w === 'stapler' ? 10 : 44); break;
+        case 'fire': if (!ours) { soundOf(DM_SFX[e.w] || 'dmpistol', e.p, e.w === 'stapler' ? 10 : 44); if (e.w !== 'stapler') muzzleT[e.p] = 3; } break;
         case 'tr': if (!ours) shotLine(e.p, e); break;
         case 'staple': if (!ours) soundOf('staple', e.p, 14); break;
         case 'reload': case 'reloaded': if (!ours) soundOf(e.e, e.p, 12); break;
+        case 'land': if (!ours) soundOf('thump', e.p, 18, 1.4); break;
+        case 'jump': if (!ours) soundOf('jump', e.p, 12, 0.8); break;
+        case 'mantle': if (!ours) soundOf('mantle', e.p, 15, 0.9); break;
+        case 'slide': if (!ours) soundOf('floorSlide', e.p, 16, 0.9); break;
+        case 'walljump': if (!ours) soundOf('walljump', e.p, 16, 1.0); break;
         case 'hit': {
           // (blue, and bubbles popping, for a hit their overshield took all of)
           const sh = e.sh > 0 && e.sh >= e.n;
@@ -26914,7 +26941,7 @@
         case 'win': sfx(ours ? 'fanfare' : 'menu'); break;
         case 'back': soundAt('blip', e.x, e.y, pg.map.floor[Math.floor(e.x) + Math.floor(e.y) * pg.map.w] + 0.3); break;
         case 'door': if (!ours) { const m = pg.map; soundAt('slide', e.i % m.w + 0.5, Math.floor(e.i / m.w) + 0.5, m.floor[e.i] + 0.5); } break;
-        case 'spawn': if (ours) { gotBy = -1; sfx('lift', 0.6); } break;
+        case 'spawn': if (ours) { gotBy = -1; pitch = 0; sfx('lift', 0.6); } break;
       }
     }
 
@@ -26947,11 +26974,12 @@
       else if (W.id === 'blaster') f = since < 3 ? 1 : since < 6 ? 2 : 0;
       else f = since < 5 ? 1 : since < 22 ? 0 : since < 50 ? 2 : 0;
       const R = AH.DM_WEAPONS[me.weapon].reload, done = me.wst === 'reload' && R ? 1 - me.wt / R : 0;
-      const down = me.wst === 'lower' ? (AH.RAISE - me.wt) / AH.RAISE : me.wst === 'raise' ? me.wt / AH.RAISE
-        : me.wst === 'reload' ? 0.55 * Math.min(1, done * 6, (1 - done) * 5) : 0;
+      const mDip = me.mT > 0 ? 0.65 * Math.sin(Math.PI * (1 - me.mT / AH.MANTLE_T)) : me.slide ? 0.14 : 0;
+      const down = Math.max(mDip, me.wst === 'lower' ? (AH.RAISE - me.wt) / AH.RAISE : me.wst === 'raise' ? me.wt / AH.RAISE
+        : me.wst === 'reload' ? 0.55 * Math.min(1, done * 6, (1 - done) * 5) : 0);
       const cell = Math.floor(me.x) + Math.floor(me.y) * pg.map.w, l = pg.map.light[cell] || 20;
       const r = Math.max(0, Math.min(31, 31 - l - 4 - (flash ? 6 : 0)));
-      return { pic: frames[f], x: AH_W / 2 + Math.cos(bob) * 10 * bobK + (W.id === 'stapler' || W.id === 'pistol' ? 40 : 0), y: AH_H + 4 + Math.abs(Math.sin(bob)) * 10 * bobK + down * 140, r };
+      return { pic: frames[f], x: AH_W / 2 + Math.cos(bob) * 10 * bobK + (W.id === 'stapler' || W.id === 'pistol' ? 40 : 0) + (me.slide ? 18 : 0), y: AH_H + 4 + Math.abs(Math.sin(bob)) * 10 * bobK + down * 140, r };
     }
     // the 3D view: what's lying about, everybody else, the puffs and the shots' lines, from your eyes
     // (lower as you crouch, and down on the floor once you're done for)
@@ -26968,7 +26996,7 @@
           const dir = Math.abs(rel) < Math.PI / 4 ? 'down' : Math.abs(rel) > Math.PI * 3 / 4 ? 'up' : rel > 0 ? 'right' : 'left';
           pic = P[dir][Math.hypot(o.vx, o.vy) > 0.012 ? 1 + ((pg.t >> 3) & 1) : 0];
         }
-        list.push({ x, y, z, pic, k: P.k, ky: o.dead ? P.k : P.k * o.h / AH.TALL, solid: flashT[j] & 2 ? (flashB[j] ? 0xffffd080 : 0xffffffff) : 0 });
+        list.push({ x, y, z, pic, k: P.k, ky: o.dead ? P.k : P.k * o.h / AH.TALL, bright: muzzleT[j] ? 14 : 0, solid: flashT[j] & 2 ? (flashB[j] ? 0xffffd080 : 0xffffffff) : 0 });
       });
       for (const e of fx) { const f = e.frames[Math.min(e.frames.length - 1, e.t >> 2)], k = e.k || 1; list.push({ x: e.x, y: e.y, z: e.z - f.h * k / 128, pic: f, k }); }
       // (the shots: bright at first, then fading)
@@ -27022,8 +27050,13 @@
           }
           ctx.restore();
         }
+        if (me.wst === 'reload') {
+          const R = AH.DM_WEAPONS[me.weapon].reload || 1, f = Math.max(0, Math.min(1, 1 - me.wt / R));
+          roundBox(145, 108, 30, 4, 1, 'rgba(10, 10, 18, 0.7)');
+          if (f > 0) roundBox(146, 109, Math.max(2, 28 * f), 2, 0.5, '#ffb030');
+        }
         const k = pg.aimedAt(at);
-        if (k >= 0) { const n = nameOf(k); text(n, 161 - n.length * 3, 113, 1, '#000000'); text(n, 160 - n.length * 3, 112, 1, colOf(k)); }
+        if (k >= 0) { const n = nameOf(k), ny = me.wst === 'reload' ? 115 : 112; text(n, 161 - n.length * 3, ny + 1, 1, '#000000'); text(n, 160 - n.length * 3, ny, 1, colOf(k)); }
       }
       // who got whom, top left
       feed.forEach((f, i) => {
@@ -27066,6 +27099,11 @@
         ctx.restore();
       }
       if (note && on && !me.dead) { text(note.s, 161 - note.s.length * 3, 181, 1, '#000000'); text(note.s, 160 - note.s.length * 3, 180, 1, '#f8e8b0'); }
+      // subtle stance indicator bottom-left (SLIDE / SPRINT / CROUCH)
+      if (on && !me.dead && pg.phase === 'play' && !help) {
+        const st = me.slide ? ['SLIDE', '#80e0ff'] : me.stand < 0.5 ? ['CROUCH', '#c8ccd8'] : me.sprint ? ['SPRINT', '#ffe070'] : null;
+        if (st) { text(st[0], 5, 190, 1, '#000000'); text(st[0], 4, 189, 1, st[1]); }
+      }
       // done for: who got you, and how to come back in
       if (me.dead && on) {
         fine(0, 0, SW, 200, 'rgba(120, 0, 0, 0.3)');
@@ -27075,7 +27113,7 @@
       }
       // how to play, for a while at the start, and the mouse, if it isn't the game's yet
       if (help > 0 && on && menu < 0) {
-        const keys = ['WASD: move  Mouse: aim  Click: fire  C: crouch', 'R: reload   E, right click: doors', '1-5, Q, wheel: weapons'];
+        const keys = ['WASD: walk  Shift: sprint  C/LCtrl: crouch & slide', 'Space/WhlDn: jump, wall-jump, mantle  Click: fire', '1-5, Q, WhlUp: weapons  R: reload  E/RClick: doors'];
         fine(0, 158, SW, 34, 'rgba(10, 10, 18, ' + Math.min(0.75, help / 60) + ')');
         if (help > 20) keys.forEach((s, i) => text(s, (SW - s.length * 6) >> 1, 161 + i * 10, 1, '#f8e8b0'));
       }
@@ -27121,7 +27159,7 @@
       let dir = 'down';
       if (me.pain > 20) { const rel = Math.atan2(Math.sin(me.hurtFrom - me.ang), Math.cos(me.hurtFrom - me.ang)); dir = rel > 0.5 ? 'right' : rel < -0.5 ? 'left' : 'down'; }
       ctx.drawImage(ahFace(faces, dir), 3, 0, 10, 11, 171, Y + 4, 30, 33);
-      if (me.dead || me.pain > 20) fine(171, Y + 4, 30, 33, me.dead ? 'rgba(160, 0, 0, 0.45)' : 'rgba(255, 60, 40, 0.25)');
+      if (me.dead || me.pain > 20) fine(171, Y + 4, 30, 33, me.dead ? 'rgba(160, 0, 0, 0.45)' : hitB ? 'rgba(60, 170, 255, 0.3)' : 'rgba(255, 60, 40, 0.25)');
       panel(204, 56, 'KNOCKOUTS'); const ko = String(me.kills); big2(ko, 232 - ko.length * 6 - 9, AMBER); text('/' + pg.goal, 232 + ko.length * 6 - 8, Y + 14, 1, '#9a9aa8');
       const place = pg.places().indexOf(at);
       panel(262, 56, 'PLACE'); big2(DM_PLACE[place] || '-', 290 - 18, place === 0 ? '#f8e070' : AMBER);
@@ -27140,7 +27178,7 @@
       ctext(rows[0] ? String(rows[0].n).toUpperCase() + ' WINS!' : 'GAME!', 40);
       text('KOs', 190, 56, 1, col.mid); text('DOWNED', 226, 56, 1, col.mid);
       rows.forEach((r, i) => {
-        const y = 68 + i * 14, j = last.who.findIndex((w) => w && w.n === r.n);
+        const y = 68 + i * 14, j = Number.isInteger(r.k) ? r.k : last.who.findIndex((w) => w && w.n === r.n);
         if (j === at) pickBar(46, y - 3, 228, 12, 'rgba(120, 110, 90, 0.16)');
         fine(52, y + 0.5, 6, 6, col.dark); fine(52.5, y + 1, 5, 5, colOf(Math.max(0, j)));
         text(DM_PLACE[i] || '', 64, y);
@@ -27177,7 +27215,7 @@
         if (tags) text(tags, 194 - tags.length * 6, y + 6, 1, col.mid);
       });
       roundBox(206, 36, 104, 104, 3, 'rgba(120, 110, 90, 0.12)');
-      ['HOW TO PLAY', 'Mouse: aim', 'Click: fire', 'WASD: move', 'C: crouch', 'R: reload', 'E: doors', '1-5, Q, wheel:', '  weapons'].forEach((s, i) => text(s, 212, 41 + i * 11, 1, i ? col.dark : col.mid));
+      ['MOUSE & KB ONLY', 'WASD + Shift:run', 'C/LCtrl: crouch', '  & sprint-slide', 'Space/WhlDn:jump', ' /wall-jmp/climb', 'Click: fire', 'R:reload E:doors', '1-5,Q,Up: guns'].forEach((s, i) => text(s, 212, 41 + i * 11, 1, i ? col.dark : col.mid));
       const can = host && n >= 2;
       box(...START_BOX);
       text('START', 258 - 30, START_BOX[1] + 6, 2, can ? col.dark : col.mid);
@@ -27204,6 +27242,8 @@
       gone(inMatch && tb.view && tb.view.ph === 'play' ? 'You put the controller down. You\'re out of that match.' : gn >= 0 ? 'Good match! The console will be here.' : '');
     }
     const self = {
+      dm: true,
+      cleanup() { ahUnlock(); document.removeEventListener('visibilitychange', hidden); if (ahLayer === self) ahLayer = null; afterhoursNow = null; },
       get music() { return inMatch ? 'none' : 'afterhours'; }, // (none in a match, to hear what's going on)
       get escStart() { return inMatch; }, // (Esc opens the menu in a match, and leaves the lobby)
       get enterA() { return menu >= 0; }, // (Enter picks in the menu, as Space does)
@@ -27261,8 +27301,8 @@
           // back from a match: it fades out to the lobby
           if (inMatch) { if (!going) { going = true; ahUnlock(); startFade(() => { inMatch = going = false; menu = -1; }, col.dark); } return; }
           if (!v.slots[v.me]) return;
-          if (pressed.has('b')) { leave(); return; }
-          if ((pressed.has('a') || pressed.has('start')) && v.host === v.me) {
+          if (pressed.has('b') && !ctlHeld.has('b')) { leave(); return; }
+          if (((pressed.has('a') && !ctlHeld.has('a')) || (pressed.has('start') && !ctlHeld.has('start'))) && v.host === v.me) {
             if (v.slots.filter(Boolean).length >= 2) { wsSend({ k: 'tin', t: tb.t, d: { go: true } }); sfx('menu'); } else sfx('buzz');
           }
           return;
@@ -27278,13 +27318,13 @@
         if (wasLocked && !locked && menu < 0 && last.ph === 'play') { menu = 0; sfx('menu'); }
         wasLocked = locked;
         if (menu >= 0) {
-          if (pressed.has('up')) { menu = (menu + 2) % 3; sfx('select'); }
-          if (pressed.has('down')) { menu = (menu + 1) % 3; sfx('select'); }
-          if (pressed.has('a')) {
+          if (pressed.has('up') && !ctlHeld.has('up')) { menu = (menu + 2) % 3; sfx('select'); }
+          if (pressed.has('down') && !ctlHeld.has('down')) { menu = (menu + 1) % 3; sfx('select'); }
+          if (pressed.has('a') && !ctlHeld.has('a')) {
             if (menu === 2) { leave(); return; }
             if (menu === 1) { sens = sens % MOUSE_SPEEDS + 1; store.set('ah.mousespeed', sens); sfx('select'); } else { menu = -1; sfx('select'); ahLock(); }
-          } else if (pressed.has('b') || pressed.has('start')) { menu = -1; sfx('select'); ahLock(); }
-        } else if (pressed.has('start') && last.ph === 'play') { menu = 0; sfx('menu'); ahUnlock(); wasLocked = false; }
+          } else if ((pressed.has('b') && !ctlHeld.has('b')) || (pressed.has('start') && !ctlHeld.has('start'))) { menu = -1; sfx('select'); ahLock(); }
+        } else if (pressed.has('start') && !ctlHeld.has('start') && last.ph === 'play') { menu = 0; sfx('menu'); ahUnlock(); wasLocked = false; }
         show(last.ph === 'play' && at >= 0 ? act() : null);
         for (const e of heard) hear(e);
         heard = [];
@@ -27297,6 +27337,7 @@
         if (note && --note.t <= 0) note = null;
         if (big && --big.t <= 0) big = null;
         for (let j = 0; j < flashT.length; j++) if (flashT[j]) flashT[j]--;
+        for (let j = 0; j < muzzleT.length; j++) if (muzzleT[j]) muzzleT[j]--;
         for (const e of fx) e.t++;
         fx = fx.filter((e) => e.t < e.frames.length * 4);
         for (const L of lines) L.t++;
@@ -27669,8 +27710,12 @@
       // Haakon Pinball
       '{': ['A pinball machine: HAAKON PINBALL. Work your way up from co-op student to president, one job at a time.', 'PLAY', PinballGame],
       // Haakon After Hours, on the games console in front of the boardroom's TV
-      // (with a game server, a deathmatch against other players too)
-      '?': MP_WS ? ['A games console on a cart, wired up to the TV. The game in it is HAAKON AFTER HOURS. Play it on your own, or a deathmatch against other players?', ['PLAY SOLO', 'DEATHMATCH'], [() => AfterHoursGame(), () => SignUp('ahdm')]]
+      // (with a game server, a deathmatch against other players too — mouse & keyboard only)
+      '?': MP_WS ? ['A games console on a cart, wired up to the TV. The game in it is HAAKON AFTER HOURS. Play it on your own, or a deathmatch against other players?', ['PLAY SOLO', 'DEATHMATCH'], [() => AfterHoursGame(), () => {
+        const hasMouseKb = !!canvas.requestPointerLock && (!window.matchMedia || matchMedia('(any-pointer: fine)').matches);
+        if (!hasMouseKb) { say('Deathmatch is mouse and keyboard only. You can still play Haakon After Hours on your own, though!'); return null; }
+        return SignUp('ahdm');
+      }]]
         : ['A games console on a cart, wired up to the TV. The game in it is HAAKON AFTER HOURS: you stayed late, and the office came to life.', 'PLAY', AfterHoursGame],
     };
     // the boardroom's everyday games are off while the Halloween party is on
@@ -27685,7 +27730,7 @@
       const [msg, opt, Game] = game, opts = [].concat(opt), Games = [].concat(Game);
       sfx('select');
       ask(typeof msg === 'function' ? msg() : msg, [...opts, 'CANCEL'], (i) => {
-        if (i >= 0 && i < Games.length) { sfx('menu'); ui.push(Games[i]()); }
+        if (i >= 0 && i < Games.length) { const layer = Games[i](); if (layer) { sfx('menu'); ui.push(layer); } }
       });
       return;
     }
@@ -30096,9 +30141,11 @@
     // (the dialog under a menu)
     const i = ui.indexOf(el);
     if (i >= 0) {
+      for (const x of ui.slice(i)) if (x && x.cleanup) try { x.cleanup(); } catch (err) { /* best effort */ }
       ui.splice(i);
       while (ui.length && top().overlay) ui.pop();
     }
+    if (ahLayer && !ui.includes(ahLayer)) { ahUnlock(); ahLayer = null; afterhoursNow = null; }
     // what a game would have seen to on its way out, if that was the last one running
     // (the music and what other players see you doing go by what's on the stack already)
     if (!ui.some((x) => x.doing)) {

@@ -181,7 +181,7 @@ test('crouching: shorter and slower, under low things only crouching, and up aga
   put(g, 0, duct.x - 1.5, duct.y, 0);
   run(g, 120, [{ move: 1 }]);
   assert.ok(p.x < duct.x - 0.5, 'standing: stopped at the duct');
-  run(g, 80, [{ move: 1, crouch: true }]);
+  run(g, 120, [{ move: 1, crouch: true }]);
   assert.ok(p.x > duct.x + 2 && p.x < duct.x + 6, 'crouching: into the duct');
   run(g, 30, [{}]);
   assert.equal(p.stand, 0, 'no room to stand up in there');
@@ -383,10 +383,107 @@ test('leaving: out of it for good, and with only one left, they\'ve won', () => 
   assert.ok(g.phase === 'done' && g.win === 2);
 });
 
+test('walk, toggle sprint, sprint-slide boost, crouch-bhop, ceiling bonk, and wall-jump', () => {
+  const g = match(2), p = g.players[0], m = g.map;
+  put(g, 0, 9.5, 9.5, 0); put(g, 1, 34.5, 24.5);
+  // normal movement is walking pace
+  run(g, 80, [{ move: 1 }]);
+  const walkSp = Math.hypot(p.vx, p.vy);
+  assert.ok(Math.abs(walkSp - A.DM_WALK * 0.944) < 0.004 && !p.sprint, 'normal pace is walking (' + walkSp + ')');
+  // Shift toggles sprint on, faster than walk; tapping again toggles off; stopping resets sprint
+  put(g, 0, 9.5, 9.5, 0);
+  run(g, 1, [{ move: 1, sprint: true }]);
+  run(g, 80, [{ move: 1 }]);
+  const sprintSp = Math.hypot(p.vx, p.vy);
+  assert.ok(p.sprint && sprintSp > walkSp * 1.4 && Math.abs(sprintSp - A.DM_SPRINT * 0.944) < 0.005, 'toggle sprint speeds up (' + sprintSp + ')');
+  run(g, 1, [{ move: 1, sprint: true }]);
+  assert.equal(p.sprint, false, 'Shift again toggles sprint off');
+  run(g, 1, [{ move: 1, sprint: true }]);
+  run(g, 5, [{ move: 0 }]);
+  assert.equal(p.sprint, false, 'stopping resets sprint');
+  // walking + crouch does NOT slide
+  put(g, 0, 9.5, 9.5, 0);
+  run(g, 60, [{ move: 1 }]);
+  let ev = run(g, 1, [{ move: 1, crouch: true }]);
+  assert.ok(!ev.some((e) => e.e === 'slide') && !p.slide, 'walking + crouch does not slide');
+  // sprinting + hold crouch triggers slide with initial speed burst > sprint
+  put(g, 0, 9.5, 9.5, 0);
+  run(g, 1, [{ move: 1, sprint: true }]);
+  run(g, 60, [{ move: 1 }]);
+  ev = run(g, 1, [{ move: 1, crouch: true }]);
+  const slideSp = Math.hypot(p.vx, p.vy);
+  assert.ok(ev.some((e) => e.e === 'slide') && p.slide && slideSp > sprintSp * 1.25 && slideSp <= A.BHOP_MAX + 1e-6, 'slide boosts speed (' + slideSp + ')');
+  // bunnyhopping while sliding & holding crouch keeps speed high across hops
+  let hops = 0, minHopSp = Infinity;
+  for (let i = 0; i < 80; i++) {
+    const e = run(g, 1, [{ move: 1, crouch: true, jump: i % 4 === 0 ? 2 : 0 }]);
+    if (e.some((x) => x.e === 'jump')) { hops++; minHopSp = Math.min(minHopSp, Math.hypot(p.vx, p.vy)); }
+    assert.ok(Math.hypot(p.vx, p.vy) <= A.BHOP_MAX + 1e-6, 'never exceeds BHOP_MAX');
+  }
+  assert.ok(hops >= 2 && minHopSp > A.DM_SPRINT, 'crouch-bhopping keeps slide momentum (' + minHopSp + ')');
+  // wall-jump: sprint + jump into a solid wall (hall west wall at col 6, player in col 7), then press jump to kick east with momentum
+  run(g, 20, [{}]); // settle to standing before wall-jump test
+  put(g, 0, 7.6, 18.5, Math.PI);
+  run(g, 1, [{ move: 1, sprint: true }]);
+  run(g, 10, [{ move: 1 }]);
+  run(g, 1, [{ move: 1, jump: 2 }]);
+  run(g, 6, [{ move: 1 }]); // airborne against west wall
+  ev = run(g, 1, [{ jump: 2 }]);
+  assert.ok(ev.some((e) => e.e === 'walljump' && e.p === 0) && p.vx > 0.05 && p.vz > 0.05, 'wall-jump launches away from wall with momentum');
+  assert.ok(Math.hypot(p.vx, p.vy) >= A.WALL_SP - 0.005 && Math.hypot(p.vx, p.vy) <= A.BHOP_MAX + 1e-6, 'wall-jump carries strong speed');
+  // low ceiling (office, c = 1.25): bonks cleanly without clipping
+  put(g, 0, 3.5, 10.5, 0);
+  run(g, 1, [{ jump: 2 }]);
+  for (let i = 0; i < 30; i++) {
+    run(g, 1, [{}]);
+    const c = cellOf(g, p.x, p.y);
+    assert.ok(p.z + p.h <= m.ceil[c] + 1e-9, 'never clips into office ceiling');
+  }
+});
+
+test('mantling: climbs the dock, air handlers, mezzanine gaps and desks (auto-crouching), but not X crates from the floor', () => {
+  const g = match(2), p = g.players[0], m = g.map;
+  put(g, 1, 34.5, 24.5);
+  // loading dock (L, f = 0.75) from the hall floor (row 10, col 28 is '.', col 29 is 'L')
+  run(g, A.RAISE + 2);
+  put(g, 0, 28.7, 10.5, 0);
+  let ev = run(g, 1, [{ move: 1, jump: 2 }]);
+  assert.ok(ev.some((e) => e.e === 'mantle' && e.p === 0) && p.mT > 0, 'catches loading dock ledge');
+  // no shooting mid-mantle
+  assert.ok(!run(g, A.MANTLE_T - 2, [{ move: 1, fire: true }]).some((e) => e.e === 'fire'), 'no firing while mantling');
+  run(g, 4, [{ move: 1 }]);
+  assert.ok(Math.abs(p.z - 0.75) < 1e-6 && p.mT === 0, 'landed cleanly on the loading dock');
+  // mezzanine gap (row 4 col 11 is M, f = 1.25; row 5 col 11 is floor, f = 0): jump + hold Space mantles up
+  put(g, 0, 11.5, 5.3, -Math.PI / 2);
+  ev = run(g, 1, [{ move: 1, jump: 2 }]).concat(run(g, 30, [{ move: 1, jump: 1 }]));
+  assert.ok(ev.some((e) => e.e === 'mantle') && Math.abs(p.z - 1.25) < 1e-6, 'jump + mantle up onto the mezzanine');
+  // mezzanine crate X (row 4 col 9 is X, f = 1.85) cannot be mantled straight from the floor (row 5 col 9)
+  put(g, 0, 9.5, 5.3, -Math.PI / 2);
+  ev = run(g, 1, [{ move: 1, jump: 2 }]).concat(run(g, 30, [{ move: 1, jump: 1 }]));
+  assert.ok(!ev.some((e) => e.e === 'mantle') && p.z < 1.25, 'cannot mantle X crate straight from the floor');
+  // office desk (=, f = 0.45, c = 1.25) at row 12 col 1: mantling auto-crouches to fit under the 1.25 ceiling
+  put(g, 0, 2.3, 12.5, Math.PI);
+  ev = run(g, 1, [{ move: 1, jump: 2 }]).concat(run(g, 20, [{ move: 1 }]));
+  assert.ok(ev.some((e) => e.e === 'mantle') && Math.abs(p.z - 0.45) < 1e-6 && p.z + p.h <= m.ceil[cellOf(g, p.x, p.y)] + 1e-9, 'desk mantle auto-crouches safely');
+});
+
+test('mid-fight weapon pickup loads it into inventory without yanking away your current gun', () => {
+  const g = match(2), p = g.players[0], sc = g.items.find((it) => it.kind === 'scatter');
+  put(g, 0, sc.x - 1, sc.y, 0); put(g, 1, 34.5, 24.5);
+  run(g, A.RAISE + 2);
+  fire(g, 0); // now p.refire > 0 (actively shooting)
+  assert.ok(p.refire > 0);
+  put(g, 0, sc.x, sc.y, 0);
+  run(g, 1);
+  assert.ok(sc.taken && p.owned[2] && p.mag[2] === A.DM_WEAPONS[2].mag, 'picked up and loaded');
+  assert.equal(p.weapon, 1, 'kept pistol in hand mid-fight');
+  assert.equal(p.pending, -1, 'did not force a swap');
+});
+
 test('a match saved and loaded into another carries on exactly the same', () => {
   const g = match(4, 9), rng = seeded(5);
-  const inputs = () => g.players.map(() => ({ move: Math.round(rng() * 2 - 1), strafe: Math.round(rng() * 2 - 1), turn: (rng() - 0.5) * 0.3,
-    pitch: (rng() - 0.5) * 0.6, fire: rng() < 0.4, use: rng() < 0.05, crouch: rng() < 0.2, weapon: rng() < 0.03 ? 1 + Math.floor(rng() * 5) : 0 }));
+  const inputs = () => g.players.map(() => ({ move: Math.round(rng() * 2 - 1), strafe: Math.round(rng() * 2 - 1), turn: (rng() - 0.5) * 0.6,
+    pitch: (rng() - 0.5) * 0.6, fire: rng() < 0.4, use: rng() < 0.05, crouch: rng() < 0.25, sprint: rng() < 0.1, jump: rng() < 0.12 ? 2 : rng() < 0.2 ? 1 : 0, weapon: rng() < 0.03 ? 1 + Math.floor(rng() * 5) : 0 }));
   let ins = inputs();
   for (let i = 0; i < 3000 && g.phase === 'play'; i++) { if (i % 10 === 0) ins = inputs(); g.step(ins); }
   const h = A.create({ dm: true, seed: 77, players: players(4) });
@@ -401,8 +498,8 @@ test('however it\'s played, nobody ends up in a wall or off the floor, and it al
     const g = match(4, seed), rng = seeded(seed), m = g.map;
     let ins = [];
     for (let i = 0; i < 20000 && g.phase === 'play'; i++) {
-      if (i % 12 === 0) ins = g.players.map(() => ({ move: Math.round(rng() * 2 - 1), strafe: Math.round(rng() * 2 - 1), turn: (rng() - 0.5) * 0.5,
-        pitch: (rng() - 0.5) * 0.8, fire: rng() < 0.5, use: rng() < 0.05, crouch: rng() < 0.3, cycle: rng() < 0.03 ? 1 : 0, reload: rng() < 0.02 }));
+      if (i % 12 === 0) ins = g.players.map(() => ({ move: Math.round(rng() * 2 - 1), strafe: Math.round(rng() * 2 - 1), turn: (rng() - 0.5) * 1.2,
+        pitch: (rng() - 0.5) * 0.8, fire: rng() < 0.5, use: rng() < 0.05, crouch: rng() < 0.3, sprint: rng() < 0.12, jump: rng() < 0.14 ? 2 : rng() < 0.25 ? 1 : 0, cycle: rng() < 0.03 ? 1 : 0, reload: rng() < 0.02 }));
       g.step(ins);
       for (const p of g.players) {
         if (p.dead) continue;
@@ -482,8 +579,33 @@ test('leaving partway: with only one left it\'s over, the results go up, and the
   assert.ok(dm.view(s, 'a').ev.some((e) => e.e === 'left' && e.p === 1), 'everyone hears they left');
   dm.stand(s, 'a');
   assert.equal(s.ph, 'over');
-  assert.deepEqual(s.last.map((r) => [r.n, r.kills, r.left]), [['Cy', 3, false], ['Ann', 0, true], ['Bob', 0, true]]);
+  assert.deepEqual(s.last.map((r) => [r.k, r.n, r.kills, r.left]), [[2, 'Cy', 3, false], [0, 'Ann', 0, true], [1, 'Bob', 0, true]]);
   until(s, (x) => x.ph === 'lobby');
   assert.deepEqual(dm.view(s, 'c').slots.filter(Boolean).map((q) => q.n), ['Cy']);
   assert.equal(dm.view(s, 'c').host, 2);
+});
+
+test('server lag compensation, fast mouse flicks, and scroll-down jumps work end-to-end', () => {
+  const s = table();
+  dm.sit(s, 'a', 'Ann'); dm.sit(s, 'b', 'Bob');
+  dm.input(s, 'a', { go: true });
+  until(s, (x) => x.g.phase === 'play');
+  // put Ann facing east at Bob; wait for weapon raise, then record server tick
+  put(s.g, 0, 8.5, 9.5, 0); put(s.g, 1, 14.5, 9.5, Math.PI);
+  for (let i = 0; i < 8; i++) dm.tick(s); // 16 match ticks -> weapon ready, history recorded
+  const seen = s.n - 1;
+  // Bob sidesteps south out of Ann's line of fire over the next 6 ticks (3 server ticks)
+  put(s.g, 1, 14.5, 11.2, Math.PI);
+  for (let i = 0; i < 3; i++) dm.tick(s);
+  // Ann fires claiming she saw tick `seen` (when Bob was at y = 9.5): lag comp registers the hit!
+  dm.input(s, 'a', { q: 1, s: seen, i: [[0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]] });
+  dm.tick(s);
+  assert.ok(dm.view(s, 'a').ev.some((e) => e.e === 'hit' && e.p === 0 && e.on === 1), 'lag-compensated shot hits');
+  // Fast flick (pi/2 in a single tick) and scroll-down jump (jump = 2) both apply cleanly
+  const a0 = s.g.players[0].ang;
+  dm.input(s, 'a', { q: 2, i: [[0, 0, Math.PI / 2, 0, 0, 0, 0, 0, 0, 0, 2]] });
+  dm.tick(s);
+  const diff = Math.abs(Math.atan2(Math.sin(s.g.players[0].ang - a0 - Math.PI / 2), Math.cos(s.g.players[0].ang - a0 - Math.PI / 2)));
+  assert.ok(diff < 1e-6, 'fast 90-degree flick applied in one tick');
+  assert.ok(s.g.players[0].z > 0, 'scroll-down jump lifted player off the floor');
 });
