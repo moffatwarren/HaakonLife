@@ -1587,24 +1587,26 @@ window.AFTERHOURS = (function engine() {
     }
     return false;
   }
-  // Wall jump: airborne next to a wall or un-mantleable ledge, kick off with vertical lift and carry
-  // momentum along/off the wall (steered gently toward where you're looking).
+  // Wall jump: airborne next to a wall or ledge you're looking mostly at (within ~55 deg), kick off
+  // with vertical lift and carry momentum along/off the wall.
   function tryWallJump(g, p, k) {
-    const m = g.map, probe = 0.18;
+    const m = g.map, probe = 0.14;
     if (!under(m, p.x, p.y, R) || UC - p.z <= p.h + 0.02) return false;
+    const ca = Math.cos(p.ang), sa = Math.sin(p.ang);
     let nx = 0, ny = 0;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (ca * dx + sa * dy <= 0.2) continue;
       const blocked = !under(m, p.x + dx * probe, p.y + dy * probe, R) || UF > p.z + AIR_STEP + 1e-6 || UC - Math.max(UF, p.z) < p.h - 1e-9;
       if (blocked) { nx -= dx; ny -= dy; }
     }
     const nl = Math.hypot(nx, ny);
     if (!nl) return false;
     nx /= nl; ny /= nl;
+    if (-(ca * nx + sa * ny) < 0.58) return false;
     const sp = Math.hypot(p.vx, p.vy);
     const carry = Math.min(BHOP_MAX, Math.max(WALL_SP, sp, p.airSp * 1.05));
     const dot = p.vx * nx + p.vy * ny;
     const tx = p.vx - dot * nx, ty = p.vy - dot * ny;
-    const ca = Math.cos(p.ang), sa = Math.sin(p.ang);
     const ld = ca * nx + sa * ny;
     const lx = ca - Math.min(0, ld) * nx, ly = sa - Math.min(0, ld) * ny;
     let dx = nx * 0.65 + tx * 4 + lx * 0.45, dy = ny * 0.65 + ty * 4 + ly * 0.45;
@@ -1780,24 +1782,22 @@ window.AFTERHOURS = (function engine() {
         const s = want ? Math.min(1, p.stand + step) : Math.max(0, p.stand - step), h = tallOf(s);
         if (!want || (under(g.map, p.x, p.y, R) && UC - p.z >= h - 1e-9)) { p.stand = s; p.h = h; }
       }
-      // airborne fresh jump press (Space tap / scroll-down) against a wall or higher climbable object:
-      // wall-jump takes priority over mantling; holding Space (or pressing Space on the ground against
-      // a low ledge) mantles
+      // mantling vs wall-jumping:
+      // - holding forward (W) into a climbable ledge while jumping/holding jump always mantles
+      // - otherwise (not holding forward, or against a solid/un-mantleable wall), airborne fresh jump
+      //   press while looking mostly at the wall wall-jumps
       let jumped = false;
-      if (!ground && p.coyote === 0 && p.wjCool === 0 && p.jumpBuf > 0 && p.z > curF + 0.03 && tryWallJump(g, p, k)) {
-        jumped = true;
-        dmWalk(g, p, k, inp, jumped);
+      const wantMantle = inp.move > 0 && (ground ? p.jumpBuf > 0 : (inp.jump > 0 || p.jumpBuf > 0));
+      if (wantMantle && tryMantle(g, p, k, inp, ground)) {
+        mantleTick(g, p, inp);
       } else {
-        const wantMantle = ground ? (p.jumpBuf > 0 && inp.move > 0) : (inp.jump === 1 && p.jumpBuf === 0 && inp.move >= 0);
-        if (wantMantle && tryMantle(g, p, k, inp, ground)) {
-          mantleTick(g, p, inp);
-        } else {
-          if (p.jumpBuf > 0 && (ground || p.coyote > 0) && curC - p.z > p.h + 0.02) {
-            p.vz = JUMP_V; p.jumpBuf = 0; p.coyote = 0; p.slide = false; jumped = true;
-            g.events.push({ e: 'jump', p: k });
-          }
-          dmWalk(g, p, k, inp, jumped);
+        if (p.jumpBuf > 0 && (ground || p.coyote > 0) && curC - p.z > p.h + 0.02) {
+          p.vz = JUMP_V; p.jumpBuf = 0; p.coyote = 0; p.slide = false; jumped = true;
+          g.events.push({ e: 'jump', p: k });
+        } else if (!ground && p.coyote === 0 && p.wjCool === 0 && p.jumpBuf > 0 && p.z > curF + 0.03 && tryWallJump(g, p, k)) {
+          jumped = true;
         }
+        dmWalk(g, p, k, inp, jumped);
       }
     }
     // health coming back, a while after you were last hurt; and an overshield wearing off

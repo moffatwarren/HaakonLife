@@ -392,11 +392,11 @@ Walk up to these and press A:
       pressed again; stopping or moving backward / purely sideways drops you back to walking pace
       until you press Shift again. Holding C or Left Ctrl while sprinting starts a fast slide with
       an initial speed burst, and jumping while sliding and holding crouch lets you bunnyhop with
-      that momentum. Pressing jump again in mid-air against a wall or higher ledge wall-jumps high
-      off it with momentum (taking priority over mantling), while holding Space against a climbable
-      ledge (or jumping straight into a low ledge from the ground) mantles onto crates, the loading
-      dock, air handlers, stacked crates, office desks (auto-crouching) and the mezzanine gaps,
-      dipping your weapon while you climb.
+      that momentum. Pressing jump again in mid-air while looking mostly at a wall wall-jumps high
+      off it with momentum; if you're looking at a climbable ledge and holding forward (W), it
+      mantles onto crates, the loading dock, air handlers, stacked crates, office desks
+      (auto-crouching) and the mezzanine gaps even if you press jump (release W to wall-jump off a
+      climbable ledge instead), dipping your weapon while you climb.
       Doors stay how they're left. Done for, you're out for a moment, then a click or Space puts you back in
       somewhere away from everybody (or you're put back after 5 seconds). You lose everything you'd
       picked up, and come back with the stapler and the pistol, with two magazines for it (one in it,

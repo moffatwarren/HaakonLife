@@ -431,8 +431,15 @@ test('walk, toggle sprint, sprint-slide boost, crouch-bhop, ceiling bonk, and wa
     assert.ok(Math.hypot(p.vx, p.vy) <= A.BHOP_MAX + 1e-6, 'never exceeds BHOP_MAX');
   }
   assert.ok(hops >= 2 && minHopSp > A.DM_SPRINT, 'crouch-bhopping keeps slide momentum (' + minHopSp + ')');
-  // wall-jump: sprint + jump into a solid wall (hall west wall at col 6, player in col 7), then press jump to kick east with momentum
-  run(g, 20, [{}]); // settle to standing before wall-jump test
+  // wall-jump requires looking mostly at the wall: looking parallel to the west wall does NOT wall-jump
+  run(g, 20, [{}]);
+  put(g, 0, 7.26, 18.5, -Math.PI / 2); // right beside west wall, looking north (parallel)
+  run(g, 1, [{ jump: 2 }]);
+  run(g, 6, [{}]);
+  ev = run(g, 1, [{ jump: 2 }]);
+  assert.ok(!ev.some((e) => e.e === 'walljump'), 'no accidental wall-jump when looking parallel to a wall');
+  // wall-jump: sprint + jump into a solid wall (hall west wall at col 6, player in col 7), looking at it, then press jump
+  run(g, 30, [{}]);
   put(g, 0, 7.6, 18.5, Math.PI);
   run(g, 1, [{ move: 1, sprint: true }]);
   run(g, 10, [{ move: 1 }]);
@@ -466,17 +473,19 @@ test('mantling: climbs the dock, air handlers, mezzanine gaps and desks (auto-cr
   run(g, 4, [{ move: 1 }]);
   assert.ok(Math.abs(p.z - 0.75) < 1e-6 && p.mT === 0, 'landed cleanly on the loading dock');
   // mezzanine gap (row 4 col 11 is M, f = 1.25; row 5 col 11 is floor, f = 0):
-  // pressing jump again in mid-air against a higher mantleable object wall-jumps (priority over mantle!)
+  // looking at a mantleable ledge WITHOUT holding forward (W released) + pressing jump -> wall-jumps!
   put(g, 0, 11.5, 5.3, -Math.PI / 2);
   run(g, 1, [{ move: 1, jump: 2 }]);
   run(g, 6, [{ move: 1 }]);
-  ev = run(g, 1, [{ move: 1, jump: 2 }]);
-  assert.ok(ev.some((e) => e.e === 'walljump') && !ev.some((e) => e.e === 'mantle') && p.vy > 0.05, 'wall-jump takes priority over mantle on fresh jump press');
-  // holding Space instead climbs onto the mezzanine over MANTLE_T (22) ticks
+  ev = run(g, 1, [{ move: 0, jump: 2 }]);
+  assert.ok(ev.some((e) => e.e === 'walljump') && !ev.some((e) => e.e === 'mantle') && p.vy > 0.05, 'wall-jump when looking at mantleable ledge without holding forward');
+  // looking at a mantleable ledge WHILE holding forward (W) + pressing jump -> mantles!
   run(g, 40, [{}]);
   put(g, 0, 11.5, 5.3, -Math.PI / 2);
-  ev = run(g, 1, [{ move: 1, jump: 2 }]).concat(run(g, 40, [{ move: 1, jump: 1 }]));
-  assert.ok(ev.some((e) => e.e === 'mantle') && Math.abs(p.z - 1.25) < 1e-6, 'jump + hold Space mantles up onto the mezzanine');
+  run(g, 1, [{ move: 1, jump: 2 }]);
+  run(g, 6, [{ move: 1 }]);
+  ev = run(g, 1, [{ move: 1, jump: 2 }]).concat(run(g, 30, [{ move: 1 }]));
+  assert.ok(ev.some((e) => e.e === 'mantle') && !ev.some((e) => e.e === 'walljump') && Math.abs(p.z - 1.25) < 1e-6, 'holding forward mantles even when pressing jump');
   // mezzanine crate X (row 4 col 9 is X, f = 1.85) cannot be mantled straight from the floor (row 5 col 9)
   put(g, 0, 9.5, 5.3, -Math.PI / 2);
   ev = run(g, 1, [{ move: 1, jump: 2 }]).concat(run(g, 40, [{ move: 1, jump: 1 }]));
