@@ -1232,6 +1232,7 @@ window.AfterArt = (function () {
     SPRITES.dust = { frames: [puff(0, '#c8c8d0', '#9a9aa4'), puff(1, '#b4b4bc', '#8a8a94'), puff(2, '#9a9aa4', '#7a7a84')] };
     SPRITES.goo = { frames: [puff(0, '#a8c870', '#5a8a3c'), puff(1, '#7aaa50', '#3a6a2a'), puff(2, '#5a8a3c', '#3a6a2a')] };
     SPRITES.sparks = { frames: [puff(0, ix('#ffe060', true), ix('#ffffff', true)), puff(1, ix('#ffb030', true), '#8890a0'), puff(2, '#5a5a64', '#3a3a44')] };
+    SPRITES.bubbles = { frames: [puff(0, ix('#e8f8ff', true), ix('#80d0ff', true)), puff(1, '#c8ecff', '#60b0e8'), puff(2, '#a0d0f0', '#5090c8')] }; // (a hit on bubble wrap)
     SPRITES.fizz = { frames: [puff(0, '#f8f0e0', '#c88a50'), puff(1, '#e8dcc8', '#a86a38'), puff(2, '#c8b8a0', '#8a5a30')] };
 
     // ---------- what you pick up ----------
@@ -1272,6 +1273,15 @@ window.AfterArt = (function () {
       bevel(p, 1, 8, 22, 11, '#3a6a3a', '#6a9a6a', '#1c3c1c');
       for (let k = 0; k < 5; k++) { rect(p, 3 + k * 4, 0, 2, 10, '#40a050'); rect(p, 3 + k * 4, 0, 2, 2, '#f08020'); }
       rect(p, 4, 12, 16, 2, '#f0c020');
+    });
+    // (and the deathmatch's overshield: a roll of bubble wrap)
+    SPRITES.bubblewrap = item(26, 20, (p) => {
+      bevel(p, 5, 3, 20, 15, '#8ccdf0', '#d0f0ff', '#4a8cc0');
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
+        const x = 9 + c * 4 + (r % 2) * 2, y = 6.5 + r * 4;
+        disc(p, x + 0.5, y + 0.5, 1.6, '#5a9ccc'); disc(p, x, y, 1.5, '#c8ecff'); dot(p, x - 0.6, y - 0.8, ix('#ffffff', true));
+      }
+      ellipse(p, 5, 10.5, 4, 7.5, '#4a8cc0'); ellipse(p, 5, 10.5, 2.8, 6, '#a8dcf8'); ellipse(p, 5, 10.5, 1.4, 3.5, '#4a8cc0'); ellipse(p, 5, 10.5, 0.6, 1.6, '#d0f0ff');
     });
     const fob = (c) => item(12, 14,(p) => { bevel(p, 2, 4, 8, 9, c, light(c, 0.4), dark(c, 0.4)); disc(p, 6, 3, 2.5, '#c8ccd8'); disc(p, 6, 3, 1, 0); rect(p, 4, 7, 4, 2, ix(light(c, 0.6), true)); });
     SPRITES.redfob = fob('#d02828'); SPRITES.bluefob = fob('#3060e0'); SPRITES.yellowfob = fob('#f0c020');

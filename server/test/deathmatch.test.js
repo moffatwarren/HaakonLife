@@ -234,6 +234,76 @@ test('what you pick up comes back after a while, and a weapon you don\'t have is
   assert.ok(!sc.taken && g.t - at === A.DM.back.weapon, 'back after DM.back.weapon');
 });
 
+test('health comes back by itself a while after you were last hurt', () => {
+  const g = match(2), b = g.players[1];
+  put(g, 0, 8.5, 9.5, 0); put(g, 1, 14.5, 9.5);
+  run(g, A.RAISE + 2);
+  fire(g, 0);
+  const hurt = g.t;
+  assert.equal(b.hp, 83);
+  while (g.t < hurt + A.DM.regen.wait - 1) run(g, 1);
+  assert.equal(b.hp, 83, 'nothing back for a while');
+  run(g, 1);
+  assert.equal(b.hp, 84, 'then it starts coming back');
+  run(g, A.DM.regen.every);
+  assert.equal(b.hp, 85, 'a point at a time');
+  // hurt again, it waits again
+  run(g, 10);
+  const before = b.hp;
+  fire(g, 0);
+  const was = b.hp;
+  assert.equal(was, before - 17);
+  run(g, A.DM.regen.wait - 1);
+  assert.equal(b.hp, was, 'waiting again after another hit');
+  run(g, 100 * A.DM.regen.every);
+  assert.equal(b.hp, A.MAX_HP, 'all the way back, and no further');
+});
+
+test('bubble wrap is an overshield: it takes hits before your health, goes up to DM.shield, and wears off', () => {
+  const g = match(2), b = g.players[1];
+  assert.equal(g.items.filter((it) => it.kind === 'bubblewrap').length, 5, 'where the first aid kits and the coffee were');
+  assert.ok(!g.items.some((it) => A.ITEMS[it.kind].hp), 'and nothing heals you');
+  // (a tick on which it doesn't wear off next)
+  const calm = () => { while ((g.t + 1) % A.DM.shieldFade === 0) run(g, 1); };
+  const bw = g.items.find((it) => it.kind === 'bubblewrap');
+  put(g, 1, bw.x, bw.y);
+  let seen = run(g, 1);
+  assert.ok(seen.some((e) => e.e === 'pickup' && e.p === 1 && e.kind === 'bubblewrap') && b.shield === 50 && bw.taken, 'picked up: 50');
+  assert.equal(bw.back, g.t + A.DM.back.shield, 'and it comes back after DM.back.shield');
+  Object.assign(bw, { taken: false, back: 0 }); b.shield = 80;
+  run(g, 1);
+  assert.ok(b.shield === A.DM.shield && bw.taken, 'up to DM.shield');
+  Object.assign(bw, { taken: false, back: 0 }); calm();
+  run(g, 1);
+  assert.ok(!bw.taken, 'and not picked up at that');
+  // shot: the overshield takes it, then the rest goes on your health
+  put(g, 0, 8.5, 9.5, 0); put(g, 1, 14.5, 9.5);
+  run(g, A.RAISE + 2);
+  b.shield = 30; calm();
+  seen = fire(g, 0);
+  assert.ok(seen.some((e) => e.e === 'hit' && e.on === 1 && e.n === 17 && e.sh === 17) && b.shield === 13 && b.hp === 100, 'all on the overshield');
+  run(g, 20); calm();
+  const left = b.shield; // (13, less what's worn off since)
+  seen = fire(g, 0);
+  assert.ok(left > 0 && left < 17 && seen.some((e) => e.e === 'hit' && e.n === 17 && e.sh === left) && b.shield === 0 && b.hp === 100 - (17 - left), 'what\'s left on the overshield, and the rest on health');
+  assert.ok(seen.some((e) => e.e === 'popped' && e.p === 0 && e.on === 1), 'and it\'s gone');
+  run(g, 20);
+  seen = fire(g, 0);
+  assert.ok(seen.some((e) => e.e === 'hit' && e.n === 17 && e.sh === 0) && b.hp === 100 - (17 - left) - 17, 'then it\'s all health');
+  // wearing off: a point every DM.shieldFade, down to none
+  b.shield = 10;
+  run(g, 10 * A.DM.shieldFade);
+  assert.equal(b.shield, 0);
+  run(g, 3 * A.DM.shieldFade);
+  assert.equal(b.shield, 0, 'and no further');
+  // and you come back in without one
+  b.shield = 40; b.hp = 1; run(g, 1); fire(g, 0);
+  assert.ok(!b.dead && b.shield < 40);
+  while (!b.dead) { run(g, 20); fire(g, 0); }
+  run(g, A.DM.respawnMax + 1);
+  assert.ok(!b.dead && b.shield === 0 && b.hp === A.MAX_HP, 'back in with full health and no overshield');
+});
+
 test('a gun holds a magazine: it reloads by itself once it\'s empty, R reloads it sooner, and changing weapons stops it', () => {
   const g = match(2), p = g.players[0], P = A.DM_WEAPONS[1];
   put(g, 0, 8.5, 9.5, Math.PI); put(g, 1, 30.5, 22.5); // (facing the wall, nobody in the way)
@@ -338,7 +408,7 @@ test('however it\'s played, nobody ends up in a wall or off the floor, and it al
         if (p.dead) continue;
         const i0 = cellOf(g, p.x, p.y);
         assert.ok(!m.solid[i0] && p.z >= m.floor[i0] - 1e-9 && p.z + p.h <= m.ceil[i0] + 1e-9 && Number.isFinite(p.x + p.y + p.z), 'somewhere you can be');
-        assert.ok(p.hp > 0 && p.hp <= A.MAX_HP);
+        assert.ok(Number.isInteger(p.hp) && p.hp > 0 && p.hp <= A.MAX_HP && Number.isInteger(p.shield) && p.shield >= 0 && p.shield <= A.DM.shield, 'health and overshield in range');
         assert.ok(p.mag.every((n, w) => Number.isInteger(n) && n >= 0 && n <= (A.DM_WEAPONS[w].mag || 0)) && Object.values(p.ammo).every((n) => n >= 0), 'magazines from empty to full');
       }
     }

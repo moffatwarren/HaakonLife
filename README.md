@@ -379,14 +379,23 @@ Walk up to these and press A:
     left button fires, W, A, S and D walk, C (held) crouches, R reloads, E or the right button opens
     and shuts doors, and 1 to 5, Q or the wheel pick a weapon. Esc brings up the menu (keep playing, the mouse
     speed, leave the match), and the match goes on while it's up.
-    - **The rules:** everyone has 100 health and no armour. A shot is instant and goes exactly where
+    - **The rules:** everyone has 100 health and no armour. Your health comes back by itself: once
+      you've gone 5 seconds without being hit, 20 a second, so it's full again within 10 seconds of
+      the last hit. The number on the status bar goes green while it does. A shot is instant and goes exactly where
       you aim, up and down too, to the first player or wall in its way. Crouching makes you half as
       tall, so a crate hides you, and you walk at half speed; it's also the only way through the duct.
       Doors stay how they're left. Done for, you're out for a moment, then a click puts you back in
       somewhere away from everybody (or you're put back after 5 seconds). You lose everything you'd
       picked up, and come back with the stapler and the pistol, with two magazines for it (one in it,
-      24 darts in all). What you pick up comes back after a while: 15 seconds for health and ammo, 20
-      for a weapon and 30 for the rifle.
+      24 darts in all). What you pick up comes back after a while: 15 seconds for ammo, 20 for bubble
+      wrap or a weapon and 30 for the rifle.
+    - **Bubble wrap** is an overshield. It lies where the first aid kits and the coffee are in the
+      game on your own (nothing heals you in a deathmatch, since your health comes back by itself).
+      A roll is 50, up to 100, and it takes hits before your health does. It wears off slowly, 2 a
+      second, and you come back in without any. It shows as a blue bar under your health. A hit that
+      only reaches someone's bubble wrap pops bubbles: they flash blue, your X is blue, and the damage
+      goes up in blue. What gets through to their health goes up in the usual yellow (orange for 50
+      or more), under the blue. When you're the one hit, the screen and the arc go blue, not red.
     - **The weapons** each do the same every time, so you can count: the stapler 35, up close; the
       pistol 17 a dart; the scattergun 10 for each of its seven slugs; the foam blaster 9 a dart, ten
       times a second; and the foam dart rifle 75, a shot every second and a half, with long darts of its own.

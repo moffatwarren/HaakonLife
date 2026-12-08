@@ -58,7 +58,9 @@
 //
 // Nobody's carrying anything over from a level, there are no monsters, and a shot goes exactly where
 // you aim it, up and down as well (there's no aiming for you), to the first player or wall in its way.
-// Everyone has MAX_HP and nothing else (no armour). A gun holds a magazine at a time (mag in DM_WEAPONS,
+// Everyone has MAX_HP and nothing else (no armour). Health comes back by itself a while after you're
+// last hurt (DM.regen), and bubble wrap is an overshield (p.shield), which takes hits before your health
+// does and slowly wears off. A gun holds a magazine at a time (mag in DM_WEAPONS,
 // p.mag), filled up from what you're carrying (p.ammo) when you reload, which takes a moment and goes
 // by itself once it's empty. Done for, you lose everything you picked up and come back in somewhere
 // nobody is, with the stapler and the pistol and DM.mags magazines for it (one in it), and what you
@@ -89,9 +91,14 @@ window.AFTERHOURS = (function engine() {
   const START = { hp: 100, armour: 0, ammo: { darts: 50, slugs: 0, bolts: 0 }, owned: [true, true, false, false, false] };
   // the deathmatch: knockouts to win, its time limit, the countdown, how soon you can come back in after
   // you're done for (and when you're put back in anyway), how long what you pick up takes to come back
-  // (a weapon, the rifle, everything else), and the pistol's full magazines you have each time you come
-  // in (one in it, the rest spare)
-  const DM = { goal: 10, time: 10 * 60 * 60, ready: 180, respawnMin: 90, respawnMax: 300, back: { weapon: 1200, rifle: 1800, other: 900 }, mags: 2 };
+  // (a weapon, the rifle, bubble wrap, everything else), and the pistol's full magazines you have each
+  // time you come in (one in it, the rest spare). Health comes back by itself: once you've gone regen.wait
+  // ticks without being hurt, a point every regen.every ticks. An overshield (bubble wrap) takes hits
+  // before your health does, up to shield, and wears off a point every shieldFade ticks.
+  const DM = {
+    goal: 10, time: 10 * 60 * 60, ready: 180, respawnMin: 90, respawnMax: 300, back: { weapon: 1200, rifle: 1800, shield: 1200, other: 900 }, mags: 2,
+    regen: { wait: 300, every: 3 }, shield: 100, shieldFade: 30,
+  };
   const CROUCH_H = 0.5, EYE_C = 0.36, CROUCH_WALK = 0.5; // crouching: how tall you are, your eyes, your speed
   const CROUCH_STEP = 1 / 7; // (how far a tick takes you down or back up)
   const DM_PITCH = Math.atan(200 / 320); // the furthest anybody looks up or down
@@ -123,7 +130,8 @@ window.AFTERHOURS = (function engine() {
     paper: { speed: 0.13, dmg: [2, 8] },
     can: { speed: 0.12, dmg: [4, 14] },
   };
-  // What you pick up: hp (health, up to max), armour (up to max), vest (armour, all at once), ammo and n,
+  // What you pick up: hp (health, up to max), armour (up to max), vest (armour, all at once), shield (an
+  // overshield, in a deathmatch, up to DM.shield), ammo and n,
   // weapon (and some ammo with it), fob (opens that colour's doors). msg is what the screen says.
   const ITEMS = {
     coffee: { hp: 10, max: MAX_HP, msg: 'A hot coffee.' },
@@ -143,6 +151,7 @@ window.AFTERHOURS = (function engine() {
     blaster: { weapon: 3, ammo: 'darts', n: 40, msg: 'The foam blaster!' },
     rifle: { weapon: 4, ammo: 'bolts', n: 6, msg: 'The foam dart rifle!' },
     boltbox: { ammo: 'bolts', n: 6, msg: 'A box of long foam darts.' },
+    bubblewrap: { shield: 50, msg: 'Bubble wrap! An overshield.' },
   };
   // what stands about (solid: you can't walk through it; blast: shoots to explode and chain into others)
   const DECOR = {
@@ -406,12 +415,13 @@ window.AFTERHOURS = (function engine() {
   // through. Off the hall: the loading dock, up a step on the right; two offices on the left, with a
   // stairwell up to the storeroom and the mezzanine; and the lunch room underneath, with a duct you can
   // only crawl through to the pump room, and up again to the dock. P is where people come in, facing the
-  // middle (centre), and things marks the things only here, with the arena's own cells over the shared
+  // middle (centre), and things marks the things only here (and the first aid kits and the coffee are
+  // bubble wrap, since your health comes back by itself), with the arena's own cells over the shared
   // ones (see ROOMS).
   const HALL = { c: 3, cf: 'concreteceil', cf2: 'lights', walls: 'plantwall', l: 24 };
   const ARENA = {
     id: 'shopfloor', name: 'THE SHOP FLOOR', centre: [17.5, 12.5],
-    things: { B: 'blaster', Q: 'rifle', O: 'boltbox' },
+    things: { B: 'blaster', Q: 'rifle', O: 'boltbox', f: 'bubblewrap', h: 'bubblewrap' },
     cells: {
       N: { wall: 'nightwindow' }, S: { wall: 'shutter' },
       // (the offices, a little taller than the ones upstairs, so there's room over you on the first step
@@ -862,6 +872,7 @@ window.AFTERHOURS = (function engine() {
     if (I.hp) { if (p.hp >= I.max) return; p.hp = Math.min(I.max, p.hp + I.hp); }
     if (I.armour) { if (p.armour >= I.max) return; p.armour = Math.min(I.max, p.armour + I.armour); if (!p.armourClass) p.armourClass = 1; }
     if (I.vest) { if (p.armour >= I.vest) return; p.armour = I.vest; p.armourClass = 1; }
+    if (I.shield) { if (p.shield >= DM.shield) return; p.shield = Math.min(DM.shield, p.shield + I.shield); }
     if (I.weapon) {
       const had = p.owned[I.weapon];
       if (had && p.ammo[I.ammo] >= AMMO_MAX[I.ammo]) return;
@@ -881,7 +892,7 @@ window.AFTERHOURS = (function engine() {
     if (I.fob) p.fobs[I.fob] = true;
     it.taken = true;
     p.bonus = 12;
-    if (g.dm) it.back = g.t + (it.kind === 'rifle' ? DM.back.rifle : I.weapon ? DM.back.weapon : DM.back.other);
+    if (g.dm) it.back = g.t + (it.kind === 'rifle' ? DM.back.rifle : I.weapon ? DM.back.weapon : I.shield ? DM.back.shield : DM.back.other);
     else if (!I.fob) { g.stats.items++; g.points += 25; }
     g.events.push({ e: 'pickup', p: k, kind: it.kind, msg: I.msg });
   }
@@ -1440,11 +1451,11 @@ window.AFTERHOURS = (function engine() {
     return g;
   }
   // what you come in with each time: full health, the stapler, and the pistol with DM.mags magazines for
-  // it (one in it), and nothing else
+  // it (one in it), and nothing else (no overshield)
   function kitOut(p) {
     const mag = DM_WEAPONS[1].mag;
     Object.assign(p, {
-      hp: MAX_HP, armour: 0, armourClass: 0, ammo: { darts: (DM.mags - 1) * mag, slugs: 0, bolts: 0 }, owned: WEAPONS.map((W, i) => i < 2),
+      hp: MAX_HP, shield: 0, hurtT: -DM.regen.wait, armour: 0, armourClass: 0, ammo: { darts: (DM.mags - 1) * mag, slugs: 0, bolts: 0 }, owned: WEAPONS.map((W, i) => i < 2),
       mag: WEAPONS.map((W, i) => (i === 1 ? mag : 0)),
       weapon: 1, pending: -1, wst: 'raise', wt: RAISE, shot: -100, refire: 0, pain: 0, bonus: 0, stand: 1, h: TALL, r: R,
       vx: 0, vy: 0, vz: 0, dead: false, deadT: 0, pitch: 0,
@@ -1515,6 +1526,10 @@ window.AFTERHOURS = (function engine() {
       if (!want || (under(g.map, p.x, p.y, R) && UC - p.z >= h - 1e-9)) { p.stand = s; p.h = h; }
     }
     walk(g, p, k, inp.move, inp.strafe, p.stand < 0.5 ? CROUCH_WALK : 1);
+    // health coming back, a while after you were last hurt; and an overshield wearing off
+    const calm = g.t - p.hurtT;
+    if (p.hp < MAX_HP && calm >= DM.regen.wait && (calm - DM.regen.wait) % DM.regen.every === 0) p.hp++;
+    if (p.shield > 0 && g.t % DM.shieldFade === 0) p.shield--;
     for (const it of g.items) {
       if (it.taken || Math.abs(it.x - p.x) > R + 0.25 || Math.abs(it.y - p.y) > R + 0.25 || Math.abs(it.z - p.z) > 0.5) continue;
       pickUp(g, p, k, it);
@@ -1603,15 +1618,19 @@ window.AFTERHOURS = (function engine() {
       dmHurt(g, best, roll(g, W.dmg), k, W.id, o.x - ca * R, o.y - sa * R, o.z + o.h * 0.6);
     } else if (traceWall(m, p.x, p.y, ez, ca, sa, W.reach) < W.reach) g.events.push({ e: 'thunk', p: k });
   }
-  // Player k hits player j for n with weapon w, at (x, y, z): and maybe that's them done for.
+  // Player k hits player j for n with weapon w, at (x, y, z): their overshield takes it first, then their
+  // health, and maybe that's them done for. The hit's sh is how much of n the overshield took.
   function dmHurt(g, j, n, k, w, x, y, z) {
     const o = g.players[j], p = g.players[k];
     if (o.dead || g.phase !== 'play') return;
-    n = Math.min(n, o.hp);
-    o.hp -= n;
+    n = Math.min(n, o.hp + o.shield);
+    const sh = Math.min(o.shield, n);
+    o.shield -= sh; o.hp -= n - sh;
+    o.hurtT = g.t;
     o.pain = Math.min(60, o.pain + 8 + n);
     o.hurtFrom = Math.atan2(p.y - o.y, p.x - o.x);
-    g.events.push({ e: 'hit', p: k, on: j, n, x, y, z });
+    g.events.push({ e: 'hit', p: k, on: j, n, sh, x, y, z });
+    if (sh && !o.shield) g.events.push({ e: 'popped', p: k, on: j }); // (their overshield's gone)
     if (o.hp > 0) return;
     o.dead = true; o.deadT = 0; o.by = k; o.deaths++;
     p.kills++;
@@ -1643,7 +1662,7 @@ window.AFTERHOURS = (function engine() {
   // back (0 if it's there); and each
   // door's height, what it's doing and how long it's been.
   const DM_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'ang', 'pitch', 'stand', 'hp', 'dead', 'deadT', 'by', 'weapon', 'pending', 'wst', 'wt',
-    'shot', 'refire', 'pain', 'hurtFrom', 'bonus', 'kills', 'deaths', 'left', 'fireWas', 'im', 'is', 'ic'];
+    'shot', 'refire', 'pain', 'hurtFrom', 'bonus', 'kills', 'deaths', 'left', 'fireWas', 'im', 'is', 'ic', 'shield', 'hurtT'];
   function dmSave(g) {
     return {
       v: VERSION, dm: 1, seed: g.seed, t: g.t, phase: g.phase, win: g.win,

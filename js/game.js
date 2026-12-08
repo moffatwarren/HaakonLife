@@ -705,6 +705,9 @@
     // and the ticks you hear when a shot of yours hits somebody, and when it's knocked them out
     hitmark: () => { tone(1900, 0.05, 'square', 0.2); tone(2800, 0.06, 'triangle', 0.22, 0, 0.015); },
     killmark: () => { tone(1320, 0.07, 'square', 0.13); tone(1760, 0.08, 'square', 0.13, 0, 0.06); tone(2640, 0.18, 'triangle', 0.17, 0, 0.12); },
+    // bubble wrap: a hit on someone's overshield pops a bubble or two, and the last of it goes all at once
+    shieldhit: (v = 1) => { tone(1500, 0.035, 'sine', 0.3 * v, 1000); noise(0.025, 4000, 0.3 * v); tone(2100, 0.035, 'sine', 0.25 * v, 1000, 0.04); noise(0.025, 4600, 0.25 * v, 0.04); },
+    popped: (v = 1) => { for (let k = 0; k < 7; k++) { tone(1100 + k * 260, 0.035, 'sine', 0.22 * v, 800, k * 0.028); noise(0.025, 3400 + k * 300, 0.25 * v, k * 0.028); } },
     // and reloading: the magazine out, then in again and the gun ready
     reload: (v = 1) => { noise(0.05, 1400, 0.45 * v); tone(260, 0.05, 'square', 0.18 * v, -80); noise(0.04, 2600, 0.3 * v, 0.12); },
     reloaded: (v = 1) => { noise(0.05, 1800, 0.2 * v); tone(400, 0.05, 'square', 0.08 * v, 120); noise(0.04, 3000, 0.14 * v, 0.08); tone(650, 0.04, 'square', 0.08 * v, 0, 0.08); },
@@ -26692,13 +26695,14 @@
     let sens = Math.min(MOUSE_SPEEDS, +store.get('ah.mousespeed') || 4);
     // what's on the screen: fx (puffs where shots landed), lines (the shots' lines), nums (the damage
     // you did, over whoever you did it to), mark (the hit marker: ticks left, and whether it was a
-    // knockout), flashT (how long each player shows white, hit), feed (who got whom), big (a line across
-    // the middle), note (what you picked up), flash (your own shot lighting things up), bob and bobK
-    // (your weapon bobbing as you walk), pics (each player's pictures), gotBy (who got you), help (ticks
-    // the keys are shown for)
-    let fx, lines, nums, mark, flashT, feed, big, note, flash, bob = 0, bobK = 0, pics, gotBy, help;
+    // knockout, or all on an overshield), flashT (how long each player shows white, hit, and flashB, whether
+    // it's blue, a hit on their overshield), hitB (whether the last hit on you was all on yours), feed (who
+    // got whom), big (a line across the middle), note (what you picked up), flash (your own shot lighting
+    // things up), bob and bobK (your weapon bobbing as you walk), pics (each player's pictures), gotBy (who
+    // got you), help (ticks the keys are shown for)
+    let fx, lines, nums, mark, flashT, flashB, hitB, feed, big, note, flash, bob = 0, bobK = 0, pics, gotBy, help;
     function fresh() {
-      fx = []; lines = []; nums = []; mark = { t: 0, kill: false }; flashT = [0, 0, 0, 0]; feed = []; big = null; note = null;
+      fx = []; lines = []; nums = []; mark = { t: 0, kill: false }; flashT = [0, 0, 0, 0]; flashB = []; hitB = false; feed = []; big = null; note = null;
       flash = 0; pics = []; gotBy = -1; help = 600; pitch = 0; lastTurn = 0;
       ahMouse.dx = 0; ahMouse.dy = 0; ahMouse.use = 0; ahMouse.wheel = 0;
     }
@@ -26864,15 +26868,21 @@
         case 'reloaded': sfx('reloaded', 1); break;
         case 'land': sfx('thump'); break;
         case 'door': sfx('slide', 1); break;
-        case 'pickup': { const I = AH.ITEMS[e.kind]; sfx(I && I.weapon ? 'power' : 'blip', true); note = { s: e.msg, t: 150 }; break; }
+        case 'pickup': { const I = AH.ITEMS[e.kind]; sfx(I && (I.weapon || I.shield) ? 'power' : 'blip', true); note = { s: e.msg, t: 150 }; break; }
       }
     }
     // the damage you did to someone, over them: added to what's already up for them, if it's only just
-    // gone up (a scattergun's pellets, or the blaster's darts coming one after another)
+    // gone up (a scattergun's pellets, or the blaster's darts coming one after another). What their
+    // overshield took (sh) goes up on its own, in blue, and what got through to their health in the
+    // usual colours.
     function addNum(e) {
-      const n = nums.find((x) => x.on === e.on && x.t < 24);
-      if (n) Object.assign(n, { n: n.n + e.n, t: Math.min(n.t, 6), x: e.x, y: e.y, z: e.z });
-      else nums.push({ on: e.on, n: e.n, x: e.x, y: e.y, z: e.z, t: 0 });
+      const part = (n, sh) => {
+        if (n <= 0) return;
+        const o = nums.find((x) => x.on === e.on && x.sh === sh && x.t < 24);
+        if (o) Object.assign(o, { n: o.n + n, t: Math.min(o.t, 6), x: e.x, y: e.y, z: e.z });
+        else nums.push({ on: e.on, sh, n, x: e.x, y: e.y, z: e.z, t: 0 });
+      };
+      part(e.sh || 0, true); part(e.n - (e.sh || 0), false);
     }
     // what the server says happened (your own moving and shooting are already heard and seen, from
     // mine)
@@ -26884,12 +26894,16 @@
         case 'tr': if (!ours) shotLine(e.p, e); break;
         case 'staple': if (!ours) soundOf('staple', e.p, 14); break;
         case 'reload': case 'reloaded': if (!ours) soundOf(e.e, e.p, 12); break;
-        case 'hit':
-          flashT[e.on] = 8;
-          fx.push({ x: e.x, y: e.y, z: e.z, frames: SPR.sparks.frames, t: 0, k: 0.45 }); // (small, so it doesn't hide them)
-          if (ours) { if (!mark.kill || mark.t < 8) mark = { t: 12, kill: false }; sfx('hitmark'); addNum(e); }
-          else if (e.on === at) sfx('ouch', 2.2);
+        case 'hit': {
+          // (blue, and bubbles popping, for a hit their overshield took all of)
+          const sh = e.sh > 0 && e.sh >= e.n;
+          flashT[e.on] = 8; flashB[e.on] = sh;
+          fx.push({ x: e.x, y: e.y, z: e.z, frames: (e.sh ? SPR.bubbles : SPR.sparks).frames, t: 0, k: 0.45 }); // (small, so it doesn't hide them)
+          if (ours) { if (!mark.kill || mark.t < 8) mark = { t: 12, kill: false, sh }; sfx(sh ? 'shieldhit' : 'hitmark'); addNum(e); }
+          else if (e.on === at) { hitB = sh; if (sh) sfx('shieldhit', 1.2); else sfx('ouch', 2.2); }
           break;
+        }
+        case 'popped': if (e.p === at || e.on === at) sfx('popped'); else soundOf('popped', e.on, 16); break;
         case 'kill':
           feed.push({ a: e.p, b: e.on, w: e.w, t: 0 });
           if (feed.length > 4) feed.shift();
@@ -26954,7 +26968,7 @@
           const dir = Math.abs(rel) < Math.PI / 4 ? 'down' : Math.abs(rel) > Math.PI * 3 / 4 ? 'up' : rel > 0 ? 'right' : 'left';
           pic = P[dir][Math.hypot(o.vx, o.vy) > 0.012 ? 1 + ((pg.t >> 3) & 1) : 0];
         }
-        list.push({ x, y, z, pic, k: P.k, ky: o.dead ? P.k : P.k * o.h / AH.TALL, solid: flashT[j] & 2 ? 0xffffffff : 0 });
+        list.push({ x, y, z, pic, k: P.k, ky: o.dead ? P.k : P.k * o.h / AH.TALL, solid: flashT[j] & 2 ? (flashB[j] ? 0xffffd080 : 0xffffffff) : 0 });
       });
       for (const e of fx) { const f = e.frames[Math.min(e.frames.length - 1, e.t >> 2)], k = e.k || 1; list.push({ x: e.x, y: e.y, z: e.z - f.h * k / 128, pic: f, k }); }
       // (the shots: bright at first, then fading)
@@ -26968,11 +26982,12 @@
     function overlays(me) {
       const on = last.ph === 'play' && pg.phase !== 'done';
       // hit: the screen goes red, and which way it came from shows round the middle
+      // (blue, for a hit your overshield took all of)
       if (me.pain && !me.dead) {
-        fine(0, 0, SW, 200, 'rgba(255, 30, 20, ' + Math.min(0.4, me.pain * 0.01) + ')');
+        fine(0, 0, SW, 200, (hitB ? 'rgba(60, 170, 255, ' : 'rgba(255, 30, 20, ') + Math.min(0.4, me.pain * 0.01) + ')');
         const rel = me.hurtFrom - me.ang;
         ctx.save();
-        ctx.globalAlpha = Math.min(0.9, me.pain / 25); ctx.strokeStyle = '#ff3020'; ctx.lineWidth = 5;
+        ctx.globalAlpha = Math.min(0.9, me.pain / 25); ctx.strokeStyle = hitB ? '#50b8ff' : '#ff3020'; ctx.lineWidth = 5;
         ctx.beginPath(); ctx.arc(160, 100, 64, -Math.PI / 2 + rel - 0.4, -Math.PI / 2 + rel + 0.4); ctx.stroke();
         ctx.restore();
       }
@@ -26981,11 +26996,13 @@
       for (const n of nums) {
         const s = view.project(n.x, n.y, n.z + 0.3 + n.t * 0.008);
         if (!s) continue;
-        const str = String(n.n), k = n.n >= 50 ? 3 : 2, w = str.length * 6 * k, x = Math.round(s[0] / 2 - w / 2), y = Math.round(s[1] / 2 - 5 * k);
+        const str = String(n.n), k = n.n >= 50 ? 3 : 2, w = str.length * 6 * k, x = Math.round(s[0] / 2 - w / 2);
+        // (what their overshield took, in blue, sits over what got through to their health)
+        const y = Math.round(s[1] / 2 - 5 * k) - (n.sh && nums.some((o) => o.on === n.on && !o.sh && o.t < 50) ? 7 * k + 2 : 0);
         if (y < 0 || y > 190) continue;
         ctx.save();
         ctx.globalAlpha = n.t < 30 ? 1 : Math.max(0, 1 - (n.t - 30) / 20);
-        text(str, x + 1, y + 1, k, '#000000'); text(str, x, y, k, n.n >= 50 ? '#ff6030' : '#ffe840');
+        text(str, x + 1, y + 1, k, '#000000'); text(str, x, y, k, n.sh ? '#80d8ff' : n.n >= 50 ? '#ff6030' : '#ffe840');
         ctx.restore();
       }
       // the crosshair, the hit marker round it (red for a knockout), and the name of whoever's in it
@@ -26998,7 +27015,7 @@
           ctx.lineCap = 'round';
           for (const pass of [0, 1]) {
             ctx.lineWidth = pass ? (mark.kill ? 2 : 1.5) : (mark.kill ? 3.5 : 3);
-            ctx.strokeStyle = pass ? (mark.kill ? '#ff3828' : '#ffffff') : 'rgba(0, 0, 0, 0.55)';
+            ctx.strokeStyle = pass ? (mark.kill ? '#ff3828' : mark.sh ? '#80d8ff' : '#ffffff') : 'rgba(0, 0, 0, 0.55)';
             ctx.beginPath();
             for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { ctx.moveTo(160 + sx * r0, 100 + sy * r0); ctx.lineTo(160 + sx * r1, 100 + sy * r1); }
             ctx.stroke();
@@ -27084,7 +27101,14 @@
         big2(inIt, x, me.wst === 'reload' ? DIM : me.mag[me.weapon] <= W.mag / 4 ? LOW : AMBER);
         text(more, x + inIt.length * 12 + 1, Y + 14, 1, me.ammo[W.ammo] ? '#9a9aa8' : LOW);
       }
-      panel(54, 58, 'HEALTH'); const hp = Math.max(0, me.hp) + '%'; big2(hp, 83 - hp.length * 6, me.hp < 25 ? LOW : AMBER);
+      // (health: green while it's coming back by itself; and an overshield, a bar of bubble wrap under it)
+      const healing = !me.dead && me.hp < AH.MAX_HP && pg.t - me.hurtT >= AH.DM.regen.wait;
+      panel(54, 58, 'HEALTH'); const hp = Math.max(0, me.hp) + '%'; big2(hp, 83 - hp.length * 6, healing ? '#80e070' : me.hp < 25 ? LOW : AMBER);
+      if (me.shield > 0) {
+        const w = Math.max(3, 50 * Math.min(1, me.shield / AH.DM.shield));
+        roundBox(58, Y + 22, 50, 5, 1.5, '#0c1a26'); roundBox(58, Y + 22, w, 5, 1.5, '#60c0f0');
+        for (let x = 60; x < 58 + w - 2; x += 4) fine(x, Y + 23, 1.5, 1.5, '#e0f6ff');
+      }
       panel(114, 54, 'ARMS');
       for (let w = 0; w < 5; w++) {
         const x = 119 + w * 10, now = me.weapon === w, has = me.owned[w];
