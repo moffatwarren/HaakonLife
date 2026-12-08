@@ -18,7 +18,7 @@ import vm from 'node:vm';
 // js/afterhours.js's VERSION: tools/check_games.mjs stops the site deploying until this matches, so a
 // change to the rules always changes this folder too, which is what makes Render deploy the server
 // again (a browser only plays live against a server with the very same rules)
-export const VERSION = 'cnmt9t';
+export const VERSION = 'z29o6q';
 
 export const hz = 30; // each tick is STEPS of the match's (it runs at 60 a second)
 const STEPS = 2;
@@ -47,7 +47,7 @@ export function load() {
 // matches), n (counts the match's ticks), ev (what happened since the last view) and evNext (what's
 // happened since the last tick, someone leaving, for the next view); last: the last match's results.
 export function create({ rng }) {
-  return { rng, slots: Array(SIZE).fill(null), host: null, ph: 'lobby', t: 0, g: null, ids: [], hold: [], hist: [], gn: 0, n: 0, ev: [], evNext: [], last: null };
+  return { rng, slots: Array(SIZE).fill(null), host: null, ph: 'lobby', t: 0, arena: 0, g: null, ids: [], hold: [], hist: [], gn: 0, n: 0, ev: [], evNext: [], last: null };
 }
 
 const slotOf = (s, id) => s.slots.findIndex((q) => q && q.id === id);
@@ -136,9 +136,12 @@ const merge = (e, f) => ({
 });
 
 // The match starts, with everyone in the lobby in the order of their spots.
+// Automatically picks THE SHIPPING BAY (arena 1) when more than 2 players are in the lobby,
+// and THE SHOP FLOOR (arena 0) for 2 players.
 function start(s) {
   const here = s.slots.filter(Boolean);
-  s.g = load().create({ dm: true, seed: Math.floor(s.rng() * 2 ** 31) || 1, players: here.map((q) => ({ name: q.n })) });
+  s.arena = here.length > 2 ? 1 : 0;
+  s.g = load().create({ dm: true, arena: s.arena, seed: Math.floor(s.rng() * 2 ** 31) || 1, players: here.map((q) => ({ name: q.n })) });
   s.ids = here.map((q) => q.id);
   s.hold = here.map(still);
   s.hist = [];
@@ -222,10 +225,10 @@ export function brief(s) {
 // happened since the last view).
 export function view(s, id) {
   const me = slotOf(s, id), base = { ph: s.ph, me, av: load().VERSION, last: s.last };
-  if (s.ph === 'lobby') return Object.assign(base, { slots: s.slots.map((q) => q && { id: q.id, n: q.n }), host: slotOf(s, s.host) });
+  if (s.ph === 'lobby') return Object.assign(base, { a: s.slots.filter(Boolean).length > 2 ? 1 : 0, slots: s.slots.map((q) => q && { id: q.id, n: q.n }), host: slotOf(s, s.host) });
   const g = s.g, at = s.ids.indexOf(id);
   return Object.assign(base, {
-    gn: s.gn, n: s.n, at,
+    gn: s.gn, n: s.n, at, a: s.arena,
     who: g.players.map((p, j) => ({ id: s.ids[j], n: p.name })),
     sv: tidy(g.save()), aq: at >= 0 ? s.hold[at].aq : 0,
     ev: s.ph === 'play' ? s.ev : [],

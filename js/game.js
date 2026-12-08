@@ -26741,7 +26741,7 @@
     // and loaded again from each new view, with your ticks it hasn't had played on top.
     function show(e) {
       if (!last) return;
-      if (!pg) pg = afterhoursNow = AH.create({ dm: true, players: last.who.map((w) => ({ name: String(w.n) })) });
+      if (!pg) pg = afterhoursNow = AH.create({ dm: true, arena: last.a || 0, players: last.who.map((w) => ({ name: String(w.n) })) });
       for (const o of off) { o[0] *= 0.85; o[1] *= 0.85; o[2] *= 0.85; }
       if (e) tickPg(e, true);
       if (last.n > loaded) {
@@ -27200,7 +27200,8 @@
         return;
       }
       const host = v.host === v.me, n = v.slots.filter(Boolean).length, hostName = (v.slots[v.host] || {}).n || 'The host';
-      ctext('DEATHMATCH: THE SHOP FLOOR', 10);
+      const arena = (AH.ARENAS && AH.ARENAS[v.a !== undefined ? v.a : (n > 2 ? 1 : 0)]) || AH.ARENA;
+      ctext('DEATHMATCH: ' + arena.name, 10);
       ctext('Every one for themselves, first to 10 knockouts', 22, col.mid);
       v.slots.forEach((qq, i) => {
         const y = 36 + i * 34;

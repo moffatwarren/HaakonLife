@@ -109,8 +109,8 @@ window.AFTERHOURS = (function engine() {
   const JUMP_V = 0.075, JUMP_BUF = 5, COYOTE = 4; // jumping in a deathmatch: lift, input buffer, coyote ticks
   const AIR_STEP = 0.15; // step-up while airborne (crates on a jump, without skipping mantling)
   const BHOP_MAX = 0.145; // top horizontal speed in the air (slide-jumps, crouch-bhops, wall-jumps)
-  const WALL_VZ = 0.074, WALL_SP = 0.132, WALL_COOL = 10; // wall-jumping: lift, kick speed, cooldown ticks
-  const MANTLE_T = 14, MANTLE_MAX = 0.95; // mantling: duration (ticks), max ledge rise above feet to catch
+  const WALL_VZ = 0.094, WALL_SP = 0.132, WALL_COOL = 10; // wall-jumping: high lift, kick speed, cooldown ticks
+  const MANTLE_T = 22, MANTLE_MAX = 0.95; // mantling: duration (ticks), max ledge rise above feet to catch
 
   // ---------- what's in the levels ----------
   // The monsters: r, half their width; h, their height; hp; speed (cells a tick); what they attack with
@@ -427,30 +427,33 @@ window.AFTERHOURS = (function engine() {
   // bubble wrap, since your health comes back by itself), with the arena's own cells over the shared
   // ones (see ROOMS).
   const HALL = { c: 3, cf: 'concreteceil', cf2: 'lights', walls: 'plantwall', l: 24 };
+  const ARENA_THINGS = { B: 'blaster', Q: 'rifle', O: 'boltbox', f: 'bubblewrap', h: 'bubblewrap' };
+  const arenaCells = (hall) => ({
+    N: { wall: 'nightwindow' }, S: { wall: 'shutter' },
+    // (the offices, a little taller than the ones upstairs, so there's room over you on the first step
+    // of the stairwell)
+    ',': Object.assign({}, ROOMS[','], { c: 1.25 }), '=': Object.assign({}, ROOMS['='], { c: 1.25 }),
+    '*': Object.assign({}, ROOMS['*'], { c: 1.25 }),
+    '.': Object.assign({ f: 0, ff: 'concrete', side: 'block' }, hall),
+    C: Object.assign({ f: 0.6, ff: 'cratetop', side: 'crate' }, hall), // a crate, to crouch behind
+    K: Object.assign({ f: 1.2, ff: 'cratetop', side: 'crate' }, hall), // two, stacked, to stand behind
+    U: Object.assign({ f: 1.25, ff: 'ahutop', side: 'ahu' }, hall), // an air handler
+    M: Object.assign({ f: 1.25, ff: 'grating', side: 'mezzside' }, hall), // the mezzanine / catwalk
+    X: Object.assign({ f: 1.85, ff: 'cratetop', side: 'mezzcrate' }, hall), // a crate on its edge
+    L: Object.assign({ f: 0.75, ff: 'concrete', side: 'dockface' }, hall, { l: 22 }), // the loading dock
+    1: Object.assign({ f: 0.25, ff: 'concrete', side: 'stepfront' }, hall, { l: 22 }),
+    2: Object.assign({ f: 0.5, ff: 'concrete', side: 'stepfront' }, hall, { l: 22 }),
+    3: Object.assign({ f: 0.75, ff: 'concrete', side: 'stepfront' }, hall, { l: 22 }),
+    4: Object.assign({ f: 1, ff: 'concrete', side: 'stepfront' }, hall, { l: 22 }),
+    '^': { f: 1.25, c: 2.5, ff: 'concrete', cf: 'concreteceil', l: 20, walls: 'block', side: 'stepfront' }, // the storeroom
+    J: { door: 'door', f: 1.25, open: 2.25, ff: 'sill', cf: 'doortrack', l: 20, walls: 'doorjamb', side: 'door' },
+    Y: { f: 0, c: 1.5, ff: 'concrete', cf: 'concreteceil', l: 18, walls: 'block', side: 'stepfront' }, // the pump room
+    V: { f: 0, c: 0.55, ff: 'duct', cf: 'duct', l: 12, walls: 'duct', side: 'duct' }, // the duct
+  });
   const ARENA = {
     id: 'shopfloor', name: 'THE SHOP FLOOR', centre: [17.5, 12.5],
-    things: { B: 'blaster', Q: 'rifle', O: 'boltbox', f: 'bubblewrap', h: 'bubblewrap' },
-    cells: {
-      N: { wall: 'nightwindow' }, S: { wall: 'shutter' },
-      // (the offices, a little taller than the ones upstairs, so there's room over you on the first step
-      // of the stairwell)
-      ',': Object.assign({}, ROOMS[','], { c: 1.25 }), '=': Object.assign({}, ROOMS['='], { c: 1.25 }),
-      '.': Object.assign({ f: 0, ff: 'concrete', side: 'block' }, HALL),
-      C: Object.assign({ f: 0.6, ff: 'cratetop', side: 'crate' }, HALL), // a crate, to crouch behind
-      K: Object.assign({ f: 1.2, ff: 'cratetop', side: 'crate' }, HALL), // two, stacked, to stand behind
-      U: Object.assign({ f: 1.25, ff: 'ahutop', side: 'ahu' }, HALL), // an air handler
-      M: Object.assign({ f: 1.25, ff: 'grating', side: 'mezzside' }, HALL), // the mezzanine
-      X: Object.assign({ f: 1.85, ff: 'cratetop', side: 'mezzcrate' }, HALL), // a crate on its edge
-      L: Object.assign({ f: 0.75, ff: 'concrete', side: 'dockface' }, HALL, { l: 22 }), // the loading dock
-      1: Object.assign({ f: 0.25, ff: 'concrete', side: 'stepfront' }, HALL, { l: 22 }),
-      2: Object.assign({ f: 0.5, ff: 'concrete', side: 'stepfront' }, HALL, { l: 22 }),
-      3: Object.assign({ f: 0.75, ff: 'concrete', side: 'stepfront' }, HALL, { l: 22 }),
-      4: Object.assign({ f: 1, ff: 'concrete', side: 'stepfront' }, HALL, { l: 22 }),
-      '^': { f: 1.25, c: 2.5, ff: 'concrete', cf: 'concreteceil', l: 20, walls: 'block', side: 'stepfront' }, // the storeroom
-      J: { door: 'door', f: 1.25, open: 2.25, ff: 'sill', cf: 'doortrack', l: 20, walls: 'doorjamb', side: 'door' },
-      Y: { f: 0, c: 1.5, ff: 'concrete', cf: 'concreteceil', l: 18, walls: 'block', side: 'stepfront' }, // the pump room
-      V: { f: 0, c: 0.55, ff: 'duct', cf: 'duct', l: 12, walls: 'duct', side: 'duct' }, // the duct
-    },
+    things: ARENA_THINGS,
+    cells: arenaCells(HALL),
     rows: [
       '#######' + '#NN#'.repeat(7) + '#',
       '#^^^^^#MMMMMMMMMMMMMMMMMMMMMMMMMMMM#',
@@ -480,6 +483,53 @@ window.AFTERHOURS = (function engine() {
       '####################################',
     ],
   };
+  // THE SHIPPING BAY: a bigger, taller arena (48 x 32) automatically picked for 3 or 4 players,
+  // built for sprinting, sliding, crouch-bhopping, wall-jumping and mantling. Wide east-west slide
+  // lanes, four central wall-jump pillars around a raised catwalk island, twin north and south
+  // mezzanines (with rifles facing each other), offices and a server room on the west with a
+  // slide-through duct hatch, a full-length loading dock on the east, and a break room + pump room
+  // linked by a duct along the south.
+  const HALL2 = { c: 3.4, cf: 'concreteceil', cf2: 'lights', walls: 'plantwall', l: 24 };
+  const SHIPPING_BAY = {
+    id: 'shippingbay', name: 'THE SHIPPING BAY', centre: [23.5, 15.5],
+    things: ARENA_THINGS,
+    cells: arenaCells(HALL2),
+    rows: [
+      '########NN##NN##NN##NN##NN##NN##NN##NN##########',
+      '#^^^^^#MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM#^^^^^#',
+      '#^^f^^JMMMMMMMMMMMMMMMMQMMMMMMMMMMMMMMMMMJ^^f^^#',
+      '#^P^^^#MMMOMMMMMMMMMMMMMMMMMMMMMMMMMMMPMM#^^^P^#',
+      '#^^^^^#MMXXMMMMXXMMMMXXMMMMXXMMMMXXMMMMMM#^^^^^#',
+      '#44####44..............................44##44###',
+      '#33####33........CC..........CC........33#LLLLL#',
+      '#22####22..............................22#LLxLLS',
+      '#11####11..x........................x..11#LLLLLS',
+      '#,,,,,#...................................LLLLL#',
+      '#,,f,,#P....UUU..................UUU......LLBLL#',
+      '#,,,,,D.....UUU..................UUU......LLLLLS',
+      '#=,,,,#......##..................##.....12LLLLLS',
+      '#=,,,,#......##......MMMMMM......##.....12LLLLLS',
+      '###D###..........1234MMMMMM4321...........LLLLL#',
+      '#*****V..........1234MMfMMM4321...........LLLLLS',
+      '#**B**#..............MMMMMM...............LLuLLS',
+      '#*****#......##..................##.......LLLLP#',
+      '#**x**D......##.......KK.........##.......LLLLLS',
+      '###D###...............KK................12LLLLLS',
+      '#,,,,,#...CC......................CC....12LLLLL#',
+      '#,,f,,D...................................LLLLLS',
+      '#=,,,,#P..............CC.................PLLLLLS',
+      '#=,,,,#.........11............11..........LLLLLS',
+      '#,,,,P#.........22............22..........LLLLL#',
+      '###D######D#####33#..........#33##########22####',
+      '#:::::::::::::##44#..........#44##YYYYYYYY11YYY#',
+      '#::++::::++:::##MMXXMMMMMMMMXXMM##YYYYYYYYYYYYY#',
+      '#::++::::++:::##MMOMMMQMMMMMMPMM##YYfYYYYYYYYYY#',
+      '#u::::P::::::w##MMMMMMMMMMMMMMMM##YYYYYYYYYYPYY#',
+      '#:::::::::::::VVVVVVVVVVVVVVVVVVVVYYYYYYYYYwYYY#',
+      '################################################',
+    ],
+  };
+  const ARENAS = [ARENA, SHIPPING_BAY];
 
   // ---------- reading a level ----------
   // The map, as arrays a cell each (cell i is x + y * w): solid; floor and ceil, heights; wall, a solid
@@ -1429,13 +1479,14 @@ window.AFTERHOURS = (function engine() {
   const eyeOf = (p) => (p.stand === undefined ? EYE : EYE_C + (EYE - EYE_C) * p.stand);
   const tallOf = (stand) => CROUCH_H + (TALL - CROUCH_H) * stand;
   function createDM(opts) {
+    const ai = Math.max(0, Math.min(ARENAS.length - 1, opts.arena | 0)), arena = ARENAS[ai];
     const g = {
-      dm: true, seed: (opts.seed | 0) || 1, goal: opts.goal || DM.goal, time: opts.time || DM.time, t: 0, phase: 'ready', win: -1,
+      dm: true, arena: ai, seed: (opts.seed | 0) || 1, goal: opts.goal || DM.goal, time: opts.time || DM.time, t: 0, phase: 'ready', win: -1,
       events: [], players: [], mons: [], items: [], decor: [], shots: [], doors: [], switched: [], found: [], triggered: [],
       map: null, nextId: 1, starts: [],
     };
     g.players = (opts.players && opts.players.length ? opts.players : [{ name: 'You' }]).map((pl) => ({ name: String(pl.name || 'Player').slice(0, 20) }));
-    const { m, things, starts } = build(ARENA), [cx, cy] = ARENA.centre;
+    const { m, things, starts } = build(arena), [cx, cy] = arena.centre;
     g.map = m;
     g.starts = starts.map((s) => ({ x: s.x, y: s.y, z: under(m, s.x, s.y, R) ? UF : 0, ang: wrapAngle(Math.atan2(cy - s.y, cx - s.x)) }));
     for (const th of things) {
@@ -1693,7 +1744,10 @@ window.AFTERHOURS = (function engine() {
     if (p.wjCool > 0) p.wjCool--;
     if (jPress) p.jumpBuf = JUMP_BUF;
     else if (p.jumpBuf > 0) p.jumpBuf--;
-    if (inp.sprint) p.sprint = !p.sprint;
+    // sprint activates on Shift while moving forward (W, or W + A/D); pressing Shift again keeps it on;
+    // releasing forward (stopping, moving backward or purely sideways) ends sprint until Shift is pressed again
+    if (inp.move <= 0) p.sprint = false;
+    else if (inp.sprint) p.sprint = true;
     if (p.mT > 0) {
       p.slide = false;
       mantleTick(g, p, inp);
@@ -1702,8 +1756,6 @@ window.AFTERHOURS = (function engine() {
       const ground = p.z <= UF + 1e-6, curC = UC, curF = UF;
       if (ground) { p.coyote = COYOTE; p.wjCool = 0; }
       else if (p.coyote > 0) p.coyote--;
-      // toggle sprint drops off naturally once you stop pushing forward on the ground
-      if (ground && !p.slide && inp.move <= 0 && !inp.sprint) p.sprint = false;
       // sliding: hold crouch while running (with an initial speed burst), or land fast while holding crouch
       if (!inp.crouch || !ground) {
         p.slide = false;
@@ -1728,19 +1780,24 @@ window.AFTERHOURS = (function engine() {
         const s = want ? Math.min(1, p.stand + step) : Math.max(0, p.stand - step), h = tallOf(s);
         if (!want || (under(g.map, p.x, p.y, R) && UC - p.z >= h - 1e-9)) { p.stand = s; p.h = h; }
       }
-      // mantling (walk into a ledge + jump, or jump/hold jump near a higher ledge), wall-jumping, or jumping
+      // airborne fresh jump press (Space tap / scroll-down) against a wall or higher climbable object:
+      // wall-jump takes priority over mantling; holding Space (or pressing Space on the ground against
+      // a low ledge) mantles
       let jumped = false;
-      const wantMantle = ground ? (p.jumpBuf > 0 && inp.move > 0) : ((inp.jump > 0 || p.jumpBuf > 0) && inp.move >= 0);
-      if (wantMantle && tryMantle(g, p, k, inp, ground)) {
-        mantleTick(g, p, inp);
-      } else {
-        if (p.jumpBuf > 0 && (ground || p.coyote > 0) && curC - p.z > p.h + 0.02) {
-          p.vz = JUMP_V; p.jumpBuf = 0; p.coyote = 0; p.slide = false; jumped = true;
-          g.events.push({ e: 'jump', p: k });
-        } else if (!ground && p.coyote === 0 && p.wjCool === 0 && p.jumpBuf > 0 && p.z > curF + 0.03 && tryWallJump(g, p, k)) {
-          jumped = true;
-        }
+      if (!ground && p.coyote === 0 && p.wjCool === 0 && p.jumpBuf > 0 && p.z > curF + 0.03 && tryWallJump(g, p, k)) {
+        jumped = true;
         dmWalk(g, p, k, inp, jumped);
+      } else {
+        const wantMantle = ground ? (p.jumpBuf > 0 && inp.move > 0) : (inp.jump === 1 && p.jumpBuf === 0 && inp.move >= 0);
+        if (wantMantle && tryMantle(g, p, k, inp, ground)) {
+          mantleTick(g, p, inp);
+        } else {
+          if (p.jumpBuf > 0 && (ground || p.coyote > 0) && curC - p.z > p.h + 0.02) {
+            p.vz = JUMP_V; p.jumpBuf = 0; p.coyote = 0; p.slide = false; jumped = true;
+            g.events.push({ e: 'jump', p: k });
+          }
+          dmWalk(g, p, k, inp, jumped);
+        }
       }
     }
     // health coming back, a while after you were last hurt; and an overshield wearing off
@@ -1957,7 +2014,7 @@ window.AFTERHOURS = (function engine() {
   return {
     create, LEVELS, ROOMS, THINGS, KINDS, SHOTS, ITEMS, DECOR, WEAPONS, AMMO_MAX,
     EYE, TALL, R, STEP, RAISE, DOOR_H, MAX_HP, MAX_BONUS, VERSION,
-    ARENA, DM, DM_WEAPONS, CROUCH_H, EYE_C, DM_PITCH, DM_TURN_MAX, HIT_R,
+    ARENA, ARENAS, DM, DM_WEAPONS, CROUCH_H, EYE_C, DM_PITCH, DM_TURN_MAX, HIT_R,
     DM_WALK, DM_SPRINT, DM_CROUCH, SLIDE_MIN, SLIDE_BOOST, SLIDE_STOP,
     JUMP_V, JUMP_BUF, BHOP_MAX, WALL_VZ, WALL_SP, MANTLE_T, MANTLE_MAX, eyeOf,
   };

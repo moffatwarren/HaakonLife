@@ -390,17 +390,27 @@ test('walk, toggle sprint, sprint-slide boost, crouch-bhop, ceiling bonk, and wa
   run(g, 80, [{ move: 1 }]);
   const walkSp = Math.hypot(p.vx, p.vy);
   assert.ok(Math.abs(walkSp - A.DM_WALK * 0.944) < 0.004 && !p.sprint, 'normal pace is walking (' + walkSp + ')');
-  // Shift toggles sprint on, faster than walk; tapping again toggles off; stopping resets sprint
+  // Shift activates sprint only while moving forward (W or W + A/D); pressing Shift again keeps it on;
+  // stopping or moving purely sideways / backward ends sprint and returns to walking pace
   put(g, 0, 9.5, 9.5, 0);
-  run(g, 1, [{ move: 1, sprint: true }]);
+  run(g, 1, [{ move: -1, sprint: true }]);
+  assert.equal(p.sprint, false, 'cannot sprint backward');
+  run(g, 1, [{ move: 0, strafe: 1, sprint: true }]);
+  assert.equal(p.sprint, false, 'cannot sprint purely sideways');
+  run(g, 1, [{ move: 1, strafe: 1, sprint: true }]);
+  assert.equal(p.sprint, true, 'can sprint forward + strafe');
   run(g, 80, [{ move: 1 }]);
   const sprintSp = Math.hypot(p.vx, p.vy);
-  assert.ok(p.sprint && sprintSp > walkSp * 1.4 && Math.abs(sprintSp - A.DM_SPRINT * 0.944) < 0.005, 'toggle sprint speeds up (' + sprintSp + ')');
+  assert.ok(p.sprint && sprintSp > walkSp * 1.4 && Math.abs(sprintSp - A.DM_SPRINT * 0.944) < 0.005, 'sprint speeds up (' + sprintSp + ')');
   run(g, 1, [{ move: 1, sprint: true }]);
-  assert.equal(p.sprint, false, 'Shift again toggles sprint off');
+  assert.equal(p.sprint, true, 'pressing Shift again keeps sprint active');
+  run(g, 1, [{ move: 0, strafe: 1 }]);
+  assert.equal(p.sprint, false, 'switching to pure strafe cancels sprint');
   run(g, 1, [{ move: 1, sprint: true }]);
   run(g, 5, [{ move: 0 }]);
   assert.equal(p.sprint, false, 'stopping resets sprint');
+  run(g, 60, [{ move: 1 }]);
+  assert.ok(!p.sprint && Math.abs(Math.hypot(p.vx, p.vy) - walkSp) < 0.004, 'moving again after stopping is back at walking pace');
   // walking + crouch does NOT slide
   put(g, 0, 9.5, 9.5, 0);
   run(g, 60, [{ move: 1 }]);
@@ -429,8 +439,10 @@ test('walk, toggle sprint, sprint-slide boost, crouch-bhop, ceiling bonk, and wa
   run(g, 1, [{ move: 1, jump: 2 }]);
   run(g, 6, [{ move: 1 }]); // airborne against west wall
   ev = run(g, 1, [{ jump: 2 }]);
-  assert.ok(ev.some((e) => e.e === 'walljump' && e.p === 0) && p.vx > 0.05 && p.vz > 0.05, 'wall-jump launches away from wall with momentum');
-  assert.ok(Math.hypot(p.vx, p.vy) >= A.WALL_SP - 0.005 && Math.hypot(p.vx, p.vy) <= A.BHOP_MAX + 1e-6, 'wall-jump carries strong speed');
+  assert.ok(ev.some((e) => e.e === 'walljump' && e.p === 0) && p.vx > 0.05 && p.vz > 0.08, 'wall-jump launches high and away from wall with momentum');
+  let wjPeak = p.z;
+  for (let i = 0; i < 30; i++) { run(g, 1, [{}]); if (p.z > wjPeak) wjPeak = p.z; }
+  assert.ok(wjPeak > 1.0, 'wall-jump soars high in the air (' + wjPeak + ')');
   // low ceiling (office, c = 1.25): bonks cleanly without clipping
   put(g, 0, 3.5, 10.5, 0);
   run(g, 1, [{ jump: 2 }]);
@@ -453,17 +465,25 @@ test('mantling: climbs the dock, air handlers, mezzanine gaps and desks (auto-cr
   assert.ok(!run(g, A.MANTLE_T - 2, [{ move: 1, fire: true }]).some((e) => e.e === 'fire'), 'no firing while mantling');
   run(g, 4, [{ move: 1 }]);
   assert.ok(Math.abs(p.z - 0.75) < 1e-6 && p.mT === 0, 'landed cleanly on the loading dock');
-  // mezzanine gap (row 4 col 11 is M, f = 1.25; row 5 col 11 is floor, f = 0): jump + hold Space mantles up
+  // mezzanine gap (row 4 col 11 is M, f = 1.25; row 5 col 11 is floor, f = 0):
+  // pressing jump again in mid-air against a higher mantleable object wall-jumps (priority over mantle!)
   put(g, 0, 11.5, 5.3, -Math.PI / 2);
-  ev = run(g, 1, [{ move: 1, jump: 2 }]).concat(run(g, 30, [{ move: 1, jump: 1 }]));
-  assert.ok(ev.some((e) => e.e === 'mantle') && Math.abs(p.z - 1.25) < 1e-6, 'jump + mantle up onto the mezzanine');
+  run(g, 1, [{ move: 1, jump: 2 }]);
+  run(g, 6, [{ move: 1 }]);
+  ev = run(g, 1, [{ move: 1, jump: 2 }]);
+  assert.ok(ev.some((e) => e.e === 'walljump') && !ev.some((e) => e.e === 'mantle') && p.vy > 0.05, 'wall-jump takes priority over mantle on fresh jump press');
+  // holding Space instead climbs onto the mezzanine over MANTLE_T (22) ticks
+  run(g, 40, [{}]);
+  put(g, 0, 11.5, 5.3, -Math.PI / 2);
+  ev = run(g, 1, [{ move: 1, jump: 2 }]).concat(run(g, 40, [{ move: 1, jump: 1 }]));
+  assert.ok(ev.some((e) => e.e === 'mantle') && Math.abs(p.z - 1.25) < 1e-6, 'jump + hold Space mantles up onto the mezzanine');
   // mezzanine crate X (row 4 col 9 is X, f = 1.85) cannot be mantled straight from the floor (row 5 col 9)
   put(g, 0, 9.5, 5.3, -Math.PI / 2);
-  ev = run(g, 1, [{ move: 1, jump: 2 }]).concat(run(g, 30, [{ move: 1, jump: 1 }]));
+  ev = run(g, 1, [{ move: 1, jump: 2 }]).concat(run(g, 40, [{ move: 1, jump: 1 }]));
   assert.ok(!ev.some((e) => e.e === 'mantle') && p.z < 1.25, 'cannot mantle X crate straight from the floor');
   // office desk (=, f = 0.45, c = 1.25) at row 12 col 1: mantling auto-crouches to fit under the 1.25 ceiling
   put(g, 0, 2.3, 12.5, Math.PI);
-  ev = run(g, 1, [{ move: 1, jump: 2 }]).concat(run(g, 20, [{ move: 1 }]));
+  ev = run(g, 1, [{ move: 1, jump: 2 }]).concat(run(g, 30, [{ move: 1 }]));
   assert.ok(ev.some((e) => e.e === 'mantle') && Math.abs(p.z - 0.45) < 1e-6 && p.z + p.h <= m.ceil[cellOf(g, p.x, p.y)] + 1e-9, 'desk mantle auto-crouches safely');
 });
 
@@ -608,4 +628,115 @@ test('server lag compensation, fast mouse flicks, and scroll-down jumps work end
   const diff = Math.abs(Math.atan2(Math.sin(s.g.players[0].ang - a0 - Math.PI / 2), Math.cos(s.g.players[0].ang - a0 - Math.PI / 2)));
   assert.ok(diff < 1e-6, 'fast 90-degree flick applied in one tick');
   assert.ok(s.g.players[0].z > 0, 'scroll-down jump lifted player off the floor');
+});
+
+test('THE SHIPPING BAY: bigger 3-4 player arena is well-formed, reachable, climbable, and fuzz-safe', () => {
+  const ar = A.ARENAS[1], rows = ar.rows;
+  assert.equal(ar.name, 'THE SHIPPING BAY');
+  assert.ok(rows[0].length > A.ARENA.rows[0].length && rows.length > A.ARENA.rows.length, 'bigger than THE SHOP FLOOR');
+  for (const r of rows) assert.equal(r.length, rows[0].length, 'every row as wide');
+  const g = A.create({ dm: true, arena: 1, seed: 2, players: players(4) }), m = g.map;
+  assert.ok(g.starts.length >= 10, 'plenty of spawn points for 4 players');
+  for (const s of g.starts) {
+    const i = cellOf(g, s.x, s.y);
+    assert.ok(!m.solid[i] && m.ceil[i] - m.floor[i] >= A.TALL && s.z === m.floor[i], 'clean spawn at ' + s.x + ', ' + s.y);
+  }
+  const top = (i) => { const d = g.doors.find((o) => o.i === i); return d ? d.open : m.ceil[i]; };
+  // standing headroom across every walkable step
+  const tight = [];
+  for (let c = 0; c < m.w * m.h; c++) {
+    if (m.solid[c] || top(c) - m.floor[c] < A.TALL) continue;
+    for (const nb of [c + 1, c + m.w]) {
+      if (nb >= m.w * m.h || m.solid[nb] || top(nb) - m.floor[nb] < A.TALL || Math.abs(m.floor[nb] - m.floor[c]) > A.STEP + 1e-9) continue;
+      if (Math.min(top(c), top(nb)) - Math.max(m.floor[c], m.floor[nb]) < A.TALL) tight.push((c % m.w) + ',' + Math.floor(c / m.w));
+    }
+  }
+  assert.deepEqual(tight, [], 'room to stand on every step');
+  // every non-prop cell & every item reachable from every spawn
+  const reach = (from) => {
+    const seen = new Uint8Array(m.w * m.h), q = [from];
+    seen[from] = 1;
+    for (let h = 0; h < q.length; h++) {
+      const c = q[h];
+      for (const nb of [c - 1, c + 1, c - m.w, c + m.w]) {
+        if (seen[nb] || m.solid[nb] || m.floor[nb] - m.floor[c] > A.STEP + 1e-9 || top(nb) - Math.max(m.floor[nb], m.floor[c]) < A.CROUCH_H) continue;
+        seen[nb] = 1; q.push(nb);
+      }
+    }
+    return seen;
+  };
+  const open = [];
+  for (let i = 0; i < m.w * m.h; i++) if (!m.solid[i] && top(i) - m.floor[i] >= A.CROUCH_H && !g.doors.some((d) => d.i === i)) open.push(i);
+  for (const s of g.starts) {
+    const seen = reach(cellOf(g, s.x, s.y));
+    const missed = open.filter((i) => !seen[i] && !['C', 'K', 'U', 'X', '=', '+'].includes(rows[Math.floor(i / m.w)][i % m.w]));
+    assert.deepEqual(missed, [], 'everywhere reachable from ' + s.x + ', ' + s.y);
+    for (const it of g.items) assert.ok(seen[cellOf(g, it.x, it.y)], it.kind + ' reachable');
+  }
+  for (const k of ['rifle', 'blaster', 'scatter', 'bubblewrap']) assert.ok(g.items.filter((it) => it.kind === k).length >= 2, 'at least two ' + k);
+  // walk straight up every major staircase
+  const stairs = [
+    { name: 'NW stairwell', x: 1.5, y: 9.5, ang: -Math.PI / 2, gain: 0.9 },
+    { name: 'north hall left stairs', x: 7.5, y: 9.5, ang: -Math.PI / 2, gain: 0.9 },
+    { name: 'north hall right stairs', x: 39.5, y: 9.5, ang: -Math.PI / 2, gain: 0.9 },
+    { name: 'central island west ramp', x: 16.5, y: 14.5, ang: 0, gain: 0.9 },
+    { name: 'central island east ramp', x: 31.5, y: 14.5, ang: Math.PI, gain: 0.9 },
+    { name: 'south balcony left stairs', x: 16.5, y: 22.5, ang: Math.PI / 2, gain: 0.9 },
+    { name: 'south balcony right stairs', x: 30.5, y: 22.5, ang: Math.PI / 2, gain: 0.9 },
+    { name: 'east dock steps', x: 39.5, y: 12.5, ang: 0, gain: 0.6 },
+    { name: 'SE pump room steps', x: 42.5, y: 27.5, ang: -Math.PI / 2, gain: 0.6 },
+  ];
+  for (const st of stairs) {
+    const h = A.create({ dm: true, arena: 1, seed: 3, players: players(2) });
+    while (h.phase === 'ready') h.step([]);
+    const p = put(h, 0, st.x, st.y, st.ang); put(h, 1, 2.5, 29.5);
+    const was = p.z;
+    run(h, 120, [{ move: 1 }]);
+    assert.ok(p.z >= was + st.gain && p.z === h.map.floor[cellOf(h, p.x, p.y)], st.name + ' climbed to ' + p.z);
+  }
+  // 10,000-tick fuzz with sprint, slide, crouch-bhop, wall-jump and mantle on THE SHIPPING BAY
+  while (g.phase === 'ready') g.step([]);
+  const rng = seeded(11);
+  let ins = [];
+  for (let i = 0; i < 10000 && g.phase === 'play'; i++) {
+    if (i % 10 === 0) ins = g.players.map(() => ({ move: Math.round(rng() * 2 - 1), strafe: Math.round(rng() * 2 - 1), turn: (rng() - 0.5) * 1.2,
+      pitch: (rng() - 0.5) * 0.8, fire: rng() < 0.4, use: rng() < 0.05, crouch: rng() < 0.3, sprint: rng() < 0.15, jump: rng() < 0.15 ? 2 : rng() < 0.25 ? 1 : 0 }));
+    g.step(ins);
+    for (const p of g.players) {
+      if (p.dead) continue;
+      const i0 = cellOf(g, p.x, p.y);
+      assert.ok(!m.solid[i0] && p.z >= m.floor[i0] - 1e-9 && p.z + p.h <= m.ceil[i0] + 1e-9 && Number.isFinite(p.x + p.y + p.z), 'valid position on SHIPPING BAY');
+    }
+  }
+});
+
+test('server automatically selects THE SHOP FLOOR for 2 players and THE SHIPPING BAY for 3 or 4 players', () => {
+  const s = table();
+  dm.sit(s, 'a', 'Ann'); dm.sit(s, 'b', 'Bob');
+  assert.equal(dm.view(s, 'a').a, 0, '2 players in lobby -> THE SHOP FLOOR (0)');
+  dm.sit(s, 'c', 'Cy');
+  assert.equal(dm.view(s, 'a').a, 1, '3 players in lobby -> THE SHIPPING BAY (1)');
+  dm.stand(s, 'c');
+  assert.equal(dm.view(s, 'a').a, 0, 'back down to 2 -> THE SHOP FLOOR (0)');
+  // start with 2 -> arena 0
+  dm.input(s, 'a', { go: true });
+  assert.equal(s.arena, 0);
+  assert.equal(dm.view(s, 'a').a, 0);
+  // start a fresh lobby with 3 -> arena 1, and a client loads it cleanly
+  const s2 = table(2);
+  dm.sit(s2, 'a', 'Ann'); dm.sit(s2, 'b', 'Bob'); dm.sit(s2, 'c', 'Cy');
+  dm.input(s2, 'a', { go: true });
+  assert.equal(s2.arena, 1);
+  assert.equal(s2.g.arena, 1);
+  const v = dm.view(s2, 'a');
+  assert.equal(v.a, 1);
+  const client = A.create({ dm: true, arena: v.a, players: players(3) });
+  client.load(v.sv);
+  assert.equal(client.map.w, A.ARENAS[1].rows[0].length);
+  // 4 players -> also arena 1
+  const s3 = table(3);
+  for (const id of ['a', 'b', 'c', 'd']) dm.sit(s3, id, id.toUpperCase());
+  assert.equal(dm.view(s3, 'a').a, 1);
+  dm.input(s3, 'a', { go: true });
+  assert.equal(s3.arena, 1);
 });

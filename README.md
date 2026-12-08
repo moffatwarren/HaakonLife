@@ -388,12 +388,15 @@ Walk up to these and press A:
       you aim, up and down too, to the first player or wall in its way, with short-window server lag
       compensation so moving targets feel crisp. Crouching makes you half as
       tall, so a crate hides you, and you walk at half speed; it's also the only way through the duct.
-      Pressing Shift toggles sprint (resetting when you stop pushing forward); holding C or Left Ctrl
-      while sprinting starts a fast slide with an initial speed burst, and jumping while sliding and
-      holding crouch lets you bunnyhop with that momentum. Jumping into a wall and pressing jump
-      again wall-jumps off it with speed, while pressing or holding jump against climbable ledges
-      lets you mantle onto crates, the loading dock, air handlers, stacked crates, office desks
-      (auto-crouching) and the mezzanine gaps, dipping your weapon for a moment while you climb.
+      Pressing Shift while moving forward (W, or W + A/D) starts sprinting and stays sprinting if
+      pressed again; stopping or moving backward / purely sideways drops you back to walking pace
+      until you press Shift again. Holding C or Left Ctrl while sprinting starts a fast slide with
+      an initial speed burst, and jumping while sliding and holding crouch lets you bunnyhop with
+      that momentum. Pressing jump again in mid-air against a wall or higher ledge wall-jumps high
+      off it with momentum (taking priority over mantling), while holding Space against a climbable
+      ledge (or jumping straight into a low ledge from the ground) mantles onto crates, the loading
+      dock, air handlers, stacked crates, office desks (auto-crouching) and the mezzanine gaps,
+      dipping your weapon while you climb.
       Doors stay how they're left. Done for, you're out for a moment, then a click or Space puts you back in
       somewhere away from everybody (or you're put back after 5 seconds). You lose everything you'd
       picked up, and come back with the stapler and the pistol, with two magazines for it (one in it,
@@ -433,13 +436,19 @@ Walk up to these and press A:
       flash white. Whoever's hit sees a red arc on the side it came from. Knockouts go up in the
       corner (ANN darted BOB), with YOU GOT BOB! or BOB GOT YOU across the middle. The scores and the
       time left are at the top right, and the status bar has your knockouts and your place.
-    - **THE SHOP FLOOR:** the plant where the air handlers are built, after hours. The hall in the
+    - **THE SHOP FLOOR (2 players):** the plant where the air handlers are built, after hours. The hall in the
       middle has crates to crouch behind, stacks of them and air handlers to stand behind, and along
       its top a mezzanine, up a flight of stairs at either end, with crates along its edge to shoot
       from behind and gaps to drop down through. The rifle's up there. Off the hall are the loading
       dock up a step on the right (with the blaster), two offices on the left with a stairwell up to
       a storeroom on the mezzanine, and the lunch room along the bottom (with the scattergun), where a
       duct you can only crawl through goes to the pump room and up again to the dock.
+    - **THE SHIPPING BAY (3–4 players):** automatically picked whenever more than two players are in
+      the lobby. A larger, taller warehouse (`48 x 32`) built for sprint-sliding, crouch-bhopping,
+      wall-jumping and mantling: wide east-west slide lanes, four central wall-jump pillars around a
+      raised catwalk island, twin north and south mezzanines with opposing rifles, west offices and a
+      server room with a slide-through duct hatch, a full-length east loading dock, and a south break
+      room and pump room linked by an underpass duct.
   - **The code:** the rules are `js/afterhours.js` (`AFTERHOURS`), with no drawing or keys, so the
     game server runs the same file for the deathmatch (`server/tables/afterhours.js`), and
     `server/test/afterhours.test.js` and `server/test/deathmatch.test.js` play them. A level is its rows, a character to a cell: `ROOMS` are the cells every level
