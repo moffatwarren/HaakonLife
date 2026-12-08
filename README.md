@@ -379,7 +379,7 @@ Walk up to these and press A:
       for a weapon and 30 for the rifle.
     - **The weapons** each do the same every time, so you can count: the stapler 35, up close; the
       pistol 17 a dart; the scattergun 10 for each of its seven slugs; the foam blaster 9 a dart, ten
-      times a second; and the foam dart rifle 75, slowly, with long darts of its own.
+      times a second; and the foam dart rifle 75, a shot every second and a half, with long darts of its own.
     - **Reloading:** a gun holds a magazine at a time: 12 darts in the pistol, 6 shots in the
       scattergun, 30 darts in the blaster and 3 in the rifle. Once it's empty it reloads by itself,
       from what you're carrying for it, and R reloads it sooner. That takes a moment (1 second for

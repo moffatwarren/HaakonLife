@@ -168,7 +168,7 @@ window.AFTERHOURS = (function engine() {
     { id: 'pistol', name: 'FOAM DART PISTOL', ammo: 'darts', dmg: [5, 15], pellets: 1, spread: 0.04, delay: 20, dm: { dmg: [17, 17], spread: 0.02, delay: 16, mag: 12, reload: 60 } },
     { id: 'scatter', name: 'FOAM SCATTERGUN', ammo: 'slugs', dmg: [5, 15], pellets: 7, spread: 0.1, delay: 56, dm: { dmg: [10, 10], spread: 0.075, mag: 6, reload: 100 } },
     { id: 'blaster', name: 'FOAM BLASTER', ammo: 'darts', dmg: [5, 15], pellets: 1, spread: 0.035, delay: 6, dm: { dmg: [9, 9], mag: 30, reload: 120 } },
-    { id: 'rifle', name: 'FOAM DART RIFLE', ammo: 'bolts', dmg: [40, 90], pellets: 1, spread: 0, delay: 70, dm: { dmg: [75, 75], mag: 3, reload: 110 } },
+    { id: 'rifle', name: 'FOAM DART RIFLE', ammo: 'bolts', dmg: [40, 90], pellets: 1, spread: 0, delay: 70, dm: { dmg: [75, 75], delay: 90, mag: 3, reload: 110 } },
   ];
   const DM_WEAPONS = WEAPONS.map((W) => Object.assign({}, W, W.dm)); // (the weapons as they are in a deathmatch)
   // the characters in a level's map that stand for things (P is where you start)

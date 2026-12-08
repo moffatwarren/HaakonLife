@@ -18,7 +18,7 @@ import vm from 'node:vm';
 // js/afterhours.js's VERSION: tools/check_games.mjs stops the site deploying until this matches, so a
 // change to the rules always changes this folder too, which is what makes Render deploy the server
 // again (a browser only plays live against a server with the very same rules)
-export const VERSION = '1a6cbpz';
+export const VERSION = 'bqudnr';
 
 export const hz = 30; // each tick is STEPS of the match's (it runs at 60 a second)
 const STEPS = 2;
