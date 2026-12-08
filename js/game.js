@@ -505,6 +505,7 @@
 
   // ---------- sound ----------
   let actx = null, sfxBus = null, musicBus = null;
+  let sfxTo = null; // (where tone and noise send what they make, if not the bus: see sfxFrom)
   // Overall loudness. A compressor at the end keeps the boost from clipping.
   const SFX_VOLUME = 1.6, MUSIC_VOLUME = 1.7;
   function unlockAudio() {
@@ -528,7 +529,7 @@
     if (slide) o.frequency.linearRampToValueAtTime(freq + slide, t + dur);
     g.gain.setValueAtTime(vol || 0.04, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(sfxBus);
+    o.connect(g); g.connect(sfxTo || sfxBus);
     o.start(t); o.stop(t + dur + 0.02);
   }
   // Short burst of filtered noise (the "splash" part of a pour), delay seconds from now.
@@ -539,7 +540,7 @@
     const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
     src.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.5;
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(f); f.connect(g); g.connect(sfxBus);
+    src.connect(f); f.connect(g); g.connect(sfxTo || sfxBus);
     src.start(t);
   }
   // One note of an air horn. Where tone dies away, this swells up to pitch in a moment and
@@ -674,6 +675,39 @@
     scatter: (v = 1) => { noise(0.25, 800, 0.14 * v); tone(130, 0.18, 'square', 0.07 * v, -60); },
     pump: (v = 1) => { noise(0.04, 1900, 0.07 * v); noise(0.05, 1300, 0.07 * v, 0.13); tone(260, 0.03, 'square', 0.03 * v, 0, 0.13); },
     staple: (v = 1) => { noise(0.03, 3400, 0.09 * v); tone(1100, 0.04, 'square', 0.035 * v, -500); },
+    // the deathmatch's: each gun going off, much louder than in the game on your own and each its own:
+    // the pistol's sharp pop, the scattergun's boom and then its pump, the blaster's quick zap (it goes
+    // ten times a second) and the rifle's crack, its echo and its bolt. Most of each is up where small
+    // speakers can play it, with a thump under it for anything that can.
+    dmpistol: (v = 1) => {
+      noise(0.08, 2400, 0.7 * v); noise(0.16, 1000, 0.45 * v, 0.01);
+      tone(1000, 0.06, 'square', 0.2 * v, -650); tone(240, 0.1, 'square', 0.16 * v, -110); tone(130, 0.12, 'sine', 0.2 * v, -50);
+    },
+    dmscatter: (v = 1) => {
+      noise(0.45, 700, 0.85 * v); noise(0.12, 2200, 0.55 * v); noise(0.3, 350, 0.5 * v, 0.02);
+      tone(120, 0.32, 'square', 0.2 * v, -55); tone(70, 0.3, 'sine', 0.3 * v, -30);
+      noise(0.05, 2200, 0.35 * v, 0.32); noise(0.06, 1500, 0.35 * v, 0.45); tone(420, 0.04, 'square', 0.12 * v, 0, 0.45);
+    },
+    dmblaster: (v = 1) => {
+      tone(1700, 0.08, 'sawtooth', 0.2 * v, -1200); tone(850, 0.07, 'square', 0.15 * v, -480);
+      noise(0.05, 3200, 0.35 * v);
+    },
+    dmrifle: (v = 1) => {
+      noise(0.08, 3800, 0.85 * v); noise(0.7, 1000, 0.4 * v, 0.02); noise(0.4, 400, 0.35 * v, 0.02);
+      tone(1900, 0.06, 'square', 0.2 * v, -1300); tone(170, 0.35, 'square', 0.18 * v, -80); tone(90, 0.4, 'sine', 0.3 * v, -40);
+      noise(0.04, 2600, 0.35 * v, 0.55); noise(0.05, 1600, 0.35 * v, 0.7);
+    },
+    // footsteps: a scuff and a heel on concrete, a ringing clank on the mezzanine's grating (and in the
+    // duct), and a soft pad on carpet
+    step: (v = 1) => { noise(0.07, 1500, 0.75 * v); noise(0.03, 3600, 0.3 * v, 0.005); tone(190, 0.06, 'square', 0.13 * v, -70); },
+    stepmetal: (v = 1) => { tone(560, 0.09, 'square', 0.1 * v, -90); tone(1400, 0.16, 'triangle', 0.12 * v, -120); noise(0.06, 3600, 0.25 * v); },
+    stepsoft: (v = 1) => { noise(0.09, 1000, 0.75 * v); noise(0.05, 2400, 0.22 * v); },
+    // and the ticks you hear when a shot of yours hits somebody, and when it's knocked them out
+    hitmark: () => { tone(1900, 0.05, 'square', 0.2); tone(2800, 0.06, 'triangle', 0.22, 0, 0.015); },
+    killmark: () => { tone(1320, 0.07, 'square', 0.13); tone(1760, 0.08, 'square', 0.13, 0, 0.06); tone(2640, 0.18, 'triangle', 0.17, 0, 0.12); },
+    // and reloading: the magazine out, then in again and the gun ready
+    reload: (v = 1) => { noise(0.05, 1400, 0.45 * v); tone(260, 0.05, 'square', 0.18 * v, -80); noise(0.04, 2600, 0.3 * v, 0.12); },
+    reloaded: (v = 1) => { noise(0.05, 1800, 0.2 * v); tone(400, 0.05, 'square', 0.08 * v, 120); noise(0.04, 3000, 0.14 * v, 0.08); tone(650, 0.04, 'square', 0.08 * v, 0, 0.08); },
     slide: (v = 1) => { noise(0.45, 240, 0.08 * v); tone(62, 0.45, 'sawtooth', 0.03 * v, 18); },
     lever: (v = 1) => { tone(240, 0.05, 'square', 0.06 * v, -60); noise(0.06, 1500, 0.07 * v, 0.05); },
     ouch: (v = 1) => { tone(300, 0.14, 'square', 0.05 * v, -140); noise(0.08, 700, 0.05 * v); },
@@ -695,6 +729,20 @@
     },
   };
   function sfx(name, arg) { if (soundOn && actx) SFX[name](arg); }
+  // A sound from somewhere around you: pan from -1 (all on your left) to 1 (all on your right), and
+  // muffle from 0 to 1 (duller, as something behind you or round a corner sounds). Only what a sound
+  // makes with tone and noise goes this way; anything else is just heard.
+  function sfxFrom(name, arg, pan, muffle) {
+    if (!soundOn || !actx) return;
+    const f = actx.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.value = 20000 * Math.pow(600 / 20000, Math.max(0, Math.min(1, muffle || 0)));
+    let end = f;
+    if (actx.createStereoPanner) { const p = actx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan || 0)); f.connect(p); end = p; }
+    end.connect(sfxBus);
+    sfxTo = f;
+    try { SFX[name](arg); } finally { sfxTo = null; }
+    setTimeout(() => { try { end.disconnect(); f.disconnect(); } catch (e) { /* gone already */ } }, 3000);
+  }
   // Your car's engine while you race: a rasp that climbs through the gears with your speed (0 to 1
   // of top speed), louder on the gas. Each call keeps it going for a moment, so it dies away by
   // itself once nothing calls it (the race over, paused, or broken).
@@ -4464,7 +4512,8 @@
 
   // ---------- the sign-up sheet: which live game to join, or start a new one ----------
   // At the booth by the rink's gate (g: 'hockey'), the casino's poker table ('poker'), the
-  // lunch room's racing cabinet ('race') or the fighting cabinet beside it ('brawl'). The game server has as many games going at once as
+  // lunch room's racing cabinet ('race'), the fighting cabinet beside it ('brawl') or the games console in
+  // Boardroom 114 (a Haakon After Hours deathmatch, 'ahdm'). The game server has as many games going at once as
   // people start (see server/tables.js), so this asks it what's on, every second while it's up,
   // and lists the ones with room: a lobby still filling up, a game on with a skater the
   // computer's playing (see sit in server/tables/hockey.js), or a table with a seat free, each
@@ -4473,7 +4522,9 @@
   // stage, and then you're in its lobby.
   const newTable = (kind) => kind + ':' + Math.random().toString(36).slice(2, 10);
   function SignUp(g) {
-    const hk = g === 'hockey', rc = g === 'race', br = g === 'brawl', sheet = mp.sheet = { g, list: null }, SHOWN = 5;
+    const hk = g === 'hockey', rc = g === 'race', br = g === 'brawl', ah = g === 'ahdm', sheet = mp.sheet = { g, list: null }, SHOWN = 5;
+    // (a new table with nothing to pick first: a poker table, or a deathmatch)
+    const plain = () => (ah ? LiveDeathmatch(newTable('ahdm')) : LivePoker(newTable('poker')));
     const SIZES = rc ? RACE.TRACKS.map((tr) => [tr.name, tr.about]) : br ? BRAWL.STAGES.map((st) => [st.name, st.about])
       : [['1 ON 1', 'You and one other player'], ['2 ON 2', '2 to 4 players, and the computer fills in'], ['3 ON 3', '2 to 6 players, and the computer fills in']];
     // t: ticks it's been up; pick: the game picked (null for starting a new one); at: where that
@@ -4484,7 +4535,7 @@
     const close = () => { remove(self); if (mp.sheet === sheet) mp.sheet = null; };
     const go = (Game) => { close(); sfx('menu'); if (hk) startFade(() => ui.push(Game()), '#f8f8f8'); else ui.push(Game()); };
     const startNew = () => {
-      if (hk || rc || br) { sizes = true; sfx('select'); } else go(() => LivePoker(newTable('poker')));
+      if (hk || rc || br) { sizes = true; sfx('select'); } else go(plain);
     };
     const self = {
       update() {
@@ -4502,7 +4553,7 @@
           begun = true;
           if (games.length) pick = games[0].t;
           else if (hk || rc || br) sizes = true;
-          else { go(() => LivePoker(newTable('poker'))); return; }
+          else { go(plain); return; }
         }
         if (sizes) {
           if (pressed.has('up')) { size = (size + SIZES.length - 1) % SIZES.length; sfx('select'); }
@@ -4527,7 +4578,7 @@
         if (pressed.has('a')) {
           const x = games[i];
           if (!x) startNew();
-          else go(() => (hk ? LiveHockey(x.size, x.t, true) : rc ? LiveRace(x.t, true) : br ? LiveBrawl(x.t, true) : LivePoker(x.t, true)));
+          else go(() => (hk ? LiveHockey(x.size, x.t, true) : rc ? LiveRace(x.t, true) : br ? LiveBrawl(x.t, true) : ah ? LiveDeathmatch(x.t, true) : LivePoker(x.t, true)));
         } else if (pressed.has('b')) { sfx('select'); close(); }
       },
       // the mouse: point at a size, a game or START A NEW one to pick it, and click to go
@@ -4552,7 +4603,7 @@
       wheel(d) { pressed.add(d > 0 ? 'down' : 'up'); },
       draw() {
         box(0, 0, SW, SH);
-        const title = hk ? 'LIVE HOCKEY SIGN-UP' : rc ? 'LIVE RACE SIGN-UP' : br ? 'LIVE FIGHT SIGN-UP' : 'LIVE HOLD\'EM TABLES';
+        const title = hk ? 'LIVE HOCKEY SIGN-UP' : rc ? 'LIVE RACE SIGN-UP' : br ? 'LIVE FIGHT SIGN-UP' : ah ? 'DEATHMATCH SIGN-UP' : 'LIVE HOLD\'EM TABLES';
         text(title, (SW - title.length * 6) >> 1, 10);
         if (!sheet.list || !begun) {
           ctext('Checking the sheet' + '.'.repeat(1 + ((tick >> 4) % 3)), 104);
@@ -4574,19 +4625,19 @@
           text('Arrows: choose  Space: OK  Esc: back', 10, SH - 18);
           return;
         }
-        ctext(hk ? 'Join a game, or start a new one' : rc ? 'Join a race, or start a new one' : br ? 'Join a fight, or start a new one' : 'Pull up a chair, or start a new table', 26);
+        ctext(hk ? 'Join a game, or start a new one' : rc ? 'Join a race, or start a new one' : br ? 'Join a fight, or start a new one' : ah ? 'Join a match, or start a new one' : 'Pull up a chair, or start a new table', 26);
         // (with more than fit, the scroll bar goes down the right, beside them)
         const lots = games.length > SHOWN;
-        games.slice(first, first + SHOWN).forEach((x, i) => row(44 + i * 28, x.t === pick, rc ? raceLine(x) : br ? brawlLine(x) : sheetLine(x, hk), sheetNames(x.who), SW - 24 - (lots ? 8 : 0)));
+        games.slice(first, first + SHOWN).forEach((x, i) => row(44 + i * 28, x.t === pick, rc ? raceLine(x) : br ? brawlLine(x) : ah ? 'THE SHOP FLOOR  In the lobby: ' + x.open + ' spot' + (x.open > 1 ? 's' : '') + ' open' : sheetLine(x, hk), sheetNames(x.who), SW - 24 - (lots ? 8 : 0)));
         scrollBar(SW - 13, 41, 44 + (SHOWN - 1) * 28 + 22, first, SHOWN, games.length);
         if (lots) {
           const more = first + 1 + '-' + (first + SHOWN) + ' of ' + games.length;
           text(more, SW - 12 - more.length * 6, 10, 1, col.mid);
         }
         const y = 44 + Math.min(SHOWN, games.length) * 28 + 2, full = sheet.list.length - games.length;
-        row(y, !pick, hk ? 'START A NEW GAME' : rc ? 'START A NEW RACE' : br ? 'START A NEW FIGHT' : 'START A NEW TABLE');
+        row(y, !pick, hk ? 'START A NEW GAME' : rc ? 'START A NEW RACE' : br ? 'START A NEW FIGHT' : ah ? 'START A NEW MATCH' : 'START A NEW TABLE');
         if (!games.length) ctext('Nothing to join right now.', y + 20, col.mid);
-        else if (full) ctext(full + ' more ' + (hk ? (full > 1 ? 'games are' : 'game is') : rc ? (full > 1 ? 'races are' : 'race is') : br ? (full > 1 ? 'fights are' : 'fight is') : (full > 1 ? 'tables are' : 'table is')) + ' going, with no room.', y + 20, col.mid);
+        else if (full) ctext(full + ' more ' + (hk ? (full > 1 ? 'games are' : 'game is') : rc ? (full > 1 ? 'races are' : 'race is') : br ? (full > 1 ? 'fights are' : 'fight is') : ah ? (full > 1 ? 'matches are' : 'match is') : (full > 1 ? 'tables are' : 'table is')) + ' going, with no room.', y + 20, col.mid);
         text('Arrows: choose  Space: OK  Esc: back', 10, SH - 18);
       },
     };
@@ -19363,6 +19414,7 @@
     cookies: 'In a cookie eating contest',
     pinball: 'Playing Haakon Pinball',
     afterhours: 'Playing Haakon After Hours',
+    ahdmlive: (n) => 'In a deathmatch (' + n + ' players)', ahdmwait: 'Waiting for a deathmatch',
     cards: 'Playing Morale Madness',
     deck: 'Sorting their cards',
     dark: 'Playing Damir\'s Lights', duel: 'Playing Air Duel', fan: 'Playing Fan Balancing', coil: 'Playing Cooling Coil',
@@ -25979,16 +26031,23 @@
       }
     }
     const shade = (l, d, lit) => { const r = (31 - l - lit + d * FOG) | 0; return r < 0 ? 0 : r > 31 ? 31 : r; };
+    // (where you were looking from when it was last drawn, for project)
+    let cam = null;
     // o: { light (extra light, in rows of shade, from a shot), flicker (how much darker the flickering
     // lights are just now), look (rows the horizon is down the screen, from looking up: less than nothing
-    // looking down), sprites [{ x, y, z, pic }], weapon { pic, x, y, r } }
+    // looking down), eye (how high your eyes are, if not EYE over your feet), sprites [{ x, y, z, pic, k
+    // (how many times as big as a monster's picture, for a player's: 1 if not said), ky (the same, up and
+    // down, if not k), solid (a colour, as 0xAABBGGRR, to draw it all in instead), bright }], lines [{ x0,
+    // y0, z0, x1, y1, z1, c (a colour, as 0xAABBGGRR), w (pixels wide), gap (every so many pixels left out,
+    // to fade it) }], weapon { pic, x, y, r } }
     function draw(g, p, o) {
       const m = g.map, W = m.w, HH = m.h;
       horizon(AH_HOR + Math.round(o.look || 0));
       if (forMap !== m) { forMap = m; texs = m.tex.map((n) => TEX[n] || null); seen = new Uint8Array(W * HH); }
       const fl = m.floor, ce = m.ceil, so = m.solid, wl = m.wall, wm = m.wmask, rm = m.room, wls = m.walls, sd = m.side, ff = m.ff, cf = m.cf;
       const li = m.light, fk = m.flicker, spec = m.spec, lit = o.light || 0, flick = o.flicker || 0, plain = TEX.drywall;
-      const px = p.x, py = p.y, eye = p.z + AH.EYE, ca = Math.cos(p.ang), sa = Math.sin(p.ang), rx = -sa, ry = ca;
+      const px = p.x, py = p.y, eye = o.eye !== undefined ? o.eye : p.z + AH.EYE, ca = Math.cos(p.ang), sa = Math.sin(p.ang), rx = -sa, ry = ca;
+      cam = { x: px, y: py, eye, ca, sa };
       for (let sx = 0; sx < AH_W; sx++) {
         // (the ray's way across the grid, as much of it forwards as a step of 1, so how far along it it's
         // gone is how far in front of you that is)
@@ -26082,24 +26141,26 @@
       }
       list.sort((A, B) => B.dep - A.dep);
       for (const s of list) {
-        const pic = s.pic, dep = s.dep, sc = AH_F / dep / 64, w = pic.w * sc, h = pic.h * sc;
+        const pic = s.pic, dep = s.dep, sc = AH_F / dep / 64 * (s.k || 1), sy = AH_F / dep / 64 * (s.ky || s.k || 1), w = pic.w * sc, h = pic.h * sy;
         const left = AH_W / 2 + s.lat * AH_F / dep - w / 2, foot = hor + (eye - s.z) * AH_F / dep, head = foot - h;
         const x0 = Math.max(0, Math.ceil(left - 0.5)), x1 = Math.min(AH_W, Math.ceil(left + w - 0.5));
         const y0 = Math.max(0, Math.ceil(head - 0.5)), y1 = Math.min(AH_H, Math.ceil(foot - 0.5));
         if (x0 >= x1 || y0 >= y1) continue;
         const cell = Math.floor(s.x) + Math.floor(s.y) * W, l = cell >= 0 && cell < W * HH ? li[cell] - (fk[cell] ? flick : 0) : 20;
-        const base = shade(l, dep, lit + (s.bright || 0)) * MAX, pw = pic.w, pp = pic.px;
+        const base = shade(l, dep, lit + (s.bright || 0)) * MAX, pw = pic.w, pp = pic.px, solid = s.solid;
         for (let sx = x0; sx < x1; sx++) {
           const tx = ((sx + 0.5 - left) / sc) | 0;
           if (tx < 0 || tx >= pw) continue;
           for (let y = y0; y < y1; y++) {
             const i = y * AH_W + sx;
             if (zb[i] <= dep) continue;
-            const v = pp[(((y + 0.5 - head) / sc) | 0) * pw + tx];
-            if (v) out[i] = SH[base + v];
+            const v = pp[(((y + 0.5 - head) / sy) | 0) * pw + tx];
+            if (v) out[i] = solid || SH[base + v];
           }
         }
       }
+      // lines (the shots in a deathmatch), only where they're nearer than what's there
+      for (const L of o.lines || []) line3(L, px, py, eye, ca, sa);
       // your weapon
       const wp = o.weapon;
       if (wp) {
@@ -26112,7 +26173,38 @@
       }
       c.putImageData(img, 0, 0);
     }
-    return { cv, draw, SPRITES, get seen() { return seen; } };
+    // A line from (x0, y0, z0) to (x1, y1, z1) in the level, seen from (px, py, eye) facing (ca, sa): cut
+    // off where it comes nearer than NEAR, then drawn a pixel at a time, each as far off as it is along it
+    // (which goes as one over the distance, across the screen).
+    function line3(L, px, py, eye, ca, sa) {
+      const NEAR = 0.1;
+      const at = (x, y, z) => { const ex = x - px, ey = y - py; return [ex * ca + ey * sa, -ex * sa + ey * ca, z - eye]; };
+      let a = at(L.x0, L.y0, L.z0), b = at(L.x1, L.y1, L.z1);
+      if (a[0] < NEAR && b[0] < NEAR) return;
+      const cut = (u, v) => { const k = (NEAR - u[0]) / (v[0] - u[0]); return u.map((n, i) => n + (v[i] - n) * k); };
+      if (a[0] < NEAR) a = cut(a, b); else if (b[0] < NEAR) b = cut(b, a);
+      const ax = AH_W / 2 + a[1] * AH_F / a[0], ay = hor - a[2] * AH_F / a[0], bx = AH_W / 2 + b[1] * AH_F / b[0], by = hor - b[2] * AH_F / b[0];
+      const n = Math.min(2000, Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)))) + 1, w = L.w || 2, gap = L.gap || 0;
+      for (let k = 0; k <= n; k++) {
+        if (gap && k % gap) continue;
+        const t = k / n, dep = 1 / ((1 - t) / a[0] + t / b[0]), x = Math.round(ax + (bx - ax) * t), y = Math.round(ay + (by - ay) * t);
+        for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
+          const xx = x + i, yy = y + j;
+          if (xx < 0 || yy < 0 || xx >= AH_W || yy >= AH_H) continue;
+          const q = yy * AH_W + xx;
+          if (zb[q] > dep - 0.02) out[q] = L.c;
+        }
+      }
+    }
+    // where a point in the level is in the view as it was last drawn: [x, y] in its pixels, and how far
+    // in front of you it is, or null if it's behind you
+    function project(x, y, z) {
+      if (!cam) return null;
+      const ex = x - cam.x, ey = y - cam.y, dep = ex * cam.ca + ey * cam.sa;
+      if (dep < 0.1) return null;
+      return [AH_W / 2 + (-ex * cam.sa + ey * cam.ca) * AH_F / dep, hor - 0.5 + (cam.eye - z) * AH_F / dep, dep];
+    }
+    return { cv, draw, project, SPRITES, get seen() { return seen; } };
   }
 
   // the map of what you've seen so far (Map, or the map button), over the 3D view, with you in the middle
@@ -26153,6 +26245,20 @@
     } finally { ctx.restore(); }
     text(AH.LEVELS[g.level].name, 6, 6, 1, '#f0b030');
     text('MAP', SW - 24, 6, 1, '#f0b030');
+  }
+
+  // you, for the status bar: looking at you (dir 'down'), or to the left or right, each made once (in
+  // faces)
+  function ahFace(faces, dir) {
+    if (!faces[dir]) {
+      const px = Art.lookPixels(wornLook(myLook), dir === 'right' ? 'left' : dir, 0), cv = document.createElement('canvas');
+      cv.width = 32; cv.height = 32; cv.hi = 2;
+      const c = cv.getContext('2d'), im = c.createImageData(32, 32), o32 = new Uint32Array(im.data.buffer);
+      for (let i = 0; i < 1024; i++) o32[dir === 'right' ? (i & ~31) + 31 - (i & 31) : i] = px[i];
+      c.putImageData(im, 0, 0);
+      faces[dir] = cv;
+    }
+    return faces[dir];
   }
 
   const ahTime = (ticks) => { const s = Math.floor(ticks / 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -26375,18 +26481,7 @@
       return { pic: frames[f], x: AH_W / 2 + Math.cos(bob) * 10 * bobK + (W.id === 'scatter' ? 0 : 40), y: AH_H + 4 + Math.abs(Math.sin(bob)) * 10 * bobK + down * 140 + (me.dead ? 200 : 0), r };
     }
     // the status bar along the bottom
-    const faces = {};
-    function face(dir) {
-      if (!faces[dir]) {
-        const px = Art.lookPixels(wornLook(myLook), dir === 'right' ? 'left' : dir, 0), cv = document.createElement('canvas');
-        cv.width = 32; cv.height = 32; cv.hi = 2;
-        const c = cv.getContext('2d'), im = c.createImageData(32, 32), o32 = new Uint32Array(im.data.buffer);
-        for (let i = 0; i < 1024; i++) o32[dir === 'right' ? (i & ~31) + 31 - (i & 31) : i] = px[i];
-        c.putImageData(im, 0, 0);
-        faces[dir] = cv;
-      }
-      return faces[dir];
-    }
+    const faces = {}, face = (dir) => ahFace(faces, dir);
     function bar() {
       const Y = 200, AMBER = '#ffb030', LOW = '#ff5040', DIM = '#6a6a78';
       fine(0, Y, SW, 40, '#30303c'); fine(0, Y, SW, 1, '#5a5a6a'); fine(0, Y + 1, SW, 0.5, '#101016');
@@ -26532,6 +26627,651 @@
             c2(record ? 'A new record!' : 'Best ' + getBest('afterhours'), 176, col.mid);
           } else if (t > 40 && (tick >> 4) & 1) c2(buttonHints() ? 'A: go on' : 'Space: go on', 170);
         }
+      },
+    };
+    ahLayer = self;
+    return self;
+  }
+
+  // ---------- Haakon After Hours' deathmatch: two to four players on the game server ----------
+  // The game server runs the match (server/tables/afterhours.js, with js/afterhours.js) and this shows
+  // what it says (mp.table.view, see view() there). First the lobby: up to four players, and whoever
+  // started it (the host) starts the match whenever they like, once somebody else is there. Then the
+  // match, on THE SHOP FLOOR: every one for themselves, first to ten knockouts, each time you're done for
+  // coming back in somewhere well away from everybody, and the weapons and boxes lying about coming back
+  // a while after they're picked up. It's run a little ahead of the server on this screen, as a live
+  // fight is (see LiveBrawl): you move, turn and shoot straight away, and anybody who turns out to have
+  // done something different slides over to where they really are. Whether a shot hit somebody is the
+  // server's to say, so the hit marker, the damage it did (over them) and its sound wait to hear that.
+  // It's made for a keyboard and a mouse, as the user asked: the keys and the mouse of the game on your
+  // own (see AfterHoursGame), and C to crouch. table: which match (see server/tables.js), join: for one
+  // picked off the sign-up sheet, which has to still be there.
+  const DM_COLS = ['#ff5a48', '#4a8cff', '#48d068', '#f8c830']; // (each player's, in the match)
+  const DM_SFX = { stapler: 'whiff', pistol: 'dmpistol', scatter: 'dmscatter', blaster: 'dmblaster', rifle: 'dmrifle' };
+  const DM_VERB = { stapler: 'stapled', pistol: 'darted', scatter: 'scattered', blaster: 'blasted', rifle: 'sniped' };
+  const DM_PLACE = ['1ST', '2ND', '3RD', '4TH'];
+  const DM_ARMS = ['STAPLER', 'PISTOL', 'SCATTERGUN', 'BLASTER', 'RIFLE']; // (under the numbers, on the status bar)
+  function LiveDeathmatch(table, join) {
+    const tb = mp.table = { t: table || 'ahdm', j: !!join, view: null, out: null, asked: false, feed: (v) => got(v) };
+    const view = ahView(), SPR = view.SPRITES;
+    const you = Art.lookColours(myLook), ARMS = AfterArt.weapons(you.s, you.w); // (in your own hands and sleeves)
+    // last: the newest view of the match; gn: which match; at: you in it; pg: this screen's own copy of
+    // the match, loaded from the newest view and run on with what you've done since (pend: { q, e (as
+    // sent) }); loaded: the view it was last loaded from; q: your newest tick; out: ticks not sent yet;
+    // off: how far out of place each player is drawn; heard: what the server says happened, to show
+    let last = null, gn = -1, at = -1, pg = null, loaded = -1, pend = [], q = 0, out = [], off = [], heard = [];
+    // inMatch: showing the match (rather than the lobby); going: fading over to it or back; menu: the
+    // option picked on the menu (-1 while it's shut); lobby: the newest view of the lobby
+    let t = 0, inMatch = false, going = false, menu = -1, lobby = null, wasLocked = false, dirty = true;
+    // what you're doing: pitch (how far up you're looking), lastTurn (the mouse's turning left over for
+    // the next tick), keysWas (which keys were down last tick), fireWas (whether you were firing)
+    let pitch = 0, lastTurn = 0, keysWas = {}, bWas = false, bUsed = false, turnHeld = 0, fireWas = 0;
+    const MOUSE_STEP = 0.00014, MOUSE_SPEEDS = 10; // (as AfterHoursGame has them, and the same speed)
+    let sens = Math.min(MOUSE_SPEEDS, +store.get('ah.mousespeed') || 4);
+    // what's on the screen: fx (puffs where shots landed), lines (the shots' lines), nums (the damage
+    // you did, over whoever you did it to), mark (the hit marker: ticks left, and whether it was a
+    // knockout), flashT (how long each player shows white, hit), feed (who got whom), big (a line across
+    // the middle), note (what you picked up), flash (your own shot lighting things up), bob and bobK
+    // (your weapon bobbing as you walk), pics (each player's pictures), gotBy (who got you), help (ticks
+    // the keys are shown for)
+    let fx, lines, nums, mark, flashT, feed, big, note, flash, bob = 0, bobK = 0, pics, gotBy, help;
+    function fresh() {
+      fx = []; lines = []; nums = []; mark = { t: 0, kill: false }; flashT = [0, 0, 0, 0]; feed = []; big = null; note = null;
+      flash = 0; pics = []; gotBy = -1; help = 600; pitch = 0; lastTurn = 0;
+      ahMouse.dx = 0; ahMouse.dy = 0; ahMouse.use = 0; ahMouse.wheel = 0;
+    }
+    fresh();
+    function got(v) {
+      if (!v || v.ph === 'lobby' || !Array.isArray(v.who) || !v.sv || !Array.isArray(v.sv.ps)) return;
+      if (v.gn !== gn) { gn = v.gn; last = null; pg = null; loaded = -1; pend = []; q = 0; out = []; off = []; heard = []; stepAt = []; stepGo = []; fresh(); }
+      if (last && v.n <= last.n) return;
+      at = Number.isInteger(v.at) ? v.at : -1;
+      last = v;
+      if (Array.isArray(v.ev) && heard.length < 400) heard.push(...v.ev);
+    }
+    const nameOf = (k) => String((last && last.who[k] || {}).n || (pg && pg.players[k] ? pg.players[k].name : 'Player')).toUpperCase().slice(0, 10);
+    const colOf = (k) => DM_COLS[k % DM_COLS.length];
+    const inputOf = (e) => ({ move: e[0], strafe: e[1], turn: e[2], pitch: e[3], fire: !!e[4], use: !!e[5], crouch: !!e[6], weapon: e[7], cycle: e[8], reload: !!e[9] });
+    // one tick of pg: you doing e, everyone else carrying on with what they were holding. live: this tick
+    // is happening now (not being played again after a view), so what you did is heard and seen
+    function tickPg(e, live) {
+      pg.step(pg.players.map((p, j) => (j === at ? inputOf(e) : { move: p.im, strafe: p.is, crouch: !!p.ic, pitch: p.pitch })));
+      if (live) for (const ev of pg.events) if (ev.p === at) mine(ev);
+    }
+    // What's going on now: pg run on a tick with what you're doing (e, or null with the match not on),
+    // and loaded again from each new view, with your ticks it hasn't had played on top.
+    function show(e) {
+      if (!last) return;
+      if (!pg) pg = afterhoursNow = AH.create({ dm: true, players: last.who.map((w) => ({ name: String(w.n) })) });
+      for (const o of off) { o[0] *= 0.85; o[1] *= 0.85; o[2] *= 0.85; }
+      if (e) tickPg(e, true);
+      if (last.n > loaded) {
+        const was = loaded >= 0 ? pg.players.map((p) => [p.x, p.y, p.z, p.dead]) : null;
+        pend = pend.filter((p) => p.q > last.aq);
+        pg.load(last.sv); loaded = last.n;
+        for (const p of pend) tickPg(p.e, false);
+        // (you're always just where you are; anybody else a long way off, or just done for or back in,
+        // goes straight there)
+        if (was) off = pg.players.map((p, j) => {
+          const o = off[j] || [0, 0, 0], x = o[0] + was[j][0] - p.x, y = o[1] + was[j][1] - p.y, z = o[2] + was[j][2] - p.z;
+          return j === at || was[j][3] !== p.dead || Math.hypot(x, y) > 1.5 ? [0, 0, 0] : [x, y, z];
+        });
+      }
+    }
+    // A tick of what you're doing, kept until the server's had it, and sent two at a time, or straight
+    // away for a shot starting or stopping, a door or a change of weapons (or if now).
+    const r5 = (v) => Math.round(v * 1e5) / 1e5;
+    function queue(e, now) {
+      pend.push({ q: ++q, e }); out.push(e);
+      if (pend.length > 90) pend.shift(); // (the server's not getting them: don't run ahead forever)
+      if (now || out.length >= 2) { wsSend({ k: 'tin', t: tb.t, d: { q: q - out.length + 1, i: out } }); out = []; }
+    }
+    // What you're doing this tick, sent on its way: [move, strafe, turn, pitch, fire, use, crouch,
+    // weapon, cycle, reload] (see input in server/tables/afterhours.js). With the menu open, nothing but
+    // where you're looking. The keys and the mouse are AfterHoursGame's, with 1 to 5 for the weapons, C
+    // to crouch and R to reload.
+    function act() {
+      if (menu >= 0) { const e = [0, 0, 0, r5(pitch), 0, 0, 0, 0, 0, 0]; queue(e, fireWas); fireWas = 0; return e; }
+      const kd = keysDown, pad = ahPad();
+      let move = (held.up ? 1 : 0) - (held.down ? 1 : 0), strafe = 0, turn = 0, cycle = 0, weapon = 0, use = false;
+      const keyL = kd.has('KeyA'), keyR = kd.has('KeyD'), keyUp = kd.has('KeyW') || kd.has('ArrowUp') || kd.has('KeyS') || kd.has('ArrowDown');
+      strafe = (keyR ? 1 : 0) - (keyL ? 1 : 0);
+      const tl = held.left && !keyL, tr = held.right && !keyR, td = (tr ? 1 : 0) - (tl ? 1 : 0);
+      if (held.b && td) { strafe += td; bUsed = true; }
+      else if (td) { turnHeld++; turn = td * (turnHeld < 8 ? 0.035 : 0.07); } else turnHeld = 0;
+      turn += pad.turn * 0.07;
+      // the mouse: turning, and looking up and down (which is where your shots go, too)
+      const want = ahMouse.dx * MOUSE_STEP * sens + lastTurn, MAXT = 0.4;
+      ahMouse.dx = 0;
+      pitch = Math.max(-AH.DM_PITCH, Math.min(AH.DM_PITCH, pitch - ahMouse.dy * MOUSE_STEP * sens - pad.look * 0.02));
+      ahMouse.dy = 0;
+      turn += Math.max(-MAXT, Math.min(MAXT, want));
+      lastTurn = want - Math.max(-MAXT, Math.min(MAXT, want)); // (anything over the most a tick turns, next tick)
+      turn = Math.max(-MAXT, Math.min(MAXT, turn));
+      // B on its own, let go of, opens and shuts doors (as E does, and the right button); held with up or
+      // down (not the keyboard's), it changes weapons
+      if (held.b && !keyUp && (pressed.has('up') || pressed.has('down'))) { cycle = pressed.has('up') ? -1 : 1; bUsed = true; }
+      if (held.b && !bWas) bUsed = false;
+      if (!held.b && bWas && !bUsed) use = true;
+      bWas = held.b;
+      if (pressed.has('a') && kd.has('KeyE') && !kd.has('Space') && !kd.has('KeyJ')) use = true;
+      if (ahMouse.use) { use = true; ahMouse.use = 0; }
+      // weapons: 1 to 5, Q for the next, the wheel, or a controller's bumpers
+      for (let w = 1; w <= 5; w++) for (const code of ['Digit' + w, 'Numpad' + w]) {
+        if (kd.has(code) && !keysWas[code]) weapon = w;
+        keysWas[code] = kd.has(code);
+      }
+      if (kd.has('KeyQ') && !keysWas.KeyQ) cycle = 1;
+      keysWas.KeyQ = kd.has('KeyQ');
+      if (pad.prev && !keysWas.prev) cycle = -1;
+      if (pad.next && !keysWas.next) cycle = 1;
+      keysWas.prev = pad.prev; keysWas.next = pad.next;
+      if (ahMouse.wheel) { cycle = Math.sign(ahMouse.wheel); ahMouse.wheel = 0; }
+      const reload = kd.has('KeyR') && !keysWas.KeyR ? 1 : 0;
+      keysWas.KeyR = kd.has('KeyR');
+      // (E is A everywhere else, so here it's only fire along with Space or J)
+      const fire = (held.a && !(kd.has('KeyE') && !kd.has('Space') && !kd.has('KeyJ'))) || ahMouse.fire || pad.fire ? 1 : 0;
+      const e = [Math.sign(move), Math.sign(strafe), r5(turn), r5(pitch), fire, use ? 1 : 0, kd.has('KeyC') ? 1 : 0, weapon, cycle, reload];
+      queue(e, fire !== fireWas || use || weapon || cycle || reload);
+      fireWas = fire;
+      return e;
+    }
+    // Switching to another tab or app stops the game here, so let go of everything first.
+    const hidden = () => { if (document.visibilityState === 'hidden' && inMatch && last && last.ph === 'play') { queue([0, 0, 0, r5(pitch), 0, 0, 0, 0, 0, 0], true); fireWas = 0; } };
+    document.addEventListener('visibilitychange', hidden);
+
+    // ---- what's heard and seen ----
+    // A sound from (x, y, z): quieter the further it is, out to reach cells (as loud as loud, close up),
+    // from the side it's on, a little duller from behind you, and quieter and much duller if you
+    // couldn't see it from where you are (round a corner, or the other side of a wall).
+    function soundAt(name, x, y, z, reach = 22, loud = 1) {
+      const me = pg && pg.players[at];
+      if (!me) { sfx(name, loud); return; }
+      const dx = x - me.x, dy = y - me.y, d = Math.hypot(dx, dy);
+      let v = loud * Math.pow(Math.max(0, 1 - d / reach), 0.7);
+      if (v < 0.03) return;
+      const rel = Math.atan2(dy, dx) - me.ang, close = Math.min(1, d / 1.5);
+      let muffle = Math.max(0, -Math.cos(rel)) * 0.35 * close;
+      if (d > 1 && !pg.sight(me.x, me.y, me.z + AH.eyeOf(me), x, y, z === undefined ? me.z + 0.5 : z)) { v *= 0.7; muffle = Math.max(muffle, 0.6); }
+      sfxFrom(name, v, Math.sin(rel) * close, muffle);
+    }
+    // a sound from player k (heard from their head), and how far away it's heard
+    const soundOf = (name, k, reach, loud) => { const p = pg.players[k]; if (p) soundAt(name, p.x, p.y, p.z + AH.eyeOf(p), reach, loud); };
+    // Footsteps, everyone's (out to 20 cells): a step for every STRIDE they cover on the ground, as
+    // they're drawn, from the floor they're on, and quiet crouching. Yours are much quieter (anybody
+    // else's are louder, until they're nearly too far off to hear), and from nowhere in particular.
+    // stepAt: where each was drawn last; stepGo: how far they've gone since their last step.
+    const STRIDE = 1.4;
+    let stepAt = [], stepGo = [];
+    function steps() {
+      if (!pg || pg.phase !== 'play') return;
+      pg.players.forEach((p, j) => {
+        const o = off[j] || [0, 0, 0], x = p.x + o[0], y = p.y + o[1], was = stepAt[j];
+        stepAt[j] = [x, y];
+        if (!was || p.dead || p.left) { stepGo[j] = 0; return; }
+        const d = Math.hypot(x - was[0], y - was[1]);
+        if (d > 0.5 || Math.abs(p.vz) > 1e-3) return; // (put somewhere else, or in the air)
+        // (from standing still, the first step comes soon)
+        if (d < 0.002) { stepGo[j] = Math.max(stepGo[j], STRIDE * 0.7); return; }
+        stepGo[j] += d;
+        if (stepGo[j] < STRIDE) return;
+        stepGo[j] -= STRIDE;
+        const m = pg.map, ff = m.tex[m.ff[Math.floor(p.x) + Math.floor(p.y) * m.w]] || '';
+        const kind = ff === 'grating' || ff === 'duct' || ff === 'ahutop' ? 'stepmetal' : ff === 'carpet' ? 'stepsoft' : 'step';
+        const v = p.stand < 0.5 ? 0.3 : 1;
+        if (j === at) sfx(kind, 0.12 * v); else soundAt(kind, x, y, p.z + AH.eyeOf(p), 20, v);
+      });
+    }
+    // the line a shot leaves, from the end of player k's weapon (a little in front of their eyes, to the
+    // right and down) to where it landed, and a puff there if that was a wall
+    function shotLine(k, e) {
+      const p = pg.players[k];
+      if (!p) return;
+      const o = off[k] || [0, 0, 0], ca = Math.cos(p.ang), sa = Math.sin(p.ang), ez = p.z + o[2] + AH.eyeOf(p);
+      lines.push({ x0: p.x + o[0] + ca * 0.35 - sa * 0.12, y0: p.y + o[1] + sa * 0.35 + ca * 0.12, z0: ez - 0.14 + Math.tan(p.pitch) * 0.35, x1: e.x, y1: e.y, z1: e.z, t: 0 });
+      if (e.on < 0) fx.push({ x: e.x, y: e.y, z: e.z, frames: SPR.puff.frames, t: 0 });
+    }
+    // what you did, heard and seen straight away (from this screen's own copy of the match)
+    function mine(e) {
+      switch (e.e) {
+        case 'fire': sfx(DM_SFX[e.w] || 'dmpistol', 1); if (e.w !== 'stapler') flash = 4; break;
+        case 'tr': shotLine(at, e); break;
+        case 'thunk': sfx('bump'); break;
+        case 'raise': sfx('lift', 0.3); break;
+        case 'reload': sfx('reload', 1); break;
+        case 'reloaded': sfx('reloaded', 1); break;
+        case 'land': sfx('thump'); break;
+        case 'door': sfx('slide', 1); break;
+        case 'pickup': { const I = AH.ITEMS[e.kind]; sfx(I && I.weapon ? 'power' : 'blip', true); note = { s: e.msg, t: 150 }; break; }
+      }
+    }
+    // the damage you did to someone, over them: added to what's already up for them, if it's only just
+    // gone up (a scattergun's pellets, or the blaster's darts coming one after another)
+    function addNum(e) {
+      const n = nums.find((x) => x.on === e.on && x.t < 24);
+      if (n) Object.assign(n, { n: n.n + e.n, t: Math.min(n.t, 6), x: e.x, y: e.y, z: e.z });
+      else nums.push({ on: e.on, n: e.n, x: e.x, y: e.y, z: e.z, t: 0 });
+    }
+    // what the server says happened (your own moving and shooting are already heard and seen, from
+    // mine)
+    function hear(e) {
+      const ours = e.p === at;
+      switch (e.e) {
+        case 'go': sfx('ding'); big = { s: 'GO!', t: 50, c: '#f8e8b0' }; break;
+        case 'fire': if (!ours) soundOf(DM_SFX[e.w] || 'dmpistol', e.p, e.w === 'stapler' ? 10 : 44); break;
+        case 'tr': if (!ours) shotLine(e.p, e); break;
+        case 'staple': if (!ours) soundOf('staple', e.p, 14); break;
+        case 'reload': case 'reloaded': if (!ours) soundOf(e.e, e.p, 12); break;
+        case 'hit':
+          flashT[e.on] = 8;
+          fx.push({ x: e.x, y: e.y, z: e.z, frames: SPR.sparks.frames, t: 0, k: 0.45 }); // (small, so it doesn't hide them)
+          if (ours) { if (!mark.kill || mark.t < 8) mark = { t: 12, kill: false }; sfx('hitmark'); addNum(e); }
+          else if (e.on === at) sfx('ouch', 2.2);
+          break;
+        case 'kill':
+          feed.push({ a: e.p, b: e.on, w: e.w, t: 0 });
+          if (feed.length > 4) feed.shift();
+          if (ours) { mark = { t: 24, kill: true }; sfx('killmark'); big = { s: 'YOU GOT ' + nameOf(e.on) + '!', t: 100, c: '#ffe070' }; }
+          if (e.on === at) { gotBy = e.p; sfx('drain'); }
+          break;
+        case 'left': feed.push({ a: e.p, left: true, t: 0 }); if (feed.length > 4) feed.shift(); break;
+        case 'win': sfx(ours ? 'fanfare' : 'menu'); break;
+        case 'back': soundAt('blip', e.x, e.y, pg.map.floor[Math.floor(e.x) + Math.floor(e.y) * pg.map.w] + 0.3); break;
+        case 'door': if (!ours) { const m = pg.map; soundAt('slide', e.i % m.w + 0.5, Math.floor(e.i / m.w) + 0.5, m.floor[e.i] + 0.5); } break;
+        case 'spawn': if (ours) { gotBy = -1; sfx('lift', 0.6); } break;
+      }
+    }
+
+    // ---- drawing ----
+    // Each player's pictures in the 3D view, from the look they made: standing and walking, from the
+    // front, the back and each side, and lying down, done for. k: how many times as big as a monster's
+    // picture they're drawn, so they stand as tall as a player is. (Somebody whose look hasn't come in
+    // yet gets a coworker's, until it does.)
+    function picsOf(j) {
+      const w = last && last.who[j], o = w && w.id && mp.others[w.id], look = o && o.look;
+      if (pics[j] && (pics[j].real || !look)) return pics[j];
+      const L = look || oldPick(GENDERS[j % GENDERS.length], j), P = { real: !!look };
+      const flipped = (px) => { const r = new Uint32Array(1024); for (let i = 0; i < 1024; i++) r[(i & ~31) + 31 - (i & 31)] = px[i]; return r; };
+      for (const dir of ['down', 'up', 'left']) P[dir] = [0, 1, 2].map((f) => AfterArt.fromRGBA(Art.lookPixels(L, dir, f), 32, 32, true));
+      P.right = [0, 1, 2].map((f) => AfterArt.fromRGBA(flipped(Art.lookPixels(L, 'left', f)), 32, 32, true));
+      const side = Art.lookPixels(L, 'left', 0), lying = new Uint32Array(1024);
+      for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) lying[x * 32 + 31 - y] = side[y * 32 + x];
+      P.dead = AfterArt.fromRGBA(lying, 32, 32);
+      P.k = AH.TALL * 64 / P.down[0].h;
+      return (pics[j] = P);
+    }
+    // your weapon: which picture, and where (bobbing as you walk, down while you change, and down and back
+    // up as you reload)
+    function weaponPic(me) {
+      const W = AH.WEAPONS[me.weapon], frames = ARMS[W.id], since = pg.t - me.shot;
+      let f = 0;
+      if (W.id === 'stapler') f = since < 6 ? 1 : since < 12 ? 2 : since < 18 ? 1 : 0;
+      else if (W.id === 'pistol') f = since < 4 ? 1 : since < 10 ? 2 : 0;
+      else if (W.id === 'scatter') f = since < 5 ? 1 : since < 16 ? 0 : since < 30 ? 2 : since < 42 ? 3 : 0;
+      else if (W.id === 'blaster') f = since < 3 ? 1 : since < 6 ? 2 : 0;
+      else f = since < 5 ? 1 : since < 22 ? 0 : since < 50 ? 2 : 0;
+      const R = AH.DM_WEAPONS[me.weapon].reload, done = me.wst === 'reload' && R ? 1 - me.wt / R : 0;
+      const down = me.wst === 'lower' ? (AH.RAISE - me.wt) / AH.RAISE : me.wst === 'raise' ? me.wt / AH.RAISE
+        : me.wst === 'reload' ? 0.55 * Math.min(1, done * 6, (1 - done) * 5) : 0;
+      const cell = Math.floor(me.x) + Math.floor(me.y) * pg.map.w, l = pg.map.light[cell] || 20;
+      const r = Math.max(0, Math.min(31, 31 - l - 4 - (flash ? 6 : 0)));
+      return { pic: frames[f], x: AH_W / 2 + Math.cos(bob) * 10 * bobK + (W.id === 'stapler' || W.id === 'pistol' ? 40 : 0), y: AH_H + 4 + Math.abs(Math.sin(bob)) * 10 * bobK + down * 140, r };
+    }
+    // the 3D view: what's lying about, everybody else, the puffs and the shots' lines, from your eyes
+    // (lower as you crouch, and down on the floor once you're done for)
+    function scene(me) {
+      const list = [];
+      for (const it of pg.items) if (!it.taken) list.push({ x: it.x, y: it.y, z: it.z, pic: SPR[it.kind][0] });
+      pg.players.forEach((o, j) => {
+        if (j === at || o.left) return;
+        const P = picsOf(j), d = off[j] || [0, 0, 0], x = o.x + d[0], y = o.y + d[1], z = o.z + d[2];
+        let pic = P.dead;
+        if (!o.dead) {
+          // (which way they're facing, from where you are)
+          const a = Math.atan2(me.y - y, me.x - x) - o.ang, rel = Math.atan2(Math.sin(a), Math.cos(a));
+          const dir = Math.abs(rel) < Math.PI / 4 ? 'down' : Math.abs(rel) > Math.PI * 3 / 4 ? 'up' : rel > 0 ? 'right' : 'left';
+          pic = P[dir][Math.hypot(o.vx, o.vy) > 0.012 ? 1 + ((pg.t >> 3) & 1) : 0];
+        }
+        list.push({ x, y, z, pic, k: P.k, ky: o.dead ? P.k : P.k * o.h / AH.TALL, solid: flashT[j] & 2 ? 0xffffffff : 0 });
+      });
+      for (const e of fx) { const f = e.frames[Math.min(e.frames.length - 1, e.t >> 2)], k = e.k || 1; list.push({ x: e.x, y: e.y, z: e.z - f.h * k / 128, pic: f, k }); }
+      // (the shots: bright at first, then fading)
+      const shots = lines.map((L) => Object.assign({ c: L.t < 3 ? 0xff80e8ff : 0xff40a8f0, w: 2, gap: L.t < 4 ? 0 : 2 }, L));
+      const eye = me.z + AH.eyeOf(me) - (me.dead ? Math.min(1, me.deadT / 24) * (AH.eyeOf(me) - 0.18) : 0);
+      const flick = (pg.t >> 2) % 13 < 2 ? 8 : (pg.t * 7) % 23 === 0 ? 4 : 0;
+      view.draw(pg, me, { eye, light: flash ? 6 : 0, flicker: flick, look: AH_F * Math.tan(pitch), sprites: list, lines: shots,
+        weapon: me.dead || pg.phase === 'done' ? null : weaponPic(me) });
+    }
+    // everything over the 3D view
+    function overlays(me) {
+      const on = last.ph === 'play' && pg.phase !== 'done';
+      // hit: the screen goes red, and which way it came from shows round the middle
+      if (me.pain && !me.dead) {
+        fine(0, 0, SW, 200, 'rgba(255, 30, 20, ' + Math.min(0.4, me.pain * 0.01) + ')');
+        const rel = me.hurtFrom - me.ang;
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.9, me.pain / 25); ctx.strokeStyle = '#ff3020'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(160, 100, 64, -Math.PI / 2 + rel - 0.4, -Math.PI / 2 + rel + 0.4); ctx.stroke();
+        ctx.restore();
+      }
+      if (me.bonus) fine(0, 0, SW, 200, 'rgba(255, 210, 80, ' + me.bonus * 0.015 + ')');
+      // the damage you did, over whoever you did it to, rising and fading
+      for (const n of nums) {
+        const s = view.project(n.x, n.y, n.z + 0.3 + n.t * 0.008);
+        if (!s) continue;
+        const str = String(n.n), k = n.n >= 50 ? 3 : 2, w = str.length * 6 * k, x = Math.round(s[0] / 2 - w / 2), y = Math.round(s[1] / 2 - 5 * k);
+        if (y < 0 || y > 190) continue;
+        ctx.save();
+        ctx.globalAlpha = n.t < 30 ? 1 : Math.max(0, 1 - (n.t - 30) / 20);
+        text(str, x + 1, y + 1, k, '#000000'); text(str, x, y, k, n.n >= 50 ? '#ff6030' : '#ffe840');
+        ctx.restore();
+      }
+      // the crosshair, the hit marker round it (red for a knockout), and the name of whoever's in it
+      if (on && !me.dead && pg.phase === 'play') {
+        fine(158.5, 99.5, 3, 1, 'rgba(0, 0, 0, 0.45)'); fine(159.5, 98.5, 1, 3, 'rgba(0, 0, 0, 0.45)');
+        fine(159.5, 99.5, 1, 1, 'rgba(255, 255, 255, 0.85)');
+        if (mark.t > 0) {
+          const r0 = mark.kill ? 4 : 3, r1 = mark.kill ? 11 : 8;
+          ctx.save();
+          ctx.lineCap = 'round';
+          for (const pass of [0, 1]) {
+            ctx.lineWidth = pass ? (mark.kill ? 2 : 1.5) : (mark.kill ? 3.5 : 3);
+            ctx.strokeStyle = pass ? (mark.kill ? '#ff3828' : '#ffffff') : 'rgba(0, 0, 0, 0.55)';
+            ctx.beginPath();
+            for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { ctx.moveTo(160 + sx * r0, 100 + sy * r0); ctx.lineTo(160 + sx * r1, 100 + sy * r1); }
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+        const k = pg.aimedAt(at);
+        if (k >= 0) { const n = nameOf(k); text(n, 161 - n.length * 3, 113, 1, '#000000'); text(n, 160 - n.length * 3, 112, 1, colOf(k)); }
+      }
+      // who got whom, top left
+      feed.forEach((f, i) => {
+        const y = 4 + i * 10;
+        let x = 4;
+        const put = (s, c) => { text(s, x + 1, y + 1, 1, '#000000'); text(s, x, y, 1, c); x += s.length * 6; };
+        ctx.save();
+        ctx.globalAlpha = f.t < 300 ? 1 : Math.max(0, 1 - (f.t - 300) / 60);
+        put(nameOf(f.a), colOf(f.a));
+        if (f.left) put(' left', '#c8ccd8');
+        else { put(' ' + (DM_VERB[f.w] || 'got') + ' ', '#f8e8b0'); put(nameOf(f.b), colOf(f.b)); }
+        ctx.restore();
+      });
+      // the scoreboard, top right, and the time left under it
+      const order = pg.places(), bw = 96, bx = SW - bw - 3, clock = pg.phase === 'play';
+      roundBox(bx, 3, bw, 6 + order.length * 10 + (clock ? 10 : 0), 2.5, 'rgba(10, 10, 18, 0.6)');
+      order.forEach((k, i) => {
+        const p = pg.players[k], y = 6 + i * 10;
+        if (k === at) roundBox(bx + 1.5, y - 2, bw - 3, 10, 2, 'rgba(255, 255, 255, 0.14)');
+        fine(bx + 5, y + 1, 4, 4, p.left ? '#4a4a58' : colOf(k));
+        text(nameOf(k).slice(0, 9), bx + 12, y, 1, p.left ? '#6a6a78' : '#f8f8f8');
+        const s = p.left ? '-' : String(p.kills);
+        text(s, bx + bw - 5 - s.length * 6, y, 1, '#ffb030');
+      });
+      if (clock) {
+        const left = Math.max(0, Math.ceil((AH.DM.ready + pg.time - pg.t) / 60)), clk = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+        text('TIME', bx + 12, 7 + order.length * 10, 1, '#9a9aa8');
+        text(clk, bx + bw - 5 - clk.length * 6, 7 + order.length * 10, 1, left <= 30 ? '#ff5040' : '#c8ccd8');
+      }
+      // the countdown, and what's just happened, across the middle
+      if (pg.phase === 'ready' && on) {
+        const n = String(Math.max(1, Math.ceil((AH.DM.ready - pg.t) / 60)));
+        text(n, 161 - n.length * 12, 51, 4, '#000000'); text(n, 160 - n.length * 12, 50, 4, '#f8e8b0');
+        ctext('First to ' + pg.goal + ' knockouts wins', 82, '#f8e8b0');
+      }
+      if (big && on && !me.dead) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, big.t / 20);
+        text(big.s, 161 - big.s.length * 6, 61, 2, '#000000'); text(big.s, 160 - big.s.length * 6, 60, 2, big.c);
+        ctx.restore();
+      }
+      if (note && on && !me.dead) { text(note.s, 161 - note.s.length * 3, 181, 1, '#000000'); text(note.s, 160 - note.s.length * 3, 180, 1, '#f8e8b0'); }
+      // done for: who got you, and how to come back in
+      if (me.dead && on) {
+        fine(0, 0, SW, 200, 'rgba(120, 0, 0, 0.3)');
+        const s1 = gotBy >= 0 ? nameOf(gotBy) + ' GOT YOU' : 'YOU\'RE DONE FOR';
+        text(s1, 161 - s1.length * 6, 71, 2, '#000000'); text(s1, 160 - s1.length * 6, 70, 2, '#ffd0c0');
+        if (me.deadT >= AH.DM.respawnMin && (tick >> 4) & 1) ctext(ahLocked() ? 'Click to come back in' : 'Space to come back in', 100, '#ffd0c0');
+      }
+      // how to play, for a while at the start, and the mouse, if it isn't the game's yet
+      if (help > 0 && on && menu < 0) {
+        const keys = ['WASD: move  Mouse: aim  Click: fire  C: crouch', 'R: reload   E, right click: doors', '1-5, Q, wheel: weapons'];
+        fine(0, 158, SW, 34, 'rgba(10, 10, 18, ' + Math.min(0.75, help / 60) + ')');
+        if (help > 20) keys.forEach((s, i) => text(s, (SW - s.length * 6) >> 1, 161 + i * 10, 1, '#f8e8b0'));
+      }
+      if (on && menu < 0 && !ahLocked() && (tick >> 5) & 1) {
+        roundBox(96, 132, 128, 22, 3, 'rgba(10, 10, 18, 0.75)');
+        text('CLICK TO PLAY', 160 - 13 * 6, 136, 2, '#f8e8b0');
+      }
+    }
+    // the status bar along the bottom: ammo, health, your weapons, you, your knockouts and your place
+    const faces = {};
+    function bar(me) {
+      const Y = 200, AMBER = '#ffb030', LOW = '#ff5040', DIM = '#6a6a78';
+      fine(0, Y, SW, 40, '#30303c'); fine(0, Y, SW, 1, '#5a5a6a'); fine(0, Y + 1, SW, 0.5, '#101016');
+      const panel = (x, w, label) => { roundBox(x, Y + 3, w, 35, 2.5, '#1c1c26'); if (label) text(label, x + ((w - label.length * 6) >> 1), Y + 29, 1, '#9a9aa8'); };
+      const big2 = (s, x, c) => { text(s, x + 1, Y + 8, 2, '#000000'); text(s, x, Y + 7, 2, c); };
+      // (what's in the gun, big, and what you're carrying for it, small; or reloading)
+      const W = AH.DM_WEAPONS[me.weapon];
+      panel(2, 50, me.wst === 'reload' ? 'RELOAD' : 'AMMO');
+      if (!W.ammo) big2('--', 27 - 12, AMBER);
+      else {
+        const inIt = String(me.mag[me.weapon]), more = '/' + me.ammo[W.ammo];
+        const x = 27 - Math.round((inIt.length * 12 + more.length * 6) / 2);
+        big2(inIt, x, me.wst === 'reload' ? DIM : me.mag[me.weapon] <= W.mag / 4 ? LOW : AMBER);
+        text(more, x + inIt.length * 12 + 1, Y + 14, 1, me.ammo[W.ammo] ? '#9a9aa8' : LOW);
+      }
+      panel(54, 58, 'HEALTH'); const hp = Math.max(0, me.hp) + '%'; big2(hp, 83 - hp.length * 6, me.hp < 25 ? LOW : AMBER);
+      panel(114, 54, 'ARMS');
+      for (let w = 0; w < 5; w++) {
+        const x = 119 + w * 10, now = me.weapon === w, has = me.owned[w];
+        if (now) roundBox(x - 2, Y + 7, 9, 12, 1.5, '#3c3c50');
+        text(String(w + 1), x, Y + 9, 1, now ? AMBER : has ? '#e8e8f0' : DIM);
+      }
+      text(DM_ARMS[me.weapon], 141 - DM_ARMS[me.weapon].length * 3, Y + 20, 1, '#c8ccd8');
+      // you: looking the way a hit came from
+      panel(170, 32, '');
+      let dir = 'down';
+      if (me.pain > 20) { const rel = Math.atan2(Math.sin(me.hurtFrom - me.ang), Math.cos(me.hurtFrom - me.ang)); dir = rel > 0.5 ? 'right' : rel < -0.5 ? 'left' : 'down'; }
+      ctx.drawImage(ahFace(faces, dir), 3, 0, 10, 11, 171, Y + 4, 30, 33);
+      if (me.dead || me.pain > 20) fine(171, Y + 4, 30, 33, me.dead ? 'rgba(160, 0, 0, 0.45)' : 'rgba(255, 60, 40, 0.25)');
+      panel(204, 56, 'KNOCKOUTS'); const ko = String(me.kills); big2(ko, 232 - ko.length * 6 - 9, AMBER); text('/' + pg.goal, 232 + ko.length * 6 - 8, Y + 14, 1, '#9a9aa8');
+      const place = pg.places().indexOf(at);
+      panel(262, 56, 'PLACE'); big2(DM_PLACE[place] || '-', 290 - 18, place === 0 ? '#f8e070' : AMBER);
+    }
+    // the menu, over the match, which goes on underneath
+    const MENU_X = 98, MENU_Y = 62, MENU_W = 124;
+    const menuOpts = () => ['KEEP PLAYING', 'MOUSE SPEED ' + sens, 'LEAVE MATCH'];
+    function drawMenu() {
+      box(MENU_X, MENU_Y, MENU_W, 56);
+      menuOpts().forEach((o, i) => { text(o, MENU_X + 18, MENU_Y + 10 + i * 14); if (i === menu) text('>', MENU_X + 8, MENU_Y + 10 + i * 14); });
+    }
+    // the results, winner first: each { n, kills, deaths, left }
+    function drawResults(rows) {
+      const h = 52 + rows.length * 14;
+      box(40, 30, 240, h);
+      ctext(rows[0] ? String(rows[0].n).toUpperCase() + ' WINS!' : 'GAME!', 40);
+      text('KOs', 190, 56, 1, col.mid); text('DOWNED', 226, 56, 1, col.mid);
+      rows.forEach((r, i) => {
+        const y = 68 + i * 14, j = last.who.findIndex((w) => w && w.n === r.n);
+        if (j === at) pickBar(46, y - 3, 228, 12, 'rgba(120, 110, 90, 0.16)');
+        fine(52, y + 0.5, 6, 6, col.dark); fine(52.5, y + 1, 5, 5, colOf(Math.max(0, j)));
+        text(DM_PLACE[i] || '', 64, y);
+        text(String(r.n).slice(0, 12), 90, y);
+        text(r.left ? 'LEFT' : String(r.kills), 196 - (r.left ? 12 : String(r.kills).length * 3), y);
+        if (!r.left) text(String(r.deaths), 244 - String(r.deaths).length * 3, y);
+      });
+      if ((tick >> 4) & 1) ctext('Back to the lobby in a moment', 30 + h - 13, col.mid);
+    }
+    // The lobby: who's here down the left, how to play on the right, and START (for the host) under it.
+    const START_BOX = [206, 148, 104, 24], LEAVE_BOX = [206, 178, 104, 16];
+    function drawLobby(v) {
+      box(0, 0, SW, SH);
+      const dots = '.'.repeat(1 + ((tick >> 4) % 3));
+      if (!v) {
+        ctext('DEATHMATCH', 10);
+        ctext('Finding you a spot' + dots, 104);
+        text('Esc: never mind', 10, SH - 18);
+        return;
+      }
+      const host = v.host === v.me, n = v.slots.filter(Boolean).length, hostName = (v.slots[v.host] || {}).n || 'The host';
+      ctext('DEATHMATCH: THE SHOP FLOOR', 10);
+      ctext('Every one for themselves, first to 10 knockouts', 22, col.mid);
+      v.slots.forEach((qq, i) => {
+        const y = 36 + i * 34;
+        box(8, y, 192, 30);
+        if (i === v.me && (tick >> 4) & 1) { ctx.fillStyle = col.dark; ring(6, y - 2, 196, 34); }
+        text('PLAYER ' + (i + 1), 14, y + 6);
+        if (!qq) { text('Waiting' + dots, 100, y + 12, 1, col.mid); return; }
+        const o = mp.others[qq.id], sheet = i === v.me ? sprites : o ? mpSprites(o) : charSprites.male[0];
+        ctx.drawImage(sheet.down[0], 14, y + 13, 16, 16);
+        text(String(qq.n).slice(0, 12), 34, y + 16);
+        const tags = [i === v.me ? 'YOU' : '', i === v.host ? 'HOST' : ''].filter(Boolean).join(', ');
+        if (tags) text(tags, 194 - tags.length * 6, y + 6, 1, col.mid);
+      });
+      roundBox(206, 36, 104, 104, 3, 'rgba(120, 110, 90, 0.12)');
+      ['HOW TO PLAY', 'Mouse: aim', 'Click: fire', 'WASD: move', 'C: crouch', 'R: reload', 'E: doors', '1-5, Q, wheel:', '  weapons'].forEach((s, i) => text(s, 212, 41 + i * 11, 1, i ? col.dark : col.mid));
+      const can = host && n >= 2;
+      box(...START_BOX);
+      text('START', 258 - 30, START_BOX[1] + 6, 2, can ? col.dark : col.mid);
+      if (can && (tick >> 4) & 1) text('>', 212, START_BOX[1] + 9);
+      box(...LEAVE_BOX);
+      text('LEAVE', 258 - 15, LEAVE_BOX[1] + 4);
+      ctext(host ? (n < 2 ? 'Waiting for someone to play' + dots : 'Start it whenever you\'re ready') : 'Waiting for ' + hostName + ' to start it' + dots, 204);
+      if (Array.isArray(v.last) && v.last[0]) ctext('Last match won by ' + v.last[0].n, 216, col.mid);
+      ctext(can ? 'Space: start  Esc: leave' : 'Esc: leave', SH - 12);
+    }
+
+    function gone(line) {
+      ahUnlock();
+      remove(self);
+      afterhoursNow = null;
+      if (ahLayer === self) ahLayer = null;
+      document.removeEventListener('visibilitychange', hidden);
+      if (mp.table === tb) mp.table = null;
+      if (line) say(line);
+    }
+    function leave() {
+      wsSend({ k: 'stand', t: tb.t });
+      sfx('select');
+      gone(inMatch && tb.view && tb.view.ph === 'play' ? 'You put the controller down. You\'re out of that match.' : gn >= 0 ? 'Good match! The console will be here.' : '');
+    }
+    const self = {
+      get music() { return inMatch ? 'none' : 'afterhours'; }, // (none in a match, to hear what's going on)
+      get escStart() { return inMatch; }, // (Esc opens the menu in a match, and leaves the lobby)
+      // over your head for everyone else: waiting in the lobby for more players, or the match
+      get doing() { const v = tb.view; return !v || (v.ph === 'lobby' && v.slots.includes(null)) ? 'ahdmwait' : 'ahdmlive'; },
+      get seated() { const v = tb.view; return !v ? 0 : v.ph === 'lobby' ? v.slots.filter(Boolean).length : (v.who || []).filter((w) => w && w.id).length; },
+      // (whether the mouse is the game's just now: a click takes the pointer, as AfterHoursGame's does)
+      get playing() { return inMatch && !going && menu < 0 && !!last && last.ph === 'play' && top() === self; },
+      // the mouse, off the pointer: START and LEAVE in the lobby, and the menu's options
+      point(x, y, button) {
+        const v = tb.view;
+        if (!v || (v.ph === 'lobby' && !inMatch)) {
+          if (button === 'b') return 'b';
+          if (!v) return null;
+          if (inBox(x, y, ...START_BOX)) return v.host === v.me ? 'a' : null;
+          return inBox(x, y, ...LEAVE_BOX) ? 'b' : null;
+        }
+        if (menu >= 0) {
+          const i = Math.floor((y - MENU_Y - 7) / 14);
+          if (x >= MENU_X && x < MENU_X + MENU_W && i >= 0 && i < 3) { menu = i; return 'a'; }
+          return button === 'b' ? 'b' : null;
+        }
+        return null;
+      },
+      update() {
+        t++;
+        if (tb.out) {
+          gone({
+            busy: 'That match started without you. Have another look at the sign-up sheet.',
+            full: 'That match is full now. Have another look at the sign-up sheet.',
+            ended: 'That match has finished. Have another look at the sign-up sheet.',
+            many: 'The console is booked solid right now. Try again in a bit.',
+            off: 'Deathmatches aren\'t set up on the game server yet. You can still play on your own, though.',
+          }[tb.out] || 'You lost your spot. The connection to the game server dropped.');
+          return;
+        }
+        const v = tb.view;
+        if (!v) {
+          // into the lobby once the server's there and knows who you are
+          if (!tb.asked && ws.sock && ws.sock.readyState === 1 && mp.sentKey) { tb.asked = true; wsSend({ k: 'sit', t: tb.t, j: tb.j }); }
+          if (pressed.has('b') || t > 600) {
+            if (tb.asked) wsSend({ k: 'stand', t: tb.t });
+            gone(t > 600 ? 'Nobody\'s answering about deathmatches right now. Try again in a bit.' : '');
+            if (t <= 600) sfx('select');
+          }
+          return;
+        }
+        // (the site's updated and the game server hasn't yet, or the other way round)
+        if (v.av !== AH.VERSION) {
+          wsSend({ k: 'stand', t: tb.t });
+          gone('This copy of the game and the game server have different rules for Haakon After Hours right now. Reload the page, or if you just have, try again in a few minutes.');
+          return;
+        }
+        if (v.ph === 'lobby') {
+          // back from a match: it fades out to the lobby
+          if (inMatch) { if (!going) { going = true; ahUnlock(); startFade(() => { inMatch = going = false; menu = -1; }, col.dark); } return; }
+          if (!v.slots[v.me]) return;
+          if (pressed.has('b')) { leave(); return; }
+          if ((pressed.has('a') || pressed.has('start')) && v.host === v.me) {
+            if (v.slots.filter(Boolean).length >= 2) { wsSend({ k: 'tin', t: tb.t, d: { go: true } }); sfx('menu'); } else sfx('buzz');
+          }
+          return;
+        }
+        if (!last) return;
+        // the match is about to start: into it
+        if (!inMatch) {
+          if (!going) { going = true; startFade(() => { show(null); inMatch = true; going = false; wasLocked = false; ahLock(); }, col.dark); }
+          return;
+        }
+        // the pointer let go of (Esc, or anything else) while playing: the menu, with the match going on
+        const locked = ahLocked();
+        if (wasLocked && !locked && menu < 0 && last.ph === 'play') { menu = 0; sfx('menu'); }
+        wasLocked = locked;
+        if (menu >= 0) {
+          if (pressed.has('up')) { menu = (menu + 2) % 3; sfx('select'); }
+          if (pressed.has('down')) { menu = (menu + 1) % 3; sfx('select'); }
+          if (pressed.has('a')) {
+            if (menu === 2) { leave(); return; }
+            if (menu === 1) { sens = sens % MOUSE_SPEEDS + 1; store.set('ah.mousespeed', sens); sfx('select'); } else { menu = -1; sfx('select'); ahLock(); }
+          } else if (pressed.has('b') || pressed.has('start')) { menu = -1; sfx('select'); ahLock(); }
+        } else if (pressed.has('start') && last.ph === 'play') { menu = 0; sfx('menu'); ahUnlock(); wasLocked = false; }
+        show(last.ph === 'play' && at >= 0 ? act() : null);
+        for (const e of heard) hear(e);
+        heard = [];
+        if (last.ph === 'over' && ahLocked()) ahUnlock();
+        const me = pg && pg.players[at];
+        steps();
+        if (flash) flash--;
+        if (mark.t) mark.t--;
+        if (help) help--;
+        if (note && --note.t <= 0) note = null;
+        if (big && --big.t <= 0) big = null;
+        for (let j = 0; j < flashT.length; j++) if (flashT[j]) flashT[j]--;
+        for (const e of fx) e.t++;
+        fx = fx.filter((e) => e.t < e.frames.length * 4);
+        for (const L of lines) L.t++;
+        lines = lines.filter((L) => L.t < 7);
+        for (const n of nums) n.t++;
+        nums = nums.filter((n) => n.t < 50);
+        for (const f of feed) f.t++;
+        feed = feed.filter((f) => f.t < 360);
+        if (me) { const sp = Math.hypot(me.vx, me.vy) / 0.1; bobK += (Math.min(1, sp) - bobK) * 0.15; bob += sp * 0.14; }
+        dirty = true;
+      },
+      draw() {
+        const v = tb.view;
+        if (v && v.ph === 'lobby') lobby = v;
+        if (!inMatch || !pg || !last) { drawLobby(lobby); return; }
+        const me = pg.players[at] || pg.players[0];
+        if (dirty) { scene(me); dirty = false; }
+        ctx.drawImage(view.cv, 0, 0);
+        overlays(me);
+        bar(me);
+        if (menu >= 0) drawMenu();
+        if (last.ph === 'over' && Array.isArray(last.last)) drawResults(last.last);
       },
     };
     ahLayer = self;
@@ -26882,7 +27622,9 @@
       // Haakon Pinball
       '{': ['A pinball machine: HAAKON PINBALL. Work your way up from co-op student to president, one job at a time.', 'PLAY', PinballGame],
       // Haakon After Hours, on the games console in front of the boardroom's TV
-      '?': ['A games console on a cart, wired up to the TV. The game in it is HAAKON AFTER HOURS: you stayed late, and the office came to life.', 'PLAY', AfterHoursGame],
+      // (with a game server, a deathmatch against other players too)
+      '?': MP_WS ? ['A games console on a cart, wired up to the TV. The game in it is HAAKON AFTER HOURS. Play it on your own, or a deathmatch against other players?', ['PLAY SOLO', 'DEATHMATCH'], [() => AfterHoursGame(), () => SignUp('ahdm')]]
+        : ['A games console on a cart, wired up to the TV. The game in it is HAAKON AFTER HOURS: you stayed late, and the office came to life.', 'PLAY', AfterHoursGame],
     };
     // the boardroom's everyday games are off while the Halloween party is on
     if (GAMES[t] && hw.state === 'party' && P.floor === hw.floor && roomAt(P.floor, tx, ty) === hw.room) {
@@ -29238,7 +29980,7 @@
       pokertable: () => PokerApp(null, true), pokerlive: LivePoker, bjtable: () => BlackjackApp(null, true),
       hockey: () => HockeyGame(gateKeeper || npcs.find((n) => !n.ghost && !n.extra)), hockey1: () => LiveHockey(2), hockey2: () => LiveHockey(4), hockey3: () => LiveHockey(6), signhockey: () => SignUp('hockey'), signpoker: () => SignUp('poker'),
       race: () => RaceGame(q.has('track') ? +q.get('track') : undefined, q.has('car') ? +q.get('car') : undefined, q.has('auto')), racelive: () => LiveRace(null, false, +q.get('track') || 0), signrace: () => SignUp('race'),
-      brawl: () => BrawlGame(q.has('round') ? +q.get('round') : undefined), brawllive: () => LiveBrawl(null, false, +q.get('stage') || 0), signbrawl: () => SignUp('brawl'), pinball: PinballGame, afterhours: () => AfterHoursGame(Math.max(0, (+q.get('level') || 1) - 1)),
+      brawl: () => BrawlGame(q.has('round') ? +q.get('round') : undefined), brawllive: () => LiveBrawl(null, false, +q.get('stage') || 0), signbrawl: () => SignUp('brawl'), pinball: PinballGame, afterhours: () => AfterHoursGame(Math.max(0, (+q.get('level') || 1) - 1)), ahdm: () => LiveDeathmatch(), signahdm: () => SignUp('ahdm'),
       chess: () => ChessGame(null, null, q.get('fen')), checkers: () => CheckersGame(null, null, q.get('fen')),
       deck: () => DeckApp(),
       cards: () => CardsGame(null, { deck: q.get('deck'), foe: q.get('foe'), level: +q.get('level') || 0, seed: +q.get('seed') || 0, first: q.has('first') ? +q.get('first') : undefined }),

@@ -20,6 +20,7 @@
 //   TEX[name]                // a wall's or a floor's picture
 //   SPRITES[name]            // a sprite's frames (see below), each with its picture's own w and h
 //   AfterArt.weapons(skin, shirt)  // your weapons' frames, in your own hands and sleeves
+//   AfterArt.fromRGBA(px, w, h)    // a picture from somewhere else's colours (a character, in a deathmatch)
 //   AfterArt.shades          // 32 rows of AfterArt.MAX colours, from full light to dark, as 0xAABBGGRR
 //   AfterArt.rgb(i)          // a palette colour as [r, g, b]
 window.AfterArt = (function () {
@@ -879,6 +880,88 @@ window.AfterArt = (function () {
       return p;
     })();
 
+    // ---------- THE SHOP FLOOR, the deathmatch's arena ----------
+    // Its walls: painted block the whole height of the hall (3 cells), dark green up to a hazard stripe a
+    // cell up, grey above that.
+    TEX.plantwall = (() => {
+      const p = pic(64, 192), rand = seeded(201);
+      for (let y = 0; y < 192; y += 16) for (let x = (y / 16) % 2 ? -16 : 0; x < 64; x += 32) {
+        const c = y >= 128 ? '#3c6a5a' : '#a0a4a8';
+        rect(p, x, y, 32, 16, dark(c, 0.3));
+        rect(p, x + 1, y + 1, 30, 14, c); rect(p, x + 1, y + 1, 30, 1, light(c, 0.25)); rect(p, x + 1, y + 1, 1, 14, light(c, 0.12));
+        speck(p, x + 2, y + 2, 28, 12, dark(c, 0.12), 10, rand);
+      }
+      rect(p, 0, 119, 64, 1, '#a88010'); rect(p, 0, 120, 64, 8, '#f0c020'); rect(p, 0, 128, 64, 1, '#a88010');
+      for (let x = -8; x < 64; x += 16) poly(p, [x, 128, x + 8, 120, x + 14, 120, x + 6, 128], '#202024');
+      rect(p, 0, 186, 64, 6, '#2a2c30'); rect(p, 0, 186, 64, 1, '#4a4c50'); // (the baseboard)
+      return p;
+    })();
+    // A wooden shipping crate's side, 0.6 of a cell high (39 rows: two, stacked, repeat it): planks in a
+    // frame, a brace across it, and a stencilled name. at: the row it starts on, in p.
+    function crateSide(p, at) {
+      const W = '#b07838', WL = '#d8a060', WD = '#6a4018', F = '#c08848', FD = '#8a5828';
+      rect(p, 0, at, 64, 39, W);
+      speck(p, 0, at, 64, 39, '#9a6830', 50, seeded(205));
+      for (let y = at + 9; y < at + 36; y += 9) rect(p, 0, y, 64, 1, WD);
+      word(p, 8, at + 8, 'HAAKON', '#5a3410');
+      line(p, 4, at + 34, 59, at + 5, F, 4); line(p, 5, at + 32, 58, at + 4, WL);
+      rect(p, 0, at, 64, 4, F); rect(p, 0, at, 64, 1, WL); rect(p, 0, at + 35, 64, 4, FD); rect(p, 0, at + 38, 64, 1, WD);
+      rect(p, 0, at, 4, 39, F); rect(p, 0, at, 1, 39, WL); rect(p, 60, at, 4, 39, FD); rect(p, 63, at, 1, 39, WD);
+    }
+    TEX.crate = (() => { const p = pic(64, 39); crateSide(p, 0); return p; })();
+    // The mezzanine's front, 1.25 cells high: a yellow steel beam along the top, corrugated steel under it.
+    function mezzSide(p, at) {
+      rect(p, 0, at, 64, 80, '#7a828c');
+      for (let x = 0; x < 64; x += 8) { rect(p, x, at + 12, 3, 68, '#9aa2ac'); rect(p, x, at + 12, 1, 68, '#b8c0ca'); rect(p, x + 6, at + 12, 1, 68, '#5a626c'); }
+      bevel(p, 0, at, 64, 12, '#f0c020', '#ffe070', '#a88010');
+      for (const x of [6, 30, 54]) disc(p, x, at + 6, 1.5, '#a88010');
+      rect(p, 0, at + 76, 64, 4, '#3a3e44');
+    }
+    TEX.mezzside = (() => { const p = pic(64, 80); mezzSide(p, 0); return p; })();
+    TEX.mezzcrate = (() => { const p = pic(64, 119); crateSide(p, 0); mezzSide(p, 39); return p; })(); // (a crate on its edge)
+    // The loading dock's front, 0.75 of a cell: a hazard edge, concrete, and two black rubber bumpers.
+    TEX.dockface = (() => {
+      const p = pic(64, 48), rand = seeded(207);
+      rect(p, 0, 0, 64, 48, '#8a8a88'); speck(p, 0, 6, 64, 42, '#767674', 120, rand); speck(p, 0, 6, 64, 42, '#a2a29e', 60, rand);
+      rect(p, 0, 0, 64, 6, '#f0c020');
+      for (let x = -8; x < 64; x += 16) poly(p, [x, 6, x + 6, 0, x + 12, 0, x + 6, 6], '#202024');
+      rect(p, 0, 6, 64, 1, '#5a5a58');
+      for (const x of [8, 42]) { bevel(p, x, 12, 14, 28, '#202024', '#3a3a40', '#08080c'); rect(p, x + 3, 16, 8, 2, '#3a3a40'); rect(p, x + 3, 34, 8, 2, '#3a3a40'); }
+      return p;
+    })();
+    // the duct you crawl through: galvanized steel, seams and rivets
+    TEX.duct = (() => {
+      const p = pic(64, 64), rand = seeded(209);
+      rect(p, 0, 0, 64, 64, '#a8b0b8'); speck(p, 0, 0, 64, 64, '#bcc4cc', 120, rand); speck(p, 0, 0, 64, 64, '#949ca4', 120, rand);
+      for (const x of [0, 32]) { rect(p, x, 0, 2, 64, '#7a828a'); rect(p, x + 2, 0, 1, 64, '#d0d8e0'); for (let y = 4; y < 64; y += 10) dot(p, x + 4, y, '#6a7278'); }
+      return p;
+    })();
+    // the tops of the crates, the air handlers and the mezzanine (a cell each)
+    TEX.cratetop = (() => {
+      const p = pic(64, 64), rand = seeded(211);
+      rect(p, 0, 0, 64, 64, '#c08848');
+      for (let x = 12; x < 64; x += 13) rect(p, x, 0, 1, 64, '#6a4018');
+      speck(p, 0, 0, 64, 64, '#a87038', 120, rand); speck(p, 0, 0, 64, 64, '#d8a060', 60, rand);
+      rect(p, 0, 0, 64, 3, '#d8a060'); rect(p, 0, 0, 3, 64, '#d8a060'); rect(p, 0, 61, 64, 3, '#8a5828'); rect(p, 61, 0, 3, 64, '#8a5828');
+      return p;
+    })();
+    TEX.ahutop = (() => {
+      const p = pic(64, 64), SD = '#5c6470';
+      bevel(p, 0, 0, 64, 64, '#9aa4b0', '#c8d0dc', SD);
+      disc(p, 32, 32, 22, SD); disc(p, 32, 32, 20, '#2a3038');
+      for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5; poly(p, [32, 32, 32 + Math.cos(a) * 18, 32 + Math.sin(a) * 18, 32 + Math.cos(a + 0.6) * 18, 32 + Math.sin(a + 0.6) * 18], '#58606c'); }
+      for (let y = 14; y <= 50; y += 6) rect(p, 12, y, 40, 1, '#808894');
+      disc(p, 32, 32, 4, '#c8d0dc');
+      return p;
+    })();
+    TEX.grating = (() => {
+      const p = pic(64, 64);
+      rect(p, 0, 0, 64, 64, '#6a7078');
+      for (let y = 0; y < 64; y += 8) for (let x = (y / 8) % 2 ? 4 : 0; x < 64; x += 8) { line(p, x + 1, y + 4, x + 4, y + 1, '#9aa0a8'); dot(p, x + 2, y + 5, '#4a5058'); }
+      rect(p, 0, 0, 64, 1, '#8a9098'); rect(p, 0, 0, 1, 64, '#8a9098');
+      return p;
+    })();
+
     // ---------- sprites ----------
     // Each is a list of frames; each frame a picture with an outline already round it, standing on the
     // ground at its bottom middle (oy, if it has one, lifts it off the ground by that many pixels).
@@ -1174,7 +1257,23 @@ window.AfterArt = (function () {
       rect(p, 2, 4, 30, 5, '#f0c020'); rect(p, 2, 4, 30, 1, '#ffe070'); rect(p, 30, 3, 8, 7, '#3a3a44');
       rect(p, 10, 9, 12, 3, '#f08020'); poly(p, [2, 4, 0, 12, 6, 12, 8, 9], '#3a3a44');
     });
-    const fob = (c) => item(12, 14, (p) => { bevel(p, 2, 4, 8, 9, c, light(c, 0.4), dark(c, 0.4)); disc(p, 6, 3, 2.5, '#c8ccd8'); disc(p, 6, 3, 1, 0); rect(p, 4, 7, 4, 2, ix(light(c, 0.6), true)); });
+    // (the deathmatch's: the foam blaster, the foam dart rifle and its long darts)
+    SPRITES.blaster = item(42, 18, (p) => {
+      rect(p, 2, 6, 26, 6, '#3070e0'); rect(p, 2, 6, 26, 1, '#70a0ff'); rect(p, 26, 4, 14, 9, '#f08020'); rect(p, 26, 4, 14, 1, '#ffa850');
+      ellipse(p, 17, 12, 7, 4, '#88c8f0'); dot(p, 14, 12, '#f08020'); dot(p, 17, 13, '#f08020'); dot(p, 20, 12, '#f08020');
+      poly(p, [31, 13, 29, 17, 34, 17, 36, 13], '#202028');
+    });
+    SPRITES.rifle = item(54, 12, (p) => {
+      rect(p, 1, 5, 34, 3, '#3a6a3a'); rect(p, 1, 5, 34, 1, '#5a9a5a'); rect(p, 30, 4, 22, 5, '#2a3a2a'); rect(p, 30, 4, 22, 1, '#4a6a4a');
+      rect(p, 18, 1, 14, 3, '#202028'); rect(p, 18, 1, 14, 1, '#4a4a54'); dot(p, 18, 2, ix('#60a0ff', true));
+      poly(p, [38, 9, 36, 11, 41, 11, 43, 9], '#202028');
+    });
+    SPRITES.boltbox = item(24, 20, (p) => {
+      bevel(p, 1, 8, 22, 11, '#3a6a3a', '#6a9a6a', '#1c3c1c');
+      for (let k = 0; k < 5; k++) { rect(p, 3 + k * 4, 0, 2, 10, '#40a050'); rect(p, 3 + k * 4, 0, 2, 2, '#f08020'); }
+      rect(p, 4, 12, 16, 2, '#f0c020');
+    });
+    const fob = (c) => item(12, 14,(p) => { bevel(p, 2, 4, 8, 9, c, light(c, 0.4), dark(c, 0.4)); disc(p, 6, 3, 2.5, '#c8ccd8'); disc(p, 6, 3, 1, 0); rect(p, 4, 7, 4, 2, ix(light(c, 0.6), true)); });
     SPRITES.redfob = fob('#d02828'); SPRITES.bluefob = fob('#3060e0'); SPRITES.yellowfob = fob('#f0c020');
 
     // ---------- what stands about ----------
@@ -1386,11 +1485,70 @@ window.AfterArt = (function () {
       hand(p, x + 40, y + 128, 64, 48, 40); // (your right, round the grip)
       return outline(p);
     }
+    // The foam blaster (the deathmatch's): blue, held in both hands, a clear drum of darts on top that
+    // turns as it fires, as fast as you hold it down. Frames: ready, then two of firing.
+    function blaster(f) {
+      const p = pic(260, 200), kick = f ? 5 + f * 2 : 0, x = 128, y = 30 + kick;
+      box(p, x, y, 30, y + 74, 38, 10, '#3070e0', '#70a0ff', '#1840a0');
+      for (let k = 12; k < 66; k += 9) rect(p, x - 13, y + k, 26, 2, '#1840a0'); // (the vents in the shroud)
+      ellipse(p, x, y, 15, 6, '#1840a0'); ellipse(p, x, y + 0.5, 10, 4, '#101014');
+      box(p, x, y + 68, 58, y + 146, 70, 12, '#f08020', '#ffa850', '#a84c10');
+      rect(p, x - 3, y + 74, 6, 70, '#d86818');
+      // the drum, and the darts going round in it
+      ellipse(p, x, y + 102, 26, 13, '#202028'); ellipse(p, x, y + 101, 23, 11, '#88c8f0');
+      for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + f * 0.4; disc(p, x + Math.cos(a) * 15, y + 101 + Math.sin(a) * 7, 2.5, '#f08020'); }
+      disc(p, x, y + 101, 4, '#3a3a44'); ellipse(p, x - 9, y + 96, 6, 2, '#d8f0ff');
+      if (f === 1) flash(p, x, y - 18, 20); else if (f === 2) flash(p, x + 3, y - 14, 14);
+      hand(p, x - 36, y + 50, 54, 40, -64); // (your left hand, on the shroud)
+      hand(p, x + 40, y + 136, 64, 48, 40); // (your right, round the grip)
+      return outline(p);
+    }
+    // The foam dart rifle (the deathmatch's): long and dark green, a scope along the top, a long dart in
+    // it. Frames: ready, firing, the bolt pulled back for the next.
+    function rifle(f) {
+      const p = pic(240, 200), kick = f === 1 ? 18 : f === 2 ? 6 : 0, x = 120, y = 8 + kick;
+      box(p, x, y, 16, y + 96, 22, 8, '#3a6a3a', '#5a9a5a', '#1c3c1c');
+      ellipse(p, x, y, 9, 4, '#1c3c1c'); ellipse(p, x, y + 0.5, 6, 2.5, '#101014');
+      if (f !== 1) ellipse(p, x, y, 3, 1.6, '#f08020');
+      box(p, x, y + 90, 42, y + 168, 56, 12, '#2a3a2a', '#4a6a4a', '#141c14');
+      // the scope
+      box(p, x, y + 74, 18, y + 136, 22, 6, '#202028', '#4a4a54', '#101014');
+      ellipse(p, x, y + 74, 10, 5, '#101014'); ellipse(p, x, y + 74, 7, 3.5, ix('#60a0ff', true)); dot(p, x - 2, y + 73, ix('#e0f0ff', true));
+      ellipse(p, x, y + 136, 12, 6, '#101014');
+      // the bolt, on the right
+      const bx = f === 2 ? 16 : 0;
+      rect(p, x + 24, y + 124 + bx, 14, 6, '#c8ccd8'); rect(p, x + 24, y + 124 + bx, 14, 1, '#f8f8f8'); disc(p, x + 40, y + 127 + bx, 4, '#c8ccd8');
+      if (f === 1) flash(p, x, y - 16, 16);
+      hand(p, x - 30, y + 70, 50, 38, -56);
+      hand(p, x + 36, y + 156, 62, 46, 36);
+      return outline(p);
+    }
     return {
       stapler: [stapler(0), stapler(1), stapler(2)],
       pistol: [pistol(0), pistol(1), pistol(2)],
       scatter: [scattergun(0), scattergun(1), scattergun(2), scattergun(3)],
+      blaster: [blaster(0), blaster(1), blaster(2)],
+      rifle: [rifle(0), rifle(1), rifle(2)],
     };
+  }
+
+  // ---------- pictures from elsewhere ----------
+  // A picture from w x h colours as 0xAABBGGRR, 0 for see-through (a character's, from js/art.js's
+  // lookPixels), its colours added to the palette (and the shades worked out again if that's new ones).
+  // rows: cut off the empty rows at the top and the bottom only (so a character's frames stay lined up
+  // across); otherwise the empty columns too.
+  function fromRGBA(px32, w, h, rows) {
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px32[y * w + x] >>> 24) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    if (x1 < 0) return pic(1, 1);
+    if (rows) { x0 = 0; x1 = w - 1; }
+    const p = pic(x1 - x0 + 1, y1 - y0 + 1), before = PAL.length;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const c = px32[y * w + x];
+      if (c >>> 24) p.px[(y - y0) * p.w + x - x0] = ix(toHex([c & 255, (c >>> 8) & 255, (c >>> 16) & 255]));
+    }
+    if (PAL.length !== before) makeShades();
+    return p;
   }
 
   // ---------- the shades ----------
@@ -1417,6 +1575,7 @@ window.AfterArt = (function () {
     load, MAX, shades, rgb: (i) => PAL[i], colours: () => PAL.length,
     // (a new skin colour can add to the palette, so its shades are worked out again)
     weapons(skin, shirt) { const w = weapons(skin, shirt); makeShades(); return w; },
+    fromRGBA,
     // (for the tests and for painting more later)
     kit: { pic, rect, dot, ellipse, disc, line, poly, bevel, outline, flip, stamp, word, ix, mix, dark, light, seeded, speck },
   };

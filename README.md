@@ -71,6 +71,8 @@ needs to be (see **Testing**), and if not, nothing goes up and GitHub emails you
     the mouse turns you and looks up and down, the left button fires, the right one opens doors and the wheel changes
     weapons. Esc gives the pointer back and pauses. On the screens after a level, at the end and
     when you're done for, a click goes on, like A. This is `ahMouse` and `ahLock` in `js/game.js`.
+    The deathmatch works the same way, but Esc brings up its menu without stopping the match, and
+    the lobby's START and LEAVE take a click.
   - **Poker:** point at Fold, Call, Raise or All in to pick it, and click to do it. Raising, click
     along the bar for how much (all the way right is all in), then the button with the amount on it
     to bet it; a click anywhere else puts it back. Between hands a click deals the next one, and on
@@ -357,9 +359,60 @@ Walk up to these and press A:
       comes the vending machine. Beat it and your elevator comes, and its LOBBY button ends the
       level. Its three secrets are behind some loose boxes in Davisson's office, Joe's Lego shelf
       (there's a party going on behind it) and a loose panel at the bottom of the stairs.
-  - **The code:** the rules are `js/afterhours.js` (`AFTERHOURS`), with no drawing or keys, so co-op
-    and a foam deathmatch can run on the game server one day, and `server/test/afterhours.test.js`
-    plays them. A level is its rows, a character to a cell: `ROOMS` are the cells every level
+  - **The deathmatch:** the console asks PLAY SOLO or DEATHMATCH (when the game server's there).
+    DEATHMATCH opens the sign-up sheet, with the matches waiting for players and START A NEW MATCH
+    (or straight into a new one, if there's nothing to join). Two to four players, every one for
+    themselves on THE SHOP FLOOR, and the first to 10 knockouts wins, or whoever has the most after
+    10 minutes. Whoever starts the lobby is its host, and starts the match whenever they like once
+    at least one other player is there (if the host leaves, it's the next player in the list).
+    Nobody can join a match once it's on. It's made for a mouse and keyboard: the mouse aims, the
+    left button fires, W, A, S and D walk, C (held) crouches, R reloads, E or the right button opens
+    and shuts doors, and 1 to 5, Q or the wheel pick a weapon. Esc brings up the menu (keep playing, the mouse
+    speed, leave the match), and the match goes on while it's up.
+    - **The rules:** everyone has 100 health and no armour. A shot is instant and goes exactly where
+      you aim, up and down too, to the first player or wall in its way. Crouching makes you half as
+      tall, so a crate hides you, and you walk at half speed; it's also the only way through the duct.
+      Doors stay how they're left. Done for, you're out for a moment, then a click puts you back in
+      somewhere away from everybody (or you're put back after 5 seconds). You lose everything you'd
+      picked up, and come back with the stapler and the pistol, with two magazines for it (one in it,
+      24 darts in all). What you pick up comes back after a while: 15 seconds for health and ammo, 20
+      for a weapon and 30 for the rifle.
+    - **The weapons** each do the same every time, so you can count: the stapler 35, up close; the
+      pistol 17 a dart; the scattergun 10 for each of its seven slugs; the foam blaster 9 a dart, ten
+      times a second; and the foam dart rifle 75, slowly, with long darts of its own.
+    - **Reloading:** a gun holds a magazine at a time: 12 darts in the pistol, 6 shots in the
+      scattergun, 30 darts in the blaster and 3 in the rifle. Once it's empty it reloads by itself,
+      from what you're carrying for it, and R reloads it sooner. That takes a moment (1 second for
+      the pistol, up to 2 for the others), while the gun goes down out of sight and comes
+      back up, and changing weapons stops it. A gun you didn't have comes loaded when you pick it up.
+      The AMMO panel shows what's in the gun, big, and what you're carrying for it, small, and says
+      RELOAD while you are. Everyone near you hears you reload.
+    - **What you hear:** there's no music in a match (only in the lobby), so you can hear what's
+      going on. Every gun has a sound of its own, much louder than in the game on your own: the
+      pistol's sharp pop, the scattergun's boom and its pump, the blaster's quick zap and the rifle's
+      crack, echo and bolt. Everyone's shots are heard right across the floor, and everyone's
+      footsteps out to about 20 cells: plain on concrete, a clank on the mezzanine's grating and in
+      the duct, softer on the offices' carpet, and hardly at all crouching. Your own are
+      quiet, so you hear everyone else's over them. All of it comes from the
+      side it's on, a little duller from behind you (stereo can't tell front from back), and quieter
+      and muffled from round a corner or through a wall. So do doors, reloading and things coming
+      back. This is `soundAt` and `steps` in `LiveDeathmatch`, and `sfxFrom`, which sends a sound
+      through a panner and a filter of its own.
+    - **Hitting someone:** a white X over your sights (red for a knockout) and a ping, and the
+      damage you did rises from where they were hit, added up while you keep hitting them. They
+      flash white. Whoever's hit sees a red arc on the side it came from. Knockouts go up in the
+      corner (ANN darted BOB), with YOU GOT BOB! or BOB GOT YOU across the middle. The scores and the
+      time left are at the top right, and the status bar has your knockouts and your place.
+    - **THE SHOP FLOOR:** the plant where the air handlers are built, after hours. The hall in the
+      middle has crates to crouch behind, stacks of them and air handlers to stand behind, and along
+      its top a mezzanine, up a flight of stairs at either end, with crates along its edge to shoot
+      from behind and gaps to drop down through. The rifle's up there. Off the hall are the loading
+      dock up a step on the right (with the blaster), two offices on the left with a stairwell up to
+      a storeroom on the mezzanine, and the lunch room along the bottom (with the scattergun), where a
+      duct you can only crawl through goes to the pump room and up again to the dock.
+  - **The code:** the rules are `js/afterhours.js` (`AFTERHOURS`), with no drawing or keys, so the
+    game server runs the same file for the deathmatch (`server/tables/afterhours.js`), and
+    `server/test/afterhours.test.js` and `server/test/deathmatch.test.js` play them. A level is its rows, a character to a cell: `ROOMS` are the cells every level
     shares, and a level's own `cells` go over them for that level. A level with a boss has `boss`:
     the doors it opens once the boss is beaten (a monster with `boss` in `KINDS`, which gets the bar
     on the screen). A trigger with `checkpoint` is where you try again from once you've got that
@@ -368,7 +421,8 @@ Walk up to these and press A:
     each colour for the dark. `AfterHoursGame` in `js/game.js` reads the keys, the mouse and the
     controller and draws it all: `ahView` is the 3D view, a column at a time at the screen's full
     640 x 400 pixels (looking up and down moves its horizon), `ahMap` the map and `bar` the status
-    bar. Its song is `afterhours` in `js/music.js`.
+    bar. `LiveDeathmatch` is the deathmatch's lobby and match, with the same `ahView`. Its song is
+    `afterhours` in `js/music.js`.
 - **Supply cupboard**: match filter sizes before the pressure-drop alarm tops out. Every bank of four you finish, the pressure climbs faster, up to the 9th bank. Every bank after that keeps the 9th one's pace, so it goes on until the alarm wins
 - **The other TVs** (the left-hand sets): Snake, so they aren't all Pong
 - **Parts on the floor** (2nd floor): sort them into bins as they come past on the belt
@@ -1989,6 +2043,17 @@ the server's views saying which rules it has (`bv`, `BRAWL.VERSION`), and `VERSI
 `tools/test.html#play&game=signbrawl&server=ws://localhost:8080` in two tabs, one a few seconds after
 the other, or `game=brawllive&stage=1` in both.
 
+The Haakon After Hours deathmatch is another, `ahdm`, in `server/tables/afterhours.js`, made the same
+way again: `js/afterhours.js`'s match at 60 ticks a second, sent out 30 times a second, each browser
+running it ahead (you're always just where your own keys and mouse put you, and everyone else carries
+on as they were going until the server says otherwise), the views saying which rules the server has
+(`av`, `AFTERHOURS.VERSION`), and `VERSION` in `server/tables/afterhours.js` kept the same as the
+rules by `tools/check_games.mjs`. What happened (shots, hits, knockouts, doors, pickups) comes in each
+view as `ev`, so the hits you see are the server's. The lobby has a host, who sends `{ go: true }` to
+start, rather than everyone pressing start. To try it, open
+`tools/test.html#play&game=signahdm&server=ws://localhost:8080` in two tabs, one a few seconds after
+the other, or `game=ahdm` in both.
+
 For what it costs: bots playing every game flat out against a copy of the server on a
 desktop (i7-14700K, November 2026) took about 1 to 2% of a core per game with a few games
 on, and 33% with 40 full three on threes (240 players, 137 MB of memory), every one still
@@ -2654,7 +2719,7 @@ pants and their colours.
 | Office and lunch room | `coffee`, `cookies` (Jenn's Cookie Showdown), `pinball` (Haakon Pinball), `toss`, `lunch`, `candy`, `chess` and `checkers` (against a coworker; add `&fen=` and a position to start from there), `stack`, `jam`, `desk`, `filter`, `simon` |
 | Fitness room | `punch`, `squat`, `run`, `pulldown`, `ball`, `laundry` |
 | TVs and computers | `pong`, `snake`, `galaxy` (Galaxy Guard), `ski` (Sales Ski Trip), `poker`, `blackjack`, `computer` (the desktop) |
-| Boardroom and 2nd floor | `afterhours` (Haakon After Hours; add `&level=2` to start on THE 2ND FLOOR), `fan`, `coil`, `damper`, `parts`, `cable`, `cpr`, `engrave`, `golf`, `build` (Joe's Lego shelf) |
+| Boardroom and 2nd floor | `afterhours` (Haakon After Hours; add `&level=2` to start on THE 2ND FLOOR), `signahdm` (the deathmatch's sign-up sheet) and `ahdm` (straight into a deathmatch lobby), both with `&server=`, `fan`, `coil`, `damper`, `parts`, `cable`, `cpr`, `engrave`, `golf`, `build` (Joe's Lego shelf) |
 | Coworkers | `dark` (Damir), `battle` (Richard), `dance` (Patrick), `nathan`, `wade`, `jar` (Kiki), `forms` (Jhonna), `wok` (Nik), `carrot` (Dmitriy), `lego` (Joe) |
 | Morale Madness | `deck` (MY CARDS), and `cards` (a game). `&deck=` is your deck (`plant`, `sales`, `office`, `engineering` or `starter`, the usual, or a version of your own card, like `youwall`, for the best deck of every card with that and a legendary in it), `&foe=` who you play, `&level=` how good they are (1 to 4), `&first=0` or `1` who goes first, `&seed=` the same deal every time |
 | Dogs | `catch`, `dogs` (the dogs' leaderboard) |
@@ -2703,7 +2768,7 @@ Best scores are saved in the browser, and sent to the online leaderboards when
 (or `run`, `pong`, `toss`, `stack`, `simon`, `lunch`, `candy`, `squat`, `golf`,
 `dark`, `coffee`, `battle`, `afterhours`, `fan`, `coil`, `damper`, `filter`, `snake`, `galaxy`, `ski`, `parts`,
 `cable`, `cpr`, `engrave`, `pulldown`, `ball`, `desk`, `jam`, `laundry`,
-`forms`, `nathan`, `wade`, `lego`, `wok`, `carrot`, `jar`, `dance`, `party`, `race`, `brawl`, `pinball`, `poker`, `pokerlive`, `hockey1`, `hockey2` and `hockey3` (live hockey, with `&yard=1` to be out at the rink), `racelive`, `brawllive`, `signhockey`, `signpoker`, `signrace` and `signbrawl` (the sign-up sheets; all of these from `pokerlive` on need `&server=`), `blackjack`, `build`, `forklift`, `paint`,
+`forms`, `nathan`, `wade`, `lego`, `wok`, `carrot`, `jar`, `dance`, `party`, `race`, `brawl`, `pinball`, `poker`, `pokerlive`, `hockey1`, `hockey2` and `hockey3` (live hockey, with `&yard=1` to be out at the rink), `racelive`, `brawllive`, `ahdm` (the Haakon After Hours deathmatch), `signhockey`, `signpoker`, `signrace`, `signbrawl` and `signahdm` (the sign-up sheets; all of these from `pokerlive` on need `&server=`), `blackjack`, `build`, `forklift`, `paint`,
 `chop`, `mallow`, `spruce`, `snowman`, `cocoa`, `snowball`, `hockey`, `chess`, `checkers`) opens a game straight away. With `chess`, `&fen=` and a position in the usual chess notation starts from there, which is the quick way to try a checkmate or a promotion. It works with `checkers` too, for trying a double jump or a crowning: the ranks from 8 down to 1 written the same way (`M` a black man, `K` a black king, the same in lower case for red), whose turn (`b` or `r`), a `-` and a count of moves since a jump or a man moved, like `7k/8/5m2/8/3m4/2M5/8/6M1 b - 0`.
 `&dog=Bella` puts that dog right in front of you; `game=catch` plays catch with it
 and `game=dogs` shows the frisbee leaderboard.
@@ -2758,7 +2823,8 @@ Then it joins the `test` world like any local copy.
 
 `tools/shot.sh out.png "play&game=snake&ticks=60"` screenshots a game headlessly
 (it uses `tools/test.html`, which stubs the audio and can pin `Math.random` with
-`&rand=0.4` so a run is repeatable). In `tools/test.html` the leaderboards show
+`&rand=0.4` so a run is repeatable). Add `&sound=1` to keep the sound and the music, for trying
+something in a real browser (a headless one can hang on it). In `tools/test.html` the leaderboards show
 made-up rows and send nothing (`&score=40` adds you to the made-up rows as if you had
 just played). `&board=live` shows the real boards instead, still without sending.
 

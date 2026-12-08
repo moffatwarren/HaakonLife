@@ -128,7 +128,8 @@
 </div>
 <!-- dev harness: stub audio (headless browsers hang on AudioContext), allow a fixed RNG, and keep the leaderboards offline -->
 <script>
-  window.AudioContext = undefined; window.webkitAudioContext = undefined;
+  // (&sound=1 keeps the sound and the music, for trying things in a real browser)
+  if (!/(^|&)sound=1(&|$)/.test(location.hash.slice(1))) { window.AudioContext = undefined; window.webkitAudioContext = undefined; }
   var _r = new URLSearchParams(location.hash.slice(1)).get('rand');
   if (_r !== null) Math.random = function () { return +_r; };
   // the leaderboards show made-up rows here and send nothing (see BOARD_DEMO in game.js),

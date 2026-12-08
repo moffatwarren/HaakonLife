@@ -2,8 +2,8 @@
 // the old ones with flat monsters in a 3D world. You stayed late, and the office has been overrun by
 // dust bunnies, mould and machinery come to life. This is the rules: the levels, moving about, doors,
 // switches, what you pick up, your weapons and what's after you. Nothing in here draws or reads keys
-// (AfterHoursGame in js/game.js does that), so the same rules can run on the game server one day, for
-// co-op and a foam deathmatch, and server/test/afterhours.test.js plays them with no browser.
+// (AfterHoursGame in js/game.js does that), so the same rules run on the game server for the foam
+// deathmatch (see "the deathmatch", below), and server/test/afterhours.test.js plays them with no browser.
 //
 //   const g = AFTERHOURS.create({ level: 0, players: [{ name }], seed })
 //   g.step(inputs)   // one tick (a 60th of a second). inputs[i] is what player i did this tick:
@@ -42,6 +42,29 @@
 //   AFTERHOURS.LEVELS   // each level's name, par and map
 //   AFTERHOURS.KINDS    // the monsters, ITEMS what you pick up, DECOR what stands about, WEAPONS yours
 //   AFTERHOURS.VERSION  // a fingerprint of this file
+//
+// The deathmatch: two to four players on THE SHOP FLOOR (ARENA), every one for themselves, and the
+// first to DM.goal knockouts wins (or whoever has the most after DM.time). The game server runs it
+// (server/tables/afterhours.js) and each browser runs it a little ahead (LiveDeathmatch in js/game.js).
+//
+//   const g = AFTERHOURS.create({ dm: true, players: [{ name }, ...], seed })
+//   g.step(inputs)   // as above, but turn is any amount (radians), and also pitch (how far up you're
+//                    // looking, radians, from -DM_PITCH to DM_PITCH), crouch (held) and reload (true on
+//                    // the tick it went down)
+//   g.retire(k)      // player k has left: out of it for good
+//   g.places()       // the players' numbers, the most knockouts first
+//   g.save(), g.load(saved), g.players, g.items, g.doors, g.map, g.t, g.events, and g.phase:
+//   'ready' (the countdown: you can look about, but not move), 'play', then 'done', with g.win the winner
+//
+// Nobody's carrying anything over from a level, there are no monsters, and a shot goes exactly where
+// you aim it, up and down as well (there's no aiming for you), to the first player or wall in its way.
+// Everyone has MAX_HP and nothing else (no armour). A gun holds a magazine at a time (mag in DM_WEAPONS,
+// p.mag), filled up from what you're carrying (p.ammo) when you reload, which takes a moment and goes
+// by itself once it's empty. Done for, you lose everything you picked up and come back in somewhere
+// nobody is, with the stapler and the pistol and DM.mags magazines for it (one in it), and what you
+// picked up comes back after a while (back).
+// Crouching (CROUCH_H tall) gets you behind anything that high and into the ducts, but you walk at
+// half speed. Doors stay how they're left.
 window.AFTERHOURS = (function engine() {
   // ---------- sizes and speeds (a cell is 1 across, a tick a 60th of a second) ----------
   const EYE = 0.64; // your eyes, above your feet
@@ -62,8 +85,17 @@ window.AFTERHOURS = (function engine() {
   const LOOK_EVERY = 8; // how often a monster that hasn't seen you yet looks
   const SEE = 24; // how far a monster can see you from
   const MAX_HP = 100, MAX_BONUS = 200;
-  const AMMO_MAX = { darts: 200, slugs: 50 };
-  const START = { hp: 100, armour: 0, ammo: { darts: 50, slugs: 0 }, owned: [true, true, false] };
+  const AMMO_MAX = { darts: 200, slugs: 50, bolts: 20 };
+  const START = { hp: 100, armour: 0, ammo: { darts: 50, slugs: 0, bolts: 0 }, owned: [true, true, false, false, false] };
+  // the deathmatch: knockouts to win, its time limit, the countdown, how soon you can come back in after
+  // you're done for (and when you're put back in anyway), how long what you pick up takes to come back
+  // (a weapon, the rifle, everything else), and the pistol's full magazines you have each time you come
+  // in (one in it, the rest spare)
+  const DM = { goal: 10, time: 10 * 60 * 60, ready: 180, respawnMin: 90, respawnMax: 300, back: { weapon: 1200, rifle: 1800, other: 900 }, mags: 2 };
+  const CROUCH_H = 0.5, EYE_C = 0.36, CROUCH_WALK = 0.5; // crouching: how tall you are, your eyes, your speed
+  const CROUCH_STEP = 1 / 7; // (how far a tick takes you down or back up)
+  const DM_PITCH = Math.atan(200 / 320); // the furthest anybody looks up or down
+  const HIT_R = 0.3; // half the width of you, for a shot
 
   // ---------- what's in the levels ----------
   // The monsters: r, half their width; h, their height; hp; speed (cells a tick); what they attack with
@@ -107,6 +139,10 @@ window.AFTERHOURS = (function engine() {
     redfob: { fob: 'red', msg: 'The red security fob.' },
     bluefob: { fob: 'blue', msg: 'The blue security fob.' },
     yellowfob: { fob: 'yellow', msg: 'The yellow security fob.' },
+    // (so far only in the deathmatch)
+    blaster: { weapon: 3, ammo: 'darts', n: 40, msg: 'The foam blaster!' },
+    rifle: { weapon: 4, ammo: 'bolts', n: 6, msg: 'The foam dart rifle!' },
+    boltbox: { ammo: 'bolts', n: 6, msg: 'A box of long foam darts.' },
   };
   // what stands about (solid: you can't walk through it; blast: shoots to explode and chain into others)
   const DECOR = {
@@ -124,12 +160,17 @@ window.AFTERHOURS = (function engine() {
   };
   // Your weapons, in the order of their numbers: ammo, what each shot takes (one of it); dmg, what each
   // hit does; pellets, how many go at once; spread, how far off they go (radians, either way); delay,
-  // ticks before you can fire again. melee hits whatever's within reach.
+  // ticks before you can fire again. melee hits whatever's within reach. dm: what's different in the
+  // deathmatch, where every hit does the same, so you can count them, and a gun holds mag shots at a
+  // time and takes reload ticks to reload. The blaster and the rifle are only in the deathmatch so far.
   const WEAPONS = [
-    { id: 'stapler', name: 'STAPLER', melee: true, dmg: [2, 20], reach: 1.05, delay: 24 },
-    { id: 'pistol', name: 'FOAM DART PISTOL', ammo: 'darts', dmg: [5, 15], pellets: 1, spread: 0.04, delay: 20 },
-    { id: 'scatter', name: 'FOAM SCATTERGUN', ammo: 'slugs', dmg: [5, 15], pellets: 7, spread: 0.1, delay: 56 },
+    { id: 'stapler', name: 'STAPLER', melee: true, dmg: [2, 20], reach: 1.05, delay: 24, dm: { dmg: [35, 35] } },
+    { id: 'pistol', name: 'FOAM DART PISTOL', ammo: 'darts', dmg: [5, 15], pellets: 1, spread: 0.04, delay: 20, dm: { dmg: [17, 17], spread: 0.02, delay: 16, mag: 12, reload: 60 } },
+    { id: 'scatter', name: 'FOAM SCATTERGUN', ammo: 'slugs', dmg: [5, 15], pellets: 7, spread: 0.1, delay: 56, dm: { dmg: [10, 10], spread: 0.075, mag: 6, reload: 100 } },
+    { id: 'blaster', name: 'FOAM BLASTER', ammo: 'darts', dmg: [5, 15], pellets: 1, spread: 0.035, delay: 6, dm: { dmg: [9, 9], mag: 30, reload: 120 } },
+    { id: 'rifle', name: 'FOAM DART RIFLE', ammo: 'bolts', dmg: [40, 90], pellets: 1, spread: 0, delay: 70, dm: { dmg: [75, 75], mag: 3, reload: 110 } },
   ];
+  const DM_WEAPONS = WEAPONS.map((W) => Object.assign({}, W, W.dm)); // (the weapons as they are in a deathmatch)
   // the characters in a level's map that stand for things (P is where you start)
   const THINGS = {
     b: 'bunny', m: 'blob', c: 'chair', p: 'printer',
@@ -358,6 +399,70 @@ window.AFTERHOURS = (function engine() {
     },
   ];
 
+  // ---------- the deathmatch's arena ----------
+  // THE SHOP FLOOR: the plant where the air handlers are built, after hours. The hall in the middle has
+  // crates to crouch behind, stacks of them and two air handlers to stand behind, and along its top the
+  // mezzanine, up a flight of stairs at either end, with crates along its edge and gaps to drop down
+  // through. Off the hall: the loading dock, up a step on the right; two offices on the left, with a
+  // stairwell up to the storeroom and the mezzanine; and the lunch room underneath, with a duct you can
+  // only crawl through to the pump room, and up again to the dock. P is where people come in, facing the
+  // middle (centre), and things marks the things only here, with the arena's own cells over the shared
+  // ones (see ROOMS).
+  const HALL = { c: 3, cf: 'concreteceil', cf2: 'lights', walls: 'plantwall', l: 24 };
+  const ARENA = {
+    id: 'shopfloor', name: 'THE SHOP FLOOR', centre: [17.5, 12.5],
+    things: { B: 'blaster', Q: 'rifle', O: 'boltbox' },
+    cells: {
+      N: { wall: 'nightwindow' }, S: { wall: 'shutter' },
+      // (the offices, a little taller than the ones upstairs, so there's room over you on the first step
+      // of the stairwell)
+      ',': Object.assign({}, ROOMS[','], { c: 1.25 }), '=': Object.assign({}, ROOMS['='], { c: 1.25 }),
+      '.': Object.assign({ f: 0, ff: 'concrete', side: 'block' }, HALL),
+      C: Object.assign({ f: 0.6, ff: 'cratetop', side: 'crate' }, HALL), // a crate, to crouch behind
+      K: Object.assign({ f: 1.2, ff: 'cratetop', side: 'crate' }, HALL), // two, stacked, to stand behind
+      U: Object.assign({ f: 1.25, ff: 'ahutop', side: 'ahu' }, HALL), // an air handler
+      M: Object.assign({ f: 1.25, ff: 'grating', side: 'mezzside' }, HALL), // the mezzanine
+      X: Object.assign({ f: 1.85, ff: 'cratetop', side: 'mezzcrate' }, HALL), // a crate on its edge
+      L: Object.assign({ f: 0.75, ff: 'concrete', side: 'dockface' }, HALL, { l: 22 }), // the loading dock
+      1: Object.assign({ f: 0.25, ff: 'concrete', side: 'stepfront' }, HALL, { l: 22 }),
+      2: Object.assign({ f: 0.5, ff: 'concrete', side: 'stepfront' }, HALL, { l: 22 }),
+      3: Object.assign({ f: 0.75, ff: 'concrete', side: 'stepfront' }, HALL, { l: 22 }),
+      4: Object.assign({ f: 1, ff: 'concrete', side: 'stepfront' }, HALL, { l: 22 }),
+      '^': { f: 1.25, c: 2.5, ff: 'concrete', cf: 'concreteceil', l: 20, walls: 'block', side: 'stepfront' }, // the storeroom
+      J: { door: 'door', f: 1.25, open: 2.25, ff: 'sill', cf: 'doortrack', l: 20, walls: 'doorjamb', side: 'door' },
+      Y: { f: 0, c: 1.5, ff: 'concrete', cf: 'concreteceil', l: 18, walls: 'block', side: 'stepfront' }, // the pump room
+      V: { f: 0, c: 0.55, ff: 'duct', cf: 'duct', l: 12, walls: 'duct', side: 'duct' }, // the duct
+    },
+    rows: [
+      '#######' + '#NN#'.repeat(7) + '#',
+      '#^^^^^#MMMMMMMMMMMMMMMMMMMMMMMMMMMM#',
+      '#^^f^^JMMMMMMMMMMMMMMQMMMMMMMMMMMMM#',
+      '#^P^^^#MMMOMMMMMMMMMMMMMMMMMMMMMPMM#',
+      '#^^^^^#MMXXMMMMXXMMMMXXMMXXMMMMXXMM#',
+      '#44####44..................44LLLLLL#',
+      '#33####33.......CC.........33LLxLLLS',
+      '#22####22..................22LLLLLLS',
+      '#11####11..x...............11LLLLLLS',
+      '#,,,,,#......................LLLBLL#',
+      '#,,f,,#P...UUU.........CC....LLLLLL#',
+      '#,,,,,D....UUU...KK..........LLLLLLS',
+      '#=,,,,#..........KK.....UUU..LLLLLLS',
+      '#=,,,,#..CC.............UUU..LLLLLLS',
+      '###D###................h...12LLLLLL#',
+      '#,,,,,#.....CC.............12LLLLLL#',
+      '#,,,,,#......................LLLLLP#',
+      '#,,f,,D..........CC.........PLLLLLLS',
+      '#=,,,,#......................LLLLLLS',
+      '#=,,,P#......................LLLLLLS',
+      '###D######D######D###########' + '##22###',
+      '#::::::::::::::::::::########YY11YY#',
+      '#:::++::::::++:::::::VVVVVVVVYYYYYY#',
+      '#:::++::::::++::::::w########YYfYYY#',
+      '#u:::::::P:::::::::::########YYYYPY#',
+      '####################################',
+    ],
+  };
+
   // ---------- reading a level ----------
   // The map, as arrays a cell each (cell i is x + y * w): solid; floor and ceil, heights; wall, a solid
   // cell's picture (0 for the room's own), seen only from the rooms in its wmask (0 for all of them);
@@ -384,7 +489,9 @@ window.AFTERHOURS = (function engine() {
     const kinds = []; // the open cells' characters, in the order they turn up (room)
     const roomOf = (ch) => { let i = kinds.indexOf(ch); if (i < 0) { i = kinds.length; kinds.push(ch); } return i; };
     const at = (x, y) => (rows[y] || '')[x] || ' ';
-    const isThing = (ch) => Object.prototype.hasOwnProperty.call(THINGS, ch);
+    // (and a level's own things, there)
+    const TH = level.things ? Object.assign({}, THINGS, level.things) : THINGS;
+    const isThing = (ch) => Object.prototype.hasOwnProperty.call(TH, ch);
     const isOpen = (ch) => !isThing(ch) && CELLS[ch] && !CELLS[ch].wall && CELLS[ch].wall !== '';
     // (the rooms the special walls are seen from come first, so each has a bit of its own in wmask)
     for (const k in CELLS) for (const ch of CELLS[k].in || '') if (isOpen(ch) && rows.some((r) => r.includes(ch))) roomOf(ch);
@@ -409,12 +516,13 @@ window.AFTERHOURS = (function engine() {
     }
     const things = [];
     let start = null;
+    const starts = []; // (every P, for the deathmatch)
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         let ch = at(x, y);
         if (isThing(ch)) {
-          if (THINGS[ch] === 'start') start = { x: x + 0.5, y: y + 0.5 };
-          else things.push({ kind: THINGS[ch], x: x + 0.5, y: y + 0.5 });
+          if (TH[ch] === 'start') starts.push(start = { x: x + 0.5, y: y + 0.5 });
+          else things.push({ kind: TH[ch], x: x + 0.5, y: y + 0.5 });
           ch = standsOn(x, y);
         }
         const s = CELLS[ch], i = x + y * w;
@@ -472,7 +580,7 @@ window.AFTERHOURS = (function engine() {
       }
     if (!start) throw new Error('no P to start at');
     m.kinds = kinds;
-    return { m, things, start };
+    return { m, things, start, starts };
   }
 
   // ---------- finding your way about a grid ----------
@@ -554,6 +662,7 @@ window.AFTERHOURS = (function engine() {
 
   // ---------- a game ----------
   function create(opts = {}) {
+    if (opts.dm) return createDM(opts);
     const g = {
       seed: (opts.seed | 0) || 1, level: Math.max(0, Math.min(LEVELS.length - 1, opts.level | 0)), t: 0, phase: 'play',
       points: 0, events: [], players: [], mons: [], items: [], decor: [], shots: [], doors: [], switched: [],
@@ -632,12 +741,16 @@ window.AFTERHOURS = (function engine() {
     decorTick(g);
   }
   // what came in, made safe to use (it might come from another player's copy of the game)
-  function clean(inp) {
+  // (dm: a deathmatch's, where a turn can be two ticks' at once, from the game server catching up, and
+  // there's pitch and crouch too)
+  function clean(inp, dm) {
     inp = inp && typeof inp === 'object' ? inp : {};
-    return {
-      move: num(inp.move, -1, 1), strafe: num(inp.strafe, -1, 1), turn: num(inp.turn, -TURN_MAX, TURN_MAX),
+    const o = {
+      move: num(inp.move, -1, 1), strafe: num(inp.strafe, -1, 1), turn: num(inp.turn, -TURN_MAX * (dm ? 2 : 1), TURN_MAX * (dm ? 2 : 1)),
       fire: !!inp.fire, use: !!inp.use, weapon: Math.floor(num(inp.weapon, 0, WEAPONS.length)), cycle: Math.sign(num(inp.cycle, -1, 1)),
     };
+    if (dm) { o.pitch = num(inp.pitch, -DM_PITCH, DM_PITCH); o.crouch = !!inp.crouch; o.reload = !!inp.reload; }
+    return o;
   }
 
   // Is anything in the way of o standing at (x, y)? Solid cells, a step too high, too little headroom, or
@@ -695,27 +808,7 @@ window.AFTERHOURS = (function engine() {
     if (p.refire > 0) p.refire--;
     if (p.dead) return;
     p.ang = wrapAngle(p.ang + inp.turn);
-    // pushing: on the ground, or a little while you're falling
-    under(m, p.x, p.y, R);
-    const ground = p.z <= UF + 1e-6, push = ACC * (ground ? 1 : AIR);
-    let fx = inp.move, fy = inp.strafe;
-    const len = Math.hypot(fx, fy);
-    if (len > 1) { fx /= len; fy /= len; }
-    const ca = Math.cos(p.ang), sa = Math.sin(p.ang);
-    p.vx += (ca * fx - sa * fy) * push;
-    p.vy += (sa * fx + ca * fy) * push;
-    slide(g, p, p.vx, p.vy);
-    // falling, and landing
-    under(m, p.x, p.y, R);
-    if (p.z > UF + 1e-6) {
-      p.vz -= GRAVITY; p.z += p.vz;
-      if (p.z <= UF) { if (p.vz < -0.06) g.events.push({ e: 'land', p: k }); p.z = UF; p.vz = 0; }
-    } else { p.z = UF; p.vz = 0; }
-    if (p.z <= UF + 1e-6) {
-      p.vx *= FRICTION; p.vy *= FRICTION;
-      if (Math.abs(p.vx) < 1e-4) p.vx = 0;
-      if (Math.abs(p.vy) < 1e-4) p.vy = 0;
-    }
+    walk(g, p, k, inp.move, inp.strafe, 1);
     // somewhere new: a secret or a walk-over trigger?
     const c = cellAt(m, p.x, p.y);
     if (c !== p.cell) {
@@ -740,6 +833,30 @@ window.AFTERHOURS = (function engine() {
     weaponTick(g, p, k, inp);
     if (inp.use) use(g, p, k);
   }
+  // Walking (forward fx, right fy, at speed times the usual) and falling.
+  function walk(g, p, k, fx, fy, speed) {
+    const m = g.map;
+    // pushing: on the ground, or a little while you're falling
+    under(m, p.x, p.y, R);
+    const ground = p.z <= UF + 1e-6, push = ACC * (ground ? 1 : AIR) * speed;
+    const len = Math.hypot(fx, fy);
+    if (len > 1) { fx /= len; fy /= len; }
+    const ca = Math.cos(p.ang), sa = Math.sin(p.ang);
+    p.vx += (ca * fx - sa * fy) * push;
+    p.vy += (sa * fx + ca * fy) * push;
+    slide(g, p, p.vx, p.vy);
+    // falling, and landing
+    under(m, p.x, p.y, R);
+    if (p.z > UF + 1e-6) {
+      p.vz -= GRAVITY; p.z += p.vz;
+      if (p.z <= UF) { if (p.vz < -0.06) g.events.push({ e: 'land', p: k }); p.z = UF; p.vz = 0; }
+    } else { p.z = UF; p.vz = 0; }
+    if (p.z <= UF + 1e-6) {
+      p.vx *= FRICTION; p.vy *= FRICTION;
+      if (Math.abs(p.vx) < 1e-4) p.vx = 0;
+      if (Math.abs(p.vy) < 1e-4) p.vy = 0;
+    }
+  }
   function pickUp(g, p, k, it) {
     const I = ITEMS[it.kind];
     if (I.hp) { if (p.hp >= I.max) return; p.hp = Math.min(I.max, p.hp + I.hp); }
@@ -749,7 +866,10 @@ window.AFTERHOURS = (function engine() {
       const had = p.owned[I.weapon];
       if (had && p.ammo[I.ammo] >= AMMO_MAX[I.ammo]) return;
       p.owned[I.weapon] = true;
-      p.ammo[I.ammo] = Math.min(AMMO_MAX[I.ammo], p.ammo[I.ammo] + I.n);
+      let n = I.n;
+      // (in a deathmatch, one you didn't have comes loaded)
+      if (p.mag && !had) { const load = Math.min(n, DM_WEAPONS[I.weapon].mag); p.mag[I.weapon] = load; n -= load; }
+      p.ammo[I.ammo] = Math.min(AMMO_MAX[I.ammo], p.ammo[I.ammo] + n);
       if (!had) switchTo(p, I.weapon);
     } else if (I.ammo) {
       if (p.ammo[I.ammo] >= AMMO_MAX[I.ammo]) return;
@@ -761,7 +881,8 @@ window.AFTERHOURS = (function engine() {
     if (I.fob) p.fobs[I.fob] = true;
     it.taken = true;
     p.bonus = 12;
-    if (!I.fob) { g.stats.items++; g.points += 25; }
+    if (g.dm) it.back = g.t + (it.kind === 'rifle' ? DM.back.rifle : I.weapon ? DM.back.weapon : DM.back.other);
+    else if (!I.fob) { g.stats.items++; g.points += 25; }
     g.events.push({ e: 'pickup', p: k, kind: it.kind, msg: I.msg });
   }
   function switchTo(p, w) {
@@ -769,7 +890,13 @@ window.AFTERHOURS = (function engine() {
     p.pending = w;
     if (p.wst !== 'lower') { p.wst = 'lower'; p.wt = RAISE; }
   }
-  const hasAmmo = (p, w) => !WEAPONS[w].ammo || p.ammo[WEAPONS[w].ammo] > 0;
+  const hasAmmo = (p, w) => !WEAPONS[w].ammo || p.ammo[WEAPONS[w].ammo] > 0 || !!(p.mag && p.mag[w] > 0);
+  // (a deathmatch: whether the gun in your hands has room in its magazine and you have some to fill it)
+  const canReload = (p) => { const W = DM_WEAPONS[p.weapon]; return !!(p.mag && W.mag && p.mag[p.weapon] < W.mag && p.ammo[W.ammo] > 0); };
+  function startReload(g, p, k) {
+    p.wst = 'reload'; p.wt = DM_WEAPONS[p.weapon].reload;
+    g.events.push({ e: 'reload', p: k, w: WEAPONS[p.weapon].id });
+  }
   // the best weapon you have ammo for
   const bestWeapon = (p) => { for (let w = WEAPONS.length - 1; w > 0; w--) if (p.owned[w] && hasAmmo(p, w)) return w; return 0; };
   function weaponTick(g, p, k, inp) {
@@ -787,17 +914,28 @@ window.AFTERHOURS = (function engine() {
       if (--p.wt <= 0) { p.weapon = p.pending >= 0 ? p.pending : p.weapon; p.pending = -1; p.wst = 'raise'; p.wt = RAISE; g.events.push({ e: 'raise', p: k }); }
     } else if (p.wst === 'raise') {
       if (--p.wt <= 0) p.wst = 'ready';
+    } else if (p.wst === 'reload') {
+      // (a deathmatch: the magazine filled from what you carry, once it's done)
+      if (--p.wt <= 0) {
+        const W = DM_WEAPONS[p.weapon], n = Math.min(W.mag - p.mag[p.weapon], p.ammo[W.ammo]);
+        p.mag[p.weapon] += n; p.ammo[W.ammo] -= n; p.wst = 'ready'; p.wt = 0;
+        g.events.push({ e: 'reloaded', p: k, w: W.id });
+      }
     } else {
-      if (p.wt > 0) p.wt--;
+      if (inp.reload && canReload(p)) startReload(g, p, k);
+      else if (p.wt > 0) p.wt--;
       else if (!hasAmmo(p, p.weapon)) switchTo(p, bestWeapon(p));
+      else if (p.mag && DM_WEAPONS[p.weapon].mag && !p.mag[p.weapon]) startReload(g, p, k); // (empty)
       else if (inp.fire) fire(g, p, k);
     }
   }
   function fire(g, p, k) {
-    const W = WEAPONS[p.weapon];
-    if (W.ammo) p.ammo[W.ammo]--;
+    // (in a deathmatch, the weapon as it is there, and a shot from its magazine)
+    const W = g.dm ? DM_WEAPONS[p.weapon] : WEAPONS[p.weapon];
+    if (W.ammo) { if (g.dm) p.mag[p.weapon]--; else p.ammo[W.ammo]--; }
     p.wt = W.delay; p.shot = g.t;
     g.events.push({ e: 'fire', p: k, w: W.id });
+    if (g.dm) { dmFire(g, p, k, W); return; }
     if (W.melee) { melee(g, p, k, W); return; }
     noise(g, p);
     const steady = !p.refire && W.pellets === 1;
@@ -892,14 +1030,15 @@ window.AFTERHOURS = (function engine() {
       if (!p.fobs[d.kind]) { g.events.push({ e: 'say', p: k, msg: 'You need the ' + d.kind + ' security fob for this door.', locked: true }); return; }
     }
     // (a door that's open, or on its way, shuts again; one that's shutting goes back up)
-    if (d.kind === 'door' && (d.st === 'open' || d.st === 'opening')) { d.st = 'closing'; g.events.push({ e: 'door', i, open: false }); return; }
+    if (d.kind === 'door' && (d.st === 'open' || d.st === 'opening')) { d.st = 'closing'; g.events.push({ e: 'door', i, open: false, p: k }); return; }
     if (d.kind === 'secret' && d.st !== 'shut') return;
-    openDoor(g, d);
+    openDoor(g, d, k);
   }
-  function openDoor(g, d) {
+  // (k: who opened it, if somebody did)
+  function openDoor(g, d, k) {
     if (d.st === 'opening' || d.st === 'open') return;
     d.st = 'opening';
-    g.events.push({ e: 'door', i: d.i, open: true });
+    g.events.push(k === undefined ? { e: 'door', i: d.i, open: true } : { e: 'door', i: d.i, open: true, p: k });
   }
   function pressSwitch(g, p, k, i) {
     const m = g.map, sp = m.spec[i];
@@ -972,7 +1111,7 @@ window.AFTERHOURS = (function engine() {
         d.h = Math.min(d.open, d.h + DOOR_SPEED);
         if (d.h >= d.open) { d.st = 'open'; d.wait = DOOR_WAIT; }
       } else if (d.st === 'open') {
-        if (d.kind === 'door' || d.kind === 'red' || d.kind === 'blue' || d.kind === 'yellow') {
+        if (!g.dm && (d.kind === 'door' || d.kind === 'red' || d.kind === 'blue' || d.kind === 'yellow')) {
           if (--d.wait <= 0) { d.st = 'closing'; g.events.push({ e: 'door', i: d.i, open: false }); }
         }
       } else if (d.st === 'closing') {
@@ -1258,6 +1397,282 @@ window.AFTERHOURS = (function engine() {
     }
   }
 
+  // ---------- the deathmatch ----------
+  // how high your eyes are: lower as you crouch (stand, from 0 crouching to 1 standing up)
+  const eyeOf = (p) => (p.stand === undefined ? EYE : EYE_C + (EYE - EYE_C) * p.stand);
+  const tallOf = (stand) => CROUCH_H + (TALL - CROUCH_H) * stand;
+  function createDM(opts) {
+    const g = {
+      dm: true, seed: (opts.seed | 0) || 1, goal: opts.goal || DM.goal, time: opts.time || DM.time, t: 0, phase: 'ready', win: -1,
+      events: [], players: [], mons: [], items: [], decor: [], shots: [], doors: [], switched: [], found: [], triggered: [],
+      map: null, nextId: 1, starts: [],
+    };
+    g.players = (opts.players && opts.players.length ? opts.players : [{ name: 'You' }]).map((pl) => ({ name: String(pl.name || 'Player').slice(0, 20) }));
+    const { m, things, starts } = build(ARENA), [cx, cy] = ARENA.centre;
+    g.map = m;
+    g.starts = starts.map((s) => ({ x: s.x, y: s.y, z: under(m, s.x, s.y, R) ? UF : 0, ang: wrapAngle(Math.atan2(cy - s.y, cx - s.x)) }));
+    for (const th of things) {
+      const o = { id: g.nextId++, kind: th.kind, x: th.x, y: th.y, z: 0 };
+      if (ITEMS[th.kind]) { o.taken = false; o.back = 0; g.items.push(o); } else if (DECOR[th.kind]) { Object.assign(o, { r: DECOR[th.kind].r, h: DECOR[th.kind].h }); g.decor.push(o); }
+      if (under(m, o.x, o.y, 0.01)) o.z = UF;
+    }
+    for (let i = 0; i < m.w * m.h; i++) {
+      const sp = m.spec[i];
+      if (sp && sp.door) g.doors.push({ i, kind: sp.door, tag: sp.tag || 0, open: sp.open, shut: sp.f, h: sp.f, st: 'shut', wait: 0 });
+    }
+    // (everyone somewhere of their own to start with)
+    const order = g.starts.map((s, i) => i);
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rnd(g) * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    g.players.forEach((p, k) => {
+      Object.assign(p, { kills: 0, deaths: 0, left: false, by: -1, fireWas: false, im: 0, is: 0, ic: 0, cell: -1, hurtFrom: 0 });
+      kitOut(p);
+      placeAt(p, g.starts[order[k % order.length]]);
+    });
+    g.step = (inputs) => dmStep(g, inputs || []);
+    g.save = () => dmSave(g);
+    g.load = (s) => dmLoad(g, s);
+    g.retire = (k) => retire(g, k);
+    g.places = () => places(g);
+    g.score = () => 0;
+    g.sight = (x0, y0, z0, x1, y1, z1) => sight(g.map, x0, y0, z0, x1, y1, z1);
+    // (whoever's under player k's crosshair, if anybody, for a name over them: their number, or -1)
+    g.aimedAt = (k) => { const p = g.players[k]; return p ? shotAt(g, p, k, p.ang, Math.tan(p.pitch), RANGE).who : -1; };
+    return g;
+  }
+  // what you come in with each time: full health, the stapler, and the pistol with DM.mags magazines for
+  // it (one in it), and nothing else
+  function kitOut(p) {
+    const mag = DM_WEAPONS[1].mag;
+    Object.assign(p, {
+      hp: MAX_HP, armour: 0, armourClass: 0, ammo: { darts: (DM.mags - 1) * mag, slugs: 0, bolts: 0 }, owned: WEAPONS.map((W, i) => i < 2),
+      mag: WEAPONS.map((W, i) => (i === 1 ? mag : 0)),
+      weapon: 1, pending: -1, wst: 'raise', wt: RAISE, shot: -100, refire: 0, pain: 0, bonus: 0, stand: 1, h: TALL, r: R,
+      vx: 0, vy: 0, vz: 0, dead: false, deadT: 0, pitch: 0,
+    });
+  }
+  const placeAt = (p, s) => Object.assign(p, { x: s.x, y: s.y, z: s.z, ang: s.ang });
+  // Where somebody comes back in: one of the places furthest from everybody else, and better still out
+  // of their sight, picked at random from the two best, so it's not always the same; and never one
+  // somebody's standing on.
+  function spawnFor(g, k) {
+    const others = g.players.filter((o, j) => j !== k && !o.dead && !o.left);
+    const free = g.starts.filter((s) => others.every((o) => Math.hypot(o.x - s.x, o.y - s.y) > R * 3));
+    const list = (free.length ? free : g.starts).map((s) => {
+      let d = 40;
+      for (const o of others) {
+        d = Math.min(d, Math.hypot(o.x - s.x, o.y - s.y) + Math.abs(o.z - s.z) * 2);
+        if (sight(g.map, o.x, o.y, o.z + eyeOf(o), s.x, s.y, s.z + EYE)) d -= 6;
+      }
+      return { s, d };
+    });
+    list.sort((a, b) => b.d - a.d);
+    return list[Math.floor(rnd(g) * Math.min(2, list.length))].s;
+  }
+  function respawn(g, p, k) {
+    kitOut(p);
+    placeAt(p, spawnFor(g, k));
+    g.events.push({ e: 'spawn', p: k, x: p.x, y: p.y, z: p.z, a: p.ang });
+  }
+
+  // A tick of the deathmatch.
+  function dmStep(g, inputs) {
+    g.events = [];
+    if (g.phase === 'done') return;
+    g.t++;
+    const ins = g.players.map((p, k) => clean(inputs[k], true));
+    if (g.phase === 'ready') {
+      // (the countdown: looking about, but not going anywhere)
+      g.players.forEach((p, k) => { if (!p.left) { p.ang = wrapAngle(p.ang + ins[k].turn); p.pitch = ins[k].pitch; } });
+      if (g.t >= DM.ready) { g.phase = 'play'; g.events.push({ e: 'go' }); }
+      return;
+    }
+    g.players.forEach((p, k) => dmPlayerTick(g, p, k, ins[k]));
+    if (g.phase !== 'play') return;
+    doorsTick(g);
+    for (const it of g.items) if (it.taken && g.t >= it.back) { it.taken = false; it.back = 0; g.events.push({ e: 'back', kind: it.kind, x: it.x, y: it.y }); }
+    if (g.t >= DM.ready + g.time) dmEnd(g, places(g)[0]);
+  }
+  function dmPlayerTick(g, p, k, inp) {
+    if (p.left) return;
+    if (p.pain > 0) p.pain--;
+    if (p.bonus > 0) p.bonus--;
+    if (p.refire > 0) p.refire--;
+    p.ang = wrapAngle(p.ang + inp.turn); p.pitch = inp.pitch;
+    // (what they're holding down, for a browser to carry them on with until it hears otherwise)
+    p.im = inp.move; p.is = inp.strafe; p.ic = inp.crouch ? 1 : 0;
+    const press = inp.fire && !p.fireWas;
+    p.fireWas = inp.fire;
+    if (p.dead) {
+      // done for: back in when you press fire (or use), once it's sunk in, or before long anyway
+      p.deadT++;
+      if (p.deadT >= DM.respawnMax || (p.deadT >= DM.respawnMin && (press || inp.use))) respawn(g, p, k);
+      return;
+    }
+    // crouching, or standing back up if there's room over you
+    const want = inp.crouch ? 0 : 1;
+    if (p.stand !== want) {
+      const s = want ? Math.min(1, p.stand + CROUCH_STEP) : Math.max(0, p.stand - CROUCH_STEP), h = tallOf(s);
+      if (!want || (under(g.map, p.x, p.y, R) && UC - p.z >= h - 1e-9)) { p.stand = s; p.h = h; }
+    }
+    walk(g, p, k, inp.move, inp.strafe, p.stand < 0.5 ? CROUCH_WALK : 1);
+    for (const it of g.items) {
+      if (it.taken || Math.abs(it.x - p.x) > R + 0.25 || Math.abs(it.y - p.y) > R + 0.25 || Math.abs(it.z - p.z) > 0.5) continue;
+      pickUp(g, p, k, it);
+    }
+    weaponTick(g, p, k, inp);
+    if (inp.use) use(g, p, k);
+  }
+
+  // A shot in a deathmatch: each pellet goes where you're looking, up or down too (pitch), a little off
+  // for all but a steady single shot, to whoever's first in its way. The stapler, whoever's in reach.
+  function dmFire(g, p, k, W) {
+    if (W.melee) { dmStaple(g, p, k, W); return; }
+    const steady = !p.refire && W.pellets === 1, slope = Math.tan(p.pitch);
+    for (let n = 0; n < W.pellets; n++) {
+      const a = p.ang + (steady ? 0 : (rnd(g) - rnd(g)) * W.spread), s = slope + (steady ? 0 : (rnd(g) - rnd(g)) * W.spread);
+      const hit = shotAt(g, p, k, a, s, RANGE);
+      // (tr: where it went, for the line it leaves)
+      g.events.push({ e: 'tr', p: k, x: hit.x, y: hit.y, z: hit.z, on: hit.who });
+      if (hit.who >= 0) dmHurt(g, hit.who, roll(g, W.dmg), k, W.id, hit.x, hit.y, hit.z);
+    }
+    p.refire = W.delay + REFIRE;
+  }
+  // Where a shot from player k's eyes along angle a, rising s for every cell it goes, ends: the first
+  // player in its way (who), or the wall, floor or ceiling it hits (who -1), and how far that was (t).
+  function shotAt(g, p, k, a, s, range) {
+    const ca = Math.cos(a), sa = Math.sin(a), ez = p.z + eyeOf(p);
+    let who = -1, t = trace3(g.map, p.x, p.y, ez, ca, sa, s, range);
+    g.players.forEach((o, j) => {
+      if (j === k || o.dead || o.left) return;
+      const tt = rayBox(p.x, p.y, ez, ca, sa, s, o.x - HIT_R, o.y - HIT_R, o.z, o.x + HIT_R, o.y + HIT_R, o.z + o.h);
+      if (tt >= 0 && tt < t) { t = tt; who = j; }
+    });
+    // (a puff off a wall stands just out from it)
+    const back = who < 0 ? 0.03 : 0;
+    return { who, t, x: p.x + ca * (t - back), y: p.y + sa * (t - back), z: ez + s * (t - back) };
+  }
+  // How far (in cells across the ground) a line from (x, y, z) going (dx, dy) across, with dx and dy a
+  // step of 1 between them, and rising dz for each, gets before it hits a wall, a floor or a ceiling.
+  function trace3(m, x, y, z, dx, dy, dz, tMax) {
+    let i = cellAt(m, x, y), t0 = 0, hit = tMax;
+    if (i < 0 || m.solid[i]) return 0;
+    // (inside a cell, it might come down on its floor or go up into its ceiling before it leaves)
+    const inside = (c, a, b) => {
+      const t = dz < 0 ? (m.floor[c] - z) / dz : dz > 0 ? (m.ceil[c] - z) / dz : -1;
+      return t >= a && t <= b ? t : -1;
+    };
+    const r = march(m, x, y, dx, dy, tMax, (j, t) => {
+      const ti = inside(i, t0, t);
+      if (ti >= 0) { hit = ti; return true; }
+      const zt = z + dz * t;
+      if (m.solid[j] || zt < m.floor[j] || zt > m.ceil[j]) { hit = t; return true; }
+      i = j; t0 = t;
+      return false;
+    });
+    if (r === -1) { const ti = inside(i, t0, tMax); if (ti >= 0) hit = ti; }
+    return Math.max(0, hit);
+  }
+  // Where a line from (ox, oy, oz) going (dx, dy, dz) goes into a box, as a number of (dx, dy, dz)
+  // along it (0 if it starts inside), or -1 if it misses.
+  function rayBox(ox, oy, oz, dx, dy, dz, x0, y0, z0, x1, y1, z1) {
+    let lo = 0, hi = Infinity;
+    for (const [o, d, a, b] of [[ox, dx, x0, x1], [oy, dy, y0, y1], [oz, dz, z0, z1]]) {
+      if (Math.abs(d) < 1e-12) { if (o < a || o > b) return -1; continue; }
+      let t0 = (a - o) / d, t1 = (b - o) / d;
+      if (t0 > t1) [t0, t1] = [t1, t0];
+      if (t0 > lo) lo = t0;
+      if (t1 < hi) hi = t1;
+      if (lo > hi) return -1;
+    }
+    return lo;
+  }
+  // the stapler: whoever's nearest within reach in front of you, and not too far above or below
+  function dmStaple(g, p, k, W) {
+    const m = g.map, ca = Math.cos(p.ang), sa = Math.sin(p.ang), ez = p.z + eyeOf(p);
+    let best = -1, bestD = W.reach + 0.4;
+    g.players.forEach((o, j) => {
+      if (j === k || o.dead || o.left) return;
+      const dx = o.x - p.x, dy = o.y - p.y, d = dx * ca + dy * sa;
+      if (d <= 0 || d - R > W.reach || d >= bestD || Math.abs(-dx * sa + dy * ca) > R + 0.25) return;
+      if (o.z > ez || o.z + o.h < ez - 0.6 || !sight(m, p.x, p.y, ez, o.x, o.y, o.z + o.h * 0.5)) return;
+      best = j; bestD = d;
+    });
+    if (best >= 0) {
+      const o = g.players[best];
+      g.events.push({ e: 'staple', p: k, on: best });
+      dmHurt(g, best, roll(g, W.dmg), k, W.id, o.x - ca * R, o.y - sa * R, o.z + o.h * 0.6);
+    } else if (traceWall(m, p.x, p.y, ez, ca, sa, W.reach) < W.reach) g.events.push({ e: 'thunk', p: k });
+  }
+  // Player k hits player j for n with weapon w, at (x, y, z): and maybe that's them done for.
+  function dmHurt(g, j, n, k, w, x, y, z) {
+    const o = g.players[j], p = g.players[k];
+    if (o.dead || g.phase !== 'play') return;
+    n = Math.min(n, o.hp);
+    o.hp -= n;
+    o.pain = Math.min(60, o.pain + 8 + n);
+    o.hurtFrom = Math.atan2(p.y - o.y, p.x - o.x);
+    g.events.push({ e: 'hit', p: k, on: j, n, x, y, z });
+    if (o.hp > 0) return;
+    o.dead = true; o.deadT = 0; o.by = k; o.deaths++;
+    p.kills++;
+    g.events.push({ e: 'kill', p: k, on: j, w });
+    if (p.kills >= g.goal) dmEnd(g, k);
+  }
+  function dmEnd(g, k) {
+    g.phase = 'done'; g.win = k;
+    g.events.push({ e: 'win', p: k });
+  }
+  // the players' numbers in order: the most knockouts first, then the fewest times done for, anyone
+  // who's left last
+  function places(g) {
+    return g.players.map((p, k) => k).sort((a, b) => {
+      const A = g.players[a], B = g.players[b];
+      return (A.left - B.left) || (B.kills - A.kills) || (A.deaths - B.deaths) || (a - b);
+    });
+  }
+  // Player k has left: out of it, and if there's only one left, that's it over.
+  function retire(g, k) {
+    const p = g.players[k];
+    if (!p || p.left) return;
+    p.left = true; p.dead = true; p.deadT = 0;
+    g.events.push({ e: 'left', p: k });
+    if (g.phase !== 'done' && g.players.filter((o) => !o.left).length < 2) dmEnd(g, places(g)[0]);
+  }
+  // Saving a deathmatch: each player as a list, in DM_KEYS' order, then their darts, slugs and bolts,
+  // which weapons they have (a bit each), and what's in each weapon's magazine; when each thing comes
+  // back (0 if it's there); and each
+  // door's height, what it's doing and how long it's been.
+  const DM_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'ang', 'pitch', 'stand', 'hp', 'dead', 'deadT', 'by', 'weapon', 'pending', 'wst', 'wt',
+    'shot', 'refire', 'pain', 'hurtFrom', 'bonus', 'kills', 'deaths', 'left', 'fireWas', 'im', 'is', 'ic'];
+  function dmSave(g) {
+    return {
+      v: VERSION, dm: 1, seed: g.seed, t: g.t, phase: g.phase, win: g.win,
+      ps: g.players.map((p) => DM_KEYS.map((key) => (typeof p[key] === 'boolean' ? +p[key] : p[key]))
+        .concat([p.ammo.darts, p.ammo.slugs, p.ammo.bolts, p.owned.reduce((b, o, i) => (o ? b | (1 << i) : b), 0)], p.mag)),
+      it: g.items.map((it) => (it.taken ? it.back : 0)),
+      dr: g.doors.map((d) => [d.h, d.st, d.wait]),
+    };
+  }
+  function dmLoad(g, s) {
+    Object.assign(g, { seed: s.seed, t: s.t, phase: s.phase, win: s.win });
+    const n = DM_KEYS.length;
+    g.players.forEach((p, k) => {
+      const a = s.ps[k];
+      if (!a) return;
+      DM_KEYS.forEach((key, i) => { p[key] = a[i]; });
+      for (const key of ['dead', 'left', 'fireWas']) p[key] = !!p[key];
+      p.ammo = { darts: a[n], slugs: a[n + 1], bolts: a[n + 2] };
+      p.owned = WEAPONS.map((W, i) => !!(a[n + 3] & (1 << i)));
+      p.mag = WEAPONS.map((W, i) => a[n + 4 + i] || 0);
+      p.h = tallOf(p.stand); p.r = R;
+    });
+    g.items.forEach((it, k) => { it.back = s.it[k] || 0; it.taken = it.back > 0; });
+    g.doors.forEach((d, k) => {
+      const x = s.dr[k];
+      if (x) { d.h = x[0]; d.st = x[1]; d.wait = x[2]; g.map.ceil[d.i] = d.h; }
+    });
+  }
+
   // ---------- saving ----------
   const MON_KEYS = ['id', 'kind', 'x', 'y', 'z', 'r', 'h', 'hp', 'st', 't', 'ang', 'react', 'cool', 'walk', 'stuck', 'wander', 'cx', 'cy', 'sees'];
   const PLAYER_KEYS = ['name', 'hp', 'armour', 'armourClass', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'ang', 'dead', 'weapon', 'pending', 'wst', 'wt', 'shot', 'refire', 'pain', 'hurtFrom', 'bonus', 'cell'];
@@ -1301,5 +1716,6 @@ window.AFTERHOURS = (function engine() {
   return {
     create, LEVELS, ROOMS, THINGS, KINDS, SHOTS, ITEMS, DECOR, WEAPONS, AMMO_MAX,
     EYE, TALL, R, STEP, RAISE, DOOR_H, MAX_HP, MAX_BONUS, VERSION,
+    ARENA, DM, DM_WEAPONS, CROUCH_H, EYE_C, DM_PITCH, HIT_R, eyeOf,
   };
 })();

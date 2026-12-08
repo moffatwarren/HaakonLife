@@ -18,7 +18,7 @@ changing, and update it in the same change.
 | `js/cookies.js` | Jenn's Cookie Showdown's rules (the cookie eating contest), with no drawing or keys. Only played against the computer so far |
 | `js/pinball.js` | Haakon Pinball's table and rules, with no drawing or keys. Only played on your own so far |
 | `js/ski.js` | Sales Ski Trip's rules (the skiing game on every office computer, with the abominable snowman), with no drawing or keys. Only played on your own so far |
-| `js/afterhours.js`, `js/afterart.js` | Haakon After Hours (the first-person shooter on the games console in Boardroom 114): its rules, with no drawing or keys, and its pictures. Only played on your own so far |
+| `js/afterhours.js`, `js/afterart.js` | Haakon After Hours (the first-person shooter on the games console in Boardroom 114): its rules, with no drawing or keys, and its pictures. Played on your own, or as a deathmatch on the game server |
 | `server/` | The game server (Node + `ws`): who's here, messages, `games/` (two-player matches), `tables/` (anyone can join) |
 | `tools/` | Map builder, checks, screenshots, backups, and `test.html`, the page for testing |
 
@@ -40,9 +40,10 @@ changing, and update it in the same change.
 - **The card game's rules on the server:** a change to `js/cards.js` or `js/cardlist.js` also needs
   `VERSION` in `server/games/cards.js` updated, which redeploys the server. `check_games.mjs` blocks the
   site deploy until it is, and says what to set it to.
-- **The racing and fighting games' rules on the server:** the same goes for `js/race.js` and `VERSION` in
-  `server/tables/race.js`, and `js/brawl.js` and `VERSION` in `server/tables/brawl.js`. A browser only
-  races or fights live against a server with the very same rules.
+- **The racing, fighting and shooting games' rules on the server:** the same goes for `js/race.js` and
+  `VERSION` in `server/tables/race.js`, `js/brawl.js` and `VERSION` in `server/tables/brawl.js`, and
+  `js/afterhours.js` and `VERSION` in `server/tables/afterhours.js` (the deathmatch). A browser only
+  races, fights or plays a deathmatch live against a server with the very same rules.
 - **Hosting limit:** the game server can't run on the Namecheap shared hosting, which doesn't allow
   long-running processes or WebSockets.
 
@@ -83,8 +84,8 @@ in a browser (see "Testing in a browser").
   points, onto the stairs and out of the doors too, right click is B), and every menu and screen outside the mini-games (`point` on a
   layer, or `MODE_MOUSE`: see "the mouse" in `js/game.js`). Mini-games keep to the keys, their own
   menus too, except Morale Madness, the office computers' desktop and SDG, chess and checkers
-  (`tableGame`), poker (`PokerApp`, `LivePoker`), and Haakon After Hours (`AfterHoursGame`, where it
-  takes the pointer to turn you, look up and down and fire), which the user asked for. Don't add the mouse to
+  (`tableGame`), poker (`PokerApp`, `LivePoker`), and Haakon After Hours (`AfterHoursGame`, and `LiveDeathmatch` for the
+  deathmatch, where it takes the pointer to turn you, look up and down and fire), which the user asked for. Don't add the mouse to
   another mini-game unless asked: the user took it out of Humbug Sweeper as unfair, since it's a race
   on a leaderboard and phone players only have a D-pad. The user has turned down camera rotation. A
   new menu or screen outside a mini-game needs a `point` (see `anyClick` for one that just waits for
@@ -155,7 +156,7 @@ keep their own copy of the rules, which has to be kept in step by hand. Don't co
 
 ## Testing in a browser
 
-- **The test page:** `tools/test.html#play&game=NAME` stubs the audio, shows made-up leaderboards and
+- **The test page:** `tools/test.html#play&game=NAME` stubs the audio (`&sound=1` keeps it), shows made-up leaderboards and
   sends nothing (`&board=live` reads the real boards, still without sending). It has no other players
   unless you add `&server=ws://localhost:8080`. The README's "Testing" and "Shortcuts" list the rest.
 - **Screenshots:** `tools/shot.sh out.png "play&game=snake&ticks=60"` (Firefox and Python's Pillow).
