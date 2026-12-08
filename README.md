@@ -23,11 +23,21 @@ needs to be (see **Testing**), and if not, nothing goes up and GitHub emails you
 | Action | Keyboard | Mouse (on a computer) | Touch | Controller (Xbox / PlayStation) |
 | --- | --- | --- | --- | --- |
 | Move | Arrows / WASD | Left click where to go, or hold it down and point | Thumbstick (a D-pad in menus and most mini-games). In Morale Madness, MY CARDS, chess, checkers and poker, tap the screen too | Left stick or D-pad |
-| A: interact, confirm | E / Space | Left click someone or something (you walk up to it first); in a menu, left click | A | A / ✕ |
+| A: interact, confirm | E / Space (and Enter in a menu) | Left click someone or something (you walk up to it first); in a menu, left click | A | A / ✕ |
 | B: back, cancel (out in the parking lot at Christmas, throw a snowball) | Esc / X / Shift | Right click | B | B or X / ○ or □ |
 | Start menu (map, edit your character, zoom, sound, music) | Enter (or Esc while walking) | Left click yourself | START | Menu / Options |
 | Map | M | (Start → Map) | (Start → Map) | Y or View / △ or Share (Create on a PS5) |
 
+- **Enter:** on a keyboard Enter is START, so walking round it opens the Start menu and in a
+  mini-game it brings up that game's menu. In a menu, though, Enter does what Space does: it picks
+  the option you're on rather than closing the menu, and Esc closes it. That's every menu and dialog
+  (the Start menu, a mini-game's own menu, the answers to a question), the screens outside the
+  mini-games (the title, the character editor, where Enter changes the part you're on and DONE
+  finishes, the computers' desktop, the leaderboards, Linda's and Kiki's lists), and MY CARDS and SDG,
+  which are all menus. Decorating your lair keeps Enter as START: it turns what you're carrying, or
+  brings up the menu. A controller's START and a phone's still close a menu, as they always have.
+  In the code it's `enterPicks` in "input" in `js/game.js`: a layer with no `doing` gets Enter as A,
+  and a mini-game says when it wants it with `enterA` (a getter, while its own menu is up).
 - **The mouse:** on a computer you can play most of the game with a mouse as well as the keys.
   - **Walking round** goes as it does in Diablo. Left click somewhere and you walk there, finding your
     own way round desks and walls. Little corners mark where you're going. Left click a coworker,

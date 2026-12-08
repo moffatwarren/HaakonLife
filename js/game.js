@@ -924,8 +924,23 @@
   // Esc backs out of any menu or mini-game (like B); while walking around it opens the start
   // menu, as it does in a mini-game where B does something else (escStart).
   let escAs = 'b';
+  // Enter is START: walking around it opens the start menu, and in a mini-game its menu. In a menu,
+  // though, it's A, as Space is: it picks what's picked, rather than closing the menu (Esc does that).
+  // That's every screen that isn't a mini-game (a layer with no doing, so every Choice, wherever it is),
+  // and the title, your name and your look. A mini-game says with enterA when Enter is A in it: while
+  // a menu of its own is up, or always for one that's all menus (MY CARDS, SDG). And enterA false keeps
+  // Enter as START on a screen where it does something else (decorating your lair, where it turns
+  // things). A controller's START and a phone's are as they were.
+  let enterAs = 'start';
+  function enterPicks() {
+    if (mode !== 'play') return true; // (the title, your name and your look: DONE is a button there)
+    if (!ui.length) return false;
+    const el = top();
+    return 'enterA' in el ? !!el.enterA : !el.doing;
+  }
   // (the keys down right now, by code, for typing: see typeStale)
   const keysDown = new Set();
+  const keyFor = (code) => (code === 'Escape' ? escAs : code === 'Enter' ? enterAs : KEYS[code]);
   addEventListener('keydown', (e) => {
     keysDown.add(e.code);
     // a box you type into (your name, or a line to say): the keys type in it (see "typing")
@@ -933,14 +948,15 @@
     // a message over the name screen: any key puts it away
     if (mode === 'name' && !fade && nameNote(e)) { e.preventDefault(); return; }
     if (e.code === 'Escape' && !e.repeat) escAs = mode === 'play' && (!ui.length || top().escStart) && !fade ? 'start' : 'b';
-    const k = e.code === 'Escape' ? escAs : KEYS[e.code];
+    if (e.code === 'Enter' && !e.repeat) enterAs = enterPicks() ? 'a' : 'start';
+    const k = keyFor(e.code);
     if (!k) return;
     e.preventDefault();
     if (!e.repeat) press(k);
   });
   addEventListener('keyup', (e) => {
     keysDown.delete(e.code); typeStale.delete(e.code);
-    const k = e.code === 'Escape' ? escAs : KEYS[e.code];
+    const k = keyFor(e.code);
     if (k) release(k);
   });
   addEventListener('blur', () => { for (const k in held) release(k); ctlHeld.clear(); keysDown.clear(); });
@@ -3744,7 +3760,7 @@
       sel = n; sfx('select');
     }
     const self = {
-      doing: 'sdg',
+      doing: 'sdg', enterA: true, // (all menus, so Enter is A, as Space is)
       update() {
         if (mode === 'add' || mode === 'insert') {
           if (pressed.has('up')) { addSel = (addSel + COMP_TYPES.length - 1) % COMP_TYPES.length; sfx('select'); }
@@ -8119,6 +8135,7 @@
     }
     const self = {
       music: spec.music, doing: spec.doing, chat,
+      get enterA() { return !!menu; }, // (Enter picks in a menu, as Space does, and otherwise is START, to say something)
       // The mouse: the cursor follows it round the board, so what's under it is named in the column, as
       // with the keys, and a click is A there: on a piece of yours to pick it up, then where it's to go.
       // A click anywhere else on the board puts it back, as B does, and the right button is B. The menus
@@ -9745,6 +9762,7 @@
     cardsNow = { g, pull, me, busy: () => !!anim || queue.length > 0, get done() { return !!doneLines; }, get cursor() { return stopNow(); }, get aiming() { return !!aim; }, get moves() { return moves; }, get view() { return view; }, get seat() { return me; } };
     const self = {
       music: 'battle', doing: 'cards',
+      get enterA() { return !!menu; }, // (Enter picks in the menu, as Space does)
       update() {
         t++;
         if (noteT > 0) noteT--;
@@ -10348,7 +10366,7 @@
       }, { taps: true });
     }
     const self = {
-      doing: 'deck',
+      doing: 'deck', enterA: true, // (all menus, so Enter is A, as Space is)
       update() {
         t++;
         if (noteT > 0) noteT--;
@@ -14571,6 +14589,7 @@
     mine.forEach(spawn);
     const self = {
       music: 'lego', doing: solo ? 'lego' : 'bricks', escStart: true, // (B holds a brick: Esc brings up the menu)
+      get enterA() { return menu >= 0; }, // (Enter picks in the menu, as Space does)
       update() {
         t++;
         const any = pressed.has('a') || pressed.has('b') || pressed.has('start');
@@ -23398,6 +23417,7 @@
     const self = {
       music: 'hockey',
       get escStart() { return rink; }, // Esc opens the menu in a game (B is a check), and leaves the lobby
+      get enterA() { return menu >= 0; }, // (Enter picks in the menu, as Space does)
       get stick() { return rink && menu < 0; }, // skating (the lobby and the menu take the D-pad)
       // over your head for everyone else: waiting in the lobby for more players, or the game
       get doing() {
@@ -24467,6 +24487,7 @@
     const self = {
       music: 'race',
       get escStart() { return onTrack; }, // Esc opens the menu in a race (B is the brake), and leaves the lobby
+      get enterA() { return menu >= 0; }, // (Enter picks in the menu, as Space does)
       // over your head for everyone else: waiting in the lobby for more players, or the race
       get doing() {
         const v = tb.view;
@@ -25273,6 +25294,7 @@
     const self = {
       music: 'brawl',
       get escStart() { return onStage; }, // Esc opens the menu in a fight (B punches), and leaves the lobby
+      get enterA() { return menu >= 0; }, // (Enter picks in the menu, as Space does)
       // over your head for everyone else: waiting in the lobby for more players, or the fight
       get doing() {
         const v = tb.view;
@@ -27160,6 +27182,7 @@
     const self = {
       get music() { return inMatch ? 'none' : 'afterhours'; }, // (none in a match, to hear what's going on)
       get escStart() { return inMatch; }, // (Esc opens the menu in a match, and leaves the lobby)
+      get enterA() { return menu >= 0; }, // (Enter picks in the menu, as Space does)
       // over your head for everyone else: waiting in the lobby for more players, or the match
       get doing() { const v = tb.view; return !v || (v.ph === 'lobby' && v.slots.includes(null)) ? 'ahdmwait' : 'ahdmlive'; },
       get seated() { const v = tb.view; return !v ? 0 : v.ph === 'lobby' ? v.slots.filter(Boolean).length : (v.who || []).filter((w) => w && w.id).length; },
@@ -28876,6 +28899,7 @@
       tryOn(['ON', 'LOW'], lair.low ? 1 : 0, (i) => { lair.low = i === 1; });
     }
     const self = {
+      enterA: false, // (Enter turns what you're carrying, or brings up the menu, as START does)
       update() {
         if (whyT > 0) whyT--;
         let dx = 0, dy = 0;
@@ -29399,7 +29423,8 @@
     if (r && r.key === 'shirt' && worn.shirt === Art.LIGHTS) return 'Plugged into nothing, and they\'re on anyway!';
     if (r && r.key === 'extra' && worn.extra === Art.CANDY_CANE) return 'It makes a fine walking stick, and a better snack!';
     if (r && r.key === 'extra' && worn.extra === Art.GOLD_RIBBON) return 'Most times Employee of the Month: it\'s gold!';
-    return 'Arrows: choose   Space: change   Enter: done';
+    // (Enter changes it too, as Space does, so on a keyboard you're done with DONE; START is still done on a controller or a phone)
+    return buttonHints() ? 'Arrows: choose   Space: change   START: done' : 'Arrows: choose   Space: change';
   }
   // Somebody big, walking on the spot with their feet at (x, y), in everything that goes with what
   // they've got on: the character editor, and the picture with a new item (itemPanel). sheet is

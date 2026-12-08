@@ -89,7 +89,10 @@ in a browser (see "Testing in a browser").
   another mini-game unless asked: the user took it out of Humbug Sweeper as unfair, since it's a race
   on a leaderboard and phone players only have a D-pad. The user has turned down camera rotation. A
   new menu or screen outside a mini-game needs a `point` (see `anyClick` for one that just waits for
-  a press), or the mouse stops working there.
+  a press), or the mouse stops working there. On a keyboard Enter is START (it opens the Start menu
+  and a mini-game's menu), but in any menu it's A, as Space is, at the user's request: it picks, and
+  never closes the menu (`enterPicks` in `js/game.js`). Anything that isn't a mini-game gets that by
+  itself; a mini-game with a menu of its own gives itself `enterA` while that's up.
 - **Taps:** on a phone, only Morale Madness, MY CARDS, chess, checkers and poker take taps (`tap` on a
   layer: see "touch" in `js/game.js`; a menu over one takes them with `taps` in `Choice`), and the box
   you type in, which brings up the phone's keyboard. A tap picks something, and a tap on what's already picked does it, however it was
