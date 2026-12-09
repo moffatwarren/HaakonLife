@@ -958,8 +958,10 @@
     if (e.code === 'Escape' && !e.repeat) escAs = mode === 'play' && (!ui.length || top().escStart) && !fade ? 'start' : 'b';
     if (e.code === 'Enter' && !e.repeat) enterAs = enterPicks() ? 'a' : 'start';
     const k = keyFor(e.code);
-    // (in After Hours, keep Ctrl + R / C / Q / 1-5 from hitting browser shortcuts while crouching)
-    if (!k) { if (ahLayer && ahLayer.playing && (e.code === 'ControlLeft' || e.code === 'ControlRight' || (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && /^(Key[CRQ]|Digit[1-5])$/.test(e.code)))) e.preventDefault(); return; }
+    // (in After Hours, keep Ctrl, and anything pressed with it while crouching, from the browser's
+    // shortcuts: Ctrl+F, Ctrl+R and so on. Ctrl+W, Ctrl+T and Ctrl+N a page can only keep with the
+    // keyboard locked: see ahFull)
+    if (!k) { if (ahLayer && ahLayer.playing && (e.code === 'ControlLeft' || e.code === 'ControlRight' || (e.ctrlKey && !e.altKey && !e.metaKey))) e.preventDefault(); return; }
     e.preventDefault();
     if (!e.repeat) press(k);
   });
@@ -4541,11 +4543,13 @@
   // Boardroom 114 (a Haakon After Hours deathmatch, 'ahdm'). The game server has as many games going at once as
   // people start (see server/tables.js), so this asks it what's on, every second while it's up,
   // and lists the ones with room: a lobby still filling up, a game on with a skater the
-  // computer's playing (see sit in server/tables/hockey.js), or a table with a seat free, each
-  // with who's there. Or you start a new one, which comes straight up if there's nothing to join:
-  // for hockey it asks what size of game first, for a race which track and for a fight which
+  // computer's playing (see sit in server/tables/hockey.js), a table with a seat free, or a deathmatch
+  // that's on with a spot free, each with who's there. Or you start a new one, which comes straight up
+  // if there's nothing to join: for hockey it asks what size of game first, for a race which track and for a fight which
   // stage, and then you're in its lobby.
   const newTable = (kind) => kind + ':' + Math.random().toString(36).slice(2, 10);
+  // (a deathmatch: still in its lobby, or on, on one of the arenas, with a spot free to join it partway)
+  const ahLine = (x) => (x.ph === 'play' ? ((AH.ARENAS[x.a] || {}).name || 'A MATCH') + '  On now: ' : 'In the lobby: ') + x.open + ' spot' + (x.open > 1 ? 's' : '') + ' open';
   function SignUp(g) {
     const hk = g === 'hockey', rc = g === 'race', br = g === 'brawl', ah = g === 'ahdm', sheet = mp.sheet = { g, list: null }, SHOWN = 5;
     // (a new table with nothing to pick first: a poker table, or a deathmatch)
@@ -4653,7 +4657,7 @@
         ctext(hk ? 'Join a game, or start a new one' : rc ? 'Join a race, or start a new one' : br ? 'Join a fight, or start a new one' : ah ? 'Join a match, or start a new one' : 'Pull up a chair, or start a new table', 26);
         // (with more than fit, the scroll bar goes down the right, beside them)
         const lots = games.length > SHOWN;
-        games.slice(first, first + SHOWN).forEach((x, i) => row(44 + i * 28, x.t === pick, rc ? raceLine(x) : br ? brawlLine(x) : ah ? 'THE SHOP FLOOR  In the lobby: ' + x.open + ' spot' + (x.open > 1 ? 's' : '') + ' open' : sheetLine(x, hk), sheetNames(x.who), SW - 24 - (lots ? 8 : 0)));
+        games.slice(first, first + SHOWN).forEach((x, i) => row(44 + i * 28, x.t === pick, rc ? raceLine(x) : br ? brawlLine(x) : ah ? ahLine(x) : sheetLine(x, hk), sheetNames(x.who), SW - 24 - (lots ? 8 : 0)));
         scrollBar(SW - 13, 41, 44 + (SHOWN - 1) * 28 + 22, first, SHOWN, games.length);
         if (lots) {
           const more = first + 1 + '-' + (first + SHOWN) + ' of ' + games.length;
@@ -25982,12 +25986,43 @@
   const ahLocked = () => document.pointerLockElement === canvas;
   function ahLock() {
     try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* this browser can't */ }
+    ahFull(true);
   }
   function ahUnlock() { try { if (ahLocked()) document.exitPointerLock(); } catch (e) { /* it's gone already */ } }
+  // Left Ctrl crouches in a deathmatch, and Ctrl+W (crouching and going forward) closes the tab: a page
+  // can't stop that (or Ctrl+T, or Ctrl+N) unless it's fullscreen with the keyboard locked, which Chrome,
+  // Edge and Opera can do. So there, taking the pointer in a deathmatch goes fullscreen too and locks the
+  // keyboard: every key comes to the game, Esc as well (the menu, as ever; hold it to come out of
+  // fullscreen), until you leave the deathmatch. Anywhere else, leaving the page partway through a match
+  // asks first (see 'beforeunload' below). ahFullOn: whether it was this that went fullscreen.
+  const kbLock = !!(navigator.keyboard && navigator.keyboard.lock);
+  let ahFullOn = false;
+  function ahFull(on) {
+    try {
+      if (on) {
+        if (!kbLock || !ahLayer || !ahLayer.dm) return;
+        const lock = () => {
+          navigator.keyboard.lock().catch(() => {});
+          if (!ahLocked() && ahLayer && ahLayer.playing) { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); }
+        };
+        if (document.fullscreenElement) { lock(); return; }
+        const el = document.documentElement;
+        if (!el.requestFullscreen) return;
+        ahFullOn = true;
+        el.requestFullscreen({ navigationUI: 'hide' }).then(lock, () => { ahFullOn = false; });
+      } else {
+        if (kbLock) navigator.keyboard.unlock();
+        if (ahFullOn && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        ahFullOn = false;
+      }
+    } catch (e) { /* this browser can't */ }
+  }
+  addEventListener('beforeunload', (e) => { try { if (ahLayer && ahLayer.dm && ahLayer.inPlay) { e.preventDefault(); e.returnValue = ''; } } catch (err) { /* let it go */ } });
   // (these only note what the mouse did, for the game's next update to use)
   canvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'mouse' || !ahLayer || !ahLayer.playing) return;
     if (!ahLocked()) { ahLock(); return; } // (the first click only takes hold of the pointer)
+    if (ahLayer.dm && !document.fullscreenElement) ahFull(true); // (and in a deathmatch, fullscreen, if that didn't go)
     if (e.button === 0) ahMouse.fire = true;
     if (e.button === 2) ahMouse.use++;
   });
@@ -26697,7 +26732,7 @@
     // the match, loaded from the newest view and run on with what you've done since (pend: { q, e (as
     // sent) }); loaded: the view it was last loaded from; q: your newest tick; out: ticks not sent yet;
     // off: how far out of place each player is drawn; heard: what the server says happened, to show
-    let last = null, gn = -1, at = -1, pg = null, loaded = -1, pend = [], q = 0, out = [], off = [], heard = [];
+    let last = null, gn = -1, at = -1, pg = null, loaded = -1, pend = [], q = 0, out = [], off = [], heard = [], whoKey = '';
     // inMatch: showing the match (rather than the lobby); going: fading over to it or back; menu: the
     // option picked on the menu (-1 while it's shut); lobby: the newest view of the lobby
     let t = 0, inMatch = false, going = false, menu = -1, lobby = null, wasLocked = false, dirty = true;
@@ -26722,8 +26757,19 @@
     fresh();
     function got(v) {
       if (!v || v.ph === 'lobby' || !Array.isArray(v.who) || !v.sv || !Array.isArray(v.sv.ps)) return;
-      if (v.gn !== gn) { gn = v.gn; last = null; pg = null; loaded = -1; pend = []; q = 0; out = []; off = []; heard = []; stepAt = []; stepGo = []; fresh(); }
+      if (v.gn !== gn) { gn = v.gn; last = null; pg = null; loaded = -1; pend = []; q = 0; out = []; off = []; heard = []; stepAt = []; stepGo = []; whoKey = ''; fresh(); }
       if (last && v.n <= last.n) return;
+      // somebody's joined partway through (or left): a new copy of the match to run on, with them in it,
+      // and anybody new in a place starts afresh there (their pictures, where they're drawn, their steps)
+      const key = v.who.map((w) => (w && w.n) + '#' + ((w && w.id) || '')).join('|');
+      if (whoKey && key !== whoKey) {
+        v.who.forEach((w, j) => {
+          const o = last && last.who[j];
+          if (!o || !w || o.n !== w.n || (w.id && o.id !== w.id)) { pics[j] = null; off[j] = [0, 0, 0]; flashT[j] = 0; flashB[j] = false; muzzleT[j] = 0; stepAt[j] = undefined; stepGo[j] = 0; }
+        });
+        pg = null; loaded = -1;
+      }
+      whoKey = key;
       at = Number.isInteger(v.at) ? v.at : -1;
       last = v;
       if (Array.isArray(v.ev) && heard.length < 400) heard.push(...v.ev);
@@ -26932,12 +26978,13 @@
         }
         case 'popped': if (e.p === at || e.on === at) sfx('popped'); else soundOf('popped', e.on, 16); break;
         case 'kill':
-          feed.push({ a: e.p, b: e.on, w: e.w, t: 0 });
+          feed.push({ a: e.p, b: e.on, w: e.w, t: 0, na: nameOf(e.p), nb: nameOf(e.on) });
           if (feed.length > 4) feed.shift();
           if (ours) { mark = { t: 24, kill: true }; sfx('killmark'); big = { s: 'YOU GOT ' + nameOf(e.on) + '!', t: 100, c: '#ffe070' }; }
           if (e.on === at) { gotBy = e.p; sfx('drain'); }
           break;
-        case 'left': feed.push({ a: e.p, left: true, t: 0 }); if (feed.length > 4) feed.shift(); break;
+        case 'left': feed.push({ a: e.p, left: true, t: 0, na: nameOf(e.p) }); if (feed.length > 4) feed.shift(); break;
+        case 'join': feed.push({ a: e.p, joined: true, t: 0, na: nameOf(e.p) }); if (feed.length > 4) feed.shift(); if (e.p !== at) sfx('blip', true); break;
         case 'win': sfx(ours ? 'fanfare' : 'menu'); break;
         case 'back': soundAt('blip', e.x, e.y, pg.map.floor[Math.floor(e.x) + Math.floor(e.y) * pg.map.w] + 0.3); break;
         case 'door': if (!ours) { const m = pg.map; soundAt('slide', e.i % m.w + 0.5, Math.floor(e.i / m.w) + 0.5, m.floor[e.i] + 0.5); } break;
@@ -27065,9 +27112,10 @@
         const put = (s, c) => { text(s, x + 1, y + 1, 1, '#000000'); text(s, x, y, 1, c); x += s.length * 6; };
         ctx.save();
         ctx.globalAlpha = f.t < 300 ? 1 : Math.max(0, 1 - (f.t - 300) / 60);
-        put(nameOf(f.a), colOf(f.a));
+        put(f.na || nameOf(f.a), colOf(f.a));
         if (f.left) put(' left', '#c8ccd8');
-        else { put(' ' + (DM_VERB[f.w] || 'got') + ' ', '#f8e8b0'); put(nameOf(f.b), colOf(f.b)); }
+        else if (f.joined) put(' joined', '#c8ccd8');
+        else { put(' ' + (DM_VERB[f.w] || 'got') + ' ', '#f8e8b0'); put(f.nb || nameOf(f.b), colOf(f.b)); }
         ctx.restore();
       });
       // the scoreboard, top right, and the time left under it
@@ -27229,7 +27277,7 @@
     }
 
     function gone(line) {
-      ahUnlock();
+      ahUnlock(); ahFull(false);
       remove(self);
       afterhoursNow = null;
       if (ahLayer === self) ahLayer = null;
@@ -27244,7 +27292,7 @@
     }
     const self = {
       dm: true,
-      cleanup() { ahUnlock(); document.removeEventListener('visibilitychange', hidden); if (ahLayer === self) ahLayer = null; afterhoursNow = null; },
+      cleanup() { ahUnlock(); ahFull(false); document.removeEventListener('visibilitychange', hidden); if (ahLayer === self) ahLayer = null; afterhoursNow = null; },
       get music() { return inMatch ? 'none' : 'afterhours'; }, // (none in a match, to hear what's going on)
       get escStart() { return inMatch; }, // (Esc opens the menu in a match, and leaves the lobby)
       get enterA() { return menu >= 0; }, // (Enter picks in the menu, as Space does)
@@ -27253,6 +27301,8 @@
       get seated() { const v = tb.view; return !v ? 0 : v.ph === 'lobby' ? v.slots.filter(Boolean).length : (v.who || []).filter((w) => w && w.id).length; },
       // (whether the mouse is the game's just now: a click takes the pointer, as AfterHoursGame's does)
       get playing() { return inMatch && !going && menu < 0 && !!last && last.ph === 'play' && top() === self; },
+      // (in a match that's on: leaving the page asks first)
+      get inPlay() { return inMatch && !!last && last.ph === 'play' && at >= 0; },
       // the mouse, off the pointer: START and LEAVE in the lobby, and the menu's options
       point(x, y, button) {
         const v = tb.view;
@@ -27273,7 +27323,7 @@
         t++;
         if (tb.out) {
           gone({
-            busy: 'That match started without you. Have another look at the sign-up sheet.',
+            busy: 'That match is just finishing. Have another look at the sign-up sheet in a moment.',
             full: 'That match is full now. Have another look at the sign-up sheet.',
             ended: 'That match has finished. Have another look at the sign-up sheet.',
             many: 'The console is booked solid right now. Try again in a bit.',

@@ -52,6 +52,8 @@
 //                    // looking, radians, from -DM_PITCH to DM_PITCH), crouch (held) and reload (true on
 //                    // the tick it went down)
 //   g.retire(k)      // player k has left: out of it for good
+//   g.join(name)     // somebody new, partway through: their number (in the place of someone who's left,
+//                    // or after everyone else), or -1 with no room
 //   g.places()       // the players' numbers, the most knockouts first
 //   g.save(), g.load(saved), g.players, g.items, g.doors, g.map, g.t, g.events, and g.phase:
 //   'ready' (the countdown: you can look about, but not move), 'play', then 'done', with g.win the winner
@@ -97,7 +99,7 @@ window.AFTERHOURS = (function engine() {
   // before your health does, up to shield, and wears off a point every shieldFade ticks.
   const DM = {
     goal: 10, time: 10 * 60 * 60, ready: 180, respawnMin: 90, respawnMax: 300, back: { weapon: 1200, rifle: 1800, shield: 1200, other: 900 }, mags: 2,
-    regen: { wait: 300, every: 3 }, shield: 100, shieldFade: 30,
+    regen: { wait: 300, every: 3 }, shield: 100, shieldFade: 30, size: 4,
   };
   const CROUCH_H = 0.5, EYE_C = 0.36, CROUCH_WALK = 0.5; // crouching: how tall you are, your eyes, your speed
   const CROUCH_STEP = 1 / 7; // (how far a tick takes you down or back up)
@@ -1510,6 +1512,7 @@ window.AFTERHOURS = (function engine() {
     g.save = () => dmSave(g);
     g.load = (s) => dmLoad(g, s);
     g.retire = (k) => retire(g, k);
+    g.join = (name) => join(g, name);
     g.places = () => places(g);
     g.score = () => 0;
     g.sight = (x0, y0, z0, x1, y1, z1) => sight(g.map, x0, y0, z0, x1, y1, z1);
@@ -1933,6 +1936,24 @@ window.AFTERHOURS = (function engine() {
     p.left = true; p.dead = true; p.deadT = 0;
     g.events.push({ e: 'left', p: k });
     if (g.phase !== 'done' && g.players.filter((o) => !o.left).length < 2) dmEnd(g, places(g)[0]);
+  }
+  // Somebody new, partway through: in the place of someone who's left, or after everyone else while
+  // there are fewer than DM.size, with nothing to their name yet and what everyone comes in with, away
+  // from everybody. Their number, or -1 if there's no room (or it's over).
+  function join(g, name) {
+    if (g.phase === 'done') return -1;
+    let k = g.players.findIndex((p) => p.left);
+    if (k < 0) {
+      if (g.players.length >= DM.size) return -1;
+      k = g.players.length;
+      g.players.push({});
+    }
+    const p = g.players[k];
+    Object.assign(p, { name: String(name || 'Player').slice(0, 20), kills: 0, deaths: 0, left: false, by: -1, fireWas: false, im: 0, is: 0, ic: 0, cell: -1, hurtFrom: 0 });
+    kitOut(p);
+    placeAt(p, spawnFor(g, k));
+    g.events.push({ e: 'join', p: k, x: p.x, y: p.y, z: p.z, a: p.ang });
+    return k;
   }
   // Saving a deathmatch: each player as a list, in DM_KEYS' order, then their darts, slugs and bolts,
   // which weapons they have (a bit each), and what's in each weapon's magazine; when each thing comes

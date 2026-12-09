@@ -557,7 +557,7 @@ test('up to four sit down and the fifth is told it\'s full; the first there star
   assert.equal(s.ph, 'lobby', 'not on your own');
   for (const id of ['b', 'c', 'd']) assert.equal(dm.sit(s, id, id.toUpperCase()), true);
   assert.equal(dm.sit(s, 'e', 'E'), 'full');
-  assert.deepEqual(dm.brief(s), { size: 4, ph: 'lobby', who: ['Ann', 'B', 'C', 'D'], open: 0 });
+  assert.deepEqual(dm.brief(s), { size: 4, ph: 'lobby', a: -1, who: ['Ann', 'B', 'C', 'D'], open: 0 });
   dm.input(s, 'b', { go: true });
   assert.equal(s.ph, 'lobby', 'only the host');
   // the host leaves: whoever's been there longest is it now
@@ -565,8 +565,82 @@ test('up to four sit down and the fifth is told it\'s full; the first there star
   assert.equal(dm.view(s, 'c').host, 1);
   dm.input(s, 'b', { go: true });
   assert.equal(s.ph, 'play');
-  assert.equal(dm.sit(s, 'e', 'E'), 'busy', 'nobody joins a match that\'s on');
   assert.equal(s.g.players.length, 3);
+});
+
+test('joining a match that\'s on: into a free spot, in the place of someone who left or after everyone, until it\'s full, and not while the results are up', () => {
+  const s = table();
+  dm.sit(s, 'a', 'Ann'); dm.sit(s, 'b', 'Bob');
+  dm.input(s, 'a', { go: true });
+  until(s, (x) => x.g.phase === 'play');
+  for (let i = 0; i < 30; i++) dm.tick(s);
+  assert.deepEqual(dm.brief(s), { size: 4, ph: 'play', a: 0, who: ['Ann', 'Bob'], open: 2 }, 'on the sheet, with two spots open');
+  s.g.players[0].kills = 2;
+  // Cy joins: after everyone, away from them, with nothing to their name and what everyone comes in with
+  assert.equal(dm.sit(s, 'c', 'Cy'), true);
+  const g = s.g, cy = g.players[2];
+  assert.ok(g.players.length === 3 && cy.name === 'Cy' && cy.kills === 0 && cy.deaths === 0 && !cy.dead && !cy.left && cy.hp === A.MAX_HP);
+  assert.deepEqual([...cy.owned], [true, true, false, false, false]);
+  assert.ok([0, 1].every((j) => Math.hypot(g.players[j].x - cy.x, g.players[j].y - cy.y) > 2), 'away from the others');
+  assert.equal(g.players[0].kills, 2, 'and everyone else\'s score is as it was');
+  let v = dm.view(s, 'c');
+  assert.ok(v.ph === 'play' && v.at === 2 && v.who[2].n === 'Cy' && v.who[2].id === 'c');
+  dm.tick(s);
+  assert.ok(dm.view(s, 'a').ev.some((e) => e.e === 'join' && e.p === 2), 'everyone hears they joined');
+  // their input goes in
+  const x0 = cy.x, y0 = cy.y;
+  dm.input(s, 'c', { q: 1, i: Array(20).fill([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]) });
+  for (let i = 0; i < 15; i++) dm.tick(s);
+  assert.ok(Math.hypot(cy.x - x0, cy.y - y0) > 0.3, 'and they get going');
+  // Bob leaves, and Dee takes his place in the match; Eve comes after everyone; then it's full
+  dm.stand(s, 'b');
+  dm.tick(s);
+  const ev = dm.view(s, 'a').ev;
+  assert.equal(ev.filter((e) => e.e === 'left').length, 1, 'leaving is heard once');
+  assert.equal(dm.sit(s, 'd', 'Dee'), true);
+  assert.ok(g.players.length === 3 && g.players[1].name === 'Dee' && !g.players[1].left && g.players[1].kills === 0, 'in Bob\'s place');
+  assert.equal(dm.view(s, 'd').at, 1);
+  assert.equal(dm.sit(s, 'e', 'Eve'), true);
+  assert.equal(g.players.length, 4);
+  assert.equal(dm.sit(s, 'f', 'Fay'), 'full');
+  assert.equal(dm.brief(s).open, 0);
+  // a browser gets the same match from a view, with everyone in it
+  v = dm.view(s, 'e');
+  const b = A.create({ dm: true, arena: v.a, players: v.who.map((w) => ({ name: w.n })) });
+  b.load(v.sv);
+  assert.ok(b.players.length === 4 && b.players.every((p, j) => Math.abs(p.x - g.players[j].x) < 1e-3 && p.name === g.players[j].name));
+  // with only Ann left it's over, and while the results are up, nobody can join
+  for (const id of ['c', 'd', 'e']) dm.stand(s, id);
+  assert.equal(s.ph, 'over');
+  assert.equal(dm.sit(s, 'f', 'Fay'), 'busy', 'not while the results are up');
+  assert.equal(dm.brief(s).open, 0);
+  until(s, (x) => x.ph === 'lobby');
+  assert.equal(dm.sit(s, 'f', 'Fay'), true, 'and then it\'s the lobby');
+});
+
+test('people coming and going in a match, however it goes: never more than four, and everyone seated is playing', () => {
+  for (const seed of [1, 2, 3]) {
+    const s = table(seed), rng = seeded(seed + 10), ids = 'abcdefgh'.split('');
+    dm.sit(s, 'a', 'A'); dm.sit(s, 'b', 'B');
+    dm.input(s, 'a', { go: true });
+    let q = {};
+    for (let i = 0; i < 3000 && s.ph === 'play'; i++) {
+      const id = ids[Math.floor(rng() * ids.length)];
+      if (rng() < 0.01) dm.sit(s, id, id.toUpperCase());
+      if (rng() < 0.004 && s.slots.filter(Boolean).length > 2) dm.stand(s, id);
+      for (const who of dm.seated(s)) {
+        q[who] = (q[who] || 0) + 1;
+        dm.input(s, who, { q: q[who], i: [[Math.round(rng() * 2 - 1), Math.round(rng() * 2 - 1), (rng() - 0.5) * 0.2, 0, rng() < 0.3 ? 1 : 0, 0, rng() < 0.2 ? 1 : 0, 0, 0, 0, 0, 0]] });
+      }
+      dm.tick(s);
+      if (s.ph !== 'play') break;
+      const g = s.g, seated = dm.seated(s);
+      assert.ok(g.players.length <= 4 && seated.length <= 4);
+      assert.deepEqual(seated.slice().sort(), s.ids.filter(Boolean).sort(), 'everyone seated is in the match, and only them');
+      s.ids.forEach((id, j) => assert.equal(!id, !!g.players[j].left, 'the ones who left are out of it'));
+      for (const id of seated) assert.equal(dm.view(s, id).who[dm.view(s, id).at].id, id);
+    }
+  }
 });
 
 test('in a match: what you did a tick at a time, and a view with the whole match for a browser to run ahead with', () => {

@@ -1,8 +1,9 @@
 // The Haakon After Hours deathmatch, against other players: two to four of them, every one for
 // themselves, on THE SHOP FLOOR, first to ten knockouts. Whoever starts the lobby is its host (until
 // they leave, and then it's the next player in the list), and starts the match whenever they like
-// once at least one other player is there. Nobody can join a match that's on. LiveDeathmatch in
-// js/game.js draws it.
+// once at least one other player is there. While a match is on, anyone can still join it as long as
+// there's a spot free (someone new comes in away from everybody, with nothing to their name yet), but
+// not while the results are up. LiveDeathmatch in js/game.js draws it.
 //
 // The match itself is js/afterhours.js, the same rules the browser plays the game on its own with,
 // read from the site's files the first time anyone sits down, so the server needs the whole
@@ -18,7 +19,7 @@ import vm from 'node:vm';
 // js/afterhours.js's VERSION: tools/check_games.mjs stops the site deploying until this matches, so a
 // change to the rules always changes this folder too, which is what makes Render deploy the server
 // again (a browser only plays live against a server with the very same rules)
-export const VERSION = '784iia';
+export const VERSION = '1j9vf93';
 
 export const hz = 30; // each tick is STEPS of the match's (it runs at 60 a second)
 const STEPS = 2;
@@ -53,14 +54,23 @@ export function create({ rng }) {
 const slotOf = (s, id) => s.slots.findIndex((q) => q && q.id === id);
 const seatedIds = (s) => s.slots.filter(Boolean).map((q) => q.id);
 
-// Into the first free spot in the lobby. Not if they're all taken ('full'), or a match is on ('busy').
+// Into the first free spot: in the lobby, or in the match if one's on (in the place of whoever left it,
+// or after everyone else). Not if they're all taken ('full'), or while the results are up ('busy').
 export function sit(s, id, name) {
   if (slotOf(s, id) >= 0) return true;
   if (!load()) return 'off';
-  if (s.ph !== 'lobby') return 'busy';
+  if (s.ph === 'over') return 'busy';
   const i = s.slots.indexOf(null);
   if (i < 0) return 'full';
-  s.slots[i] = { id, n: String(name).slice(0, 12) };
+  const n = String(name).slice(0, 12);
+  if (s.ph === 'play') {
+    const from = s.g.events.length, k = s.g.join(n);
+    if (k < 0) return 'full';
+    s.ids[k] = id; s.hold[k] = still();
+    s.hist = []; // (where everyone was a moment ago doesn't have them in it, for lag compensation)
+    for (const e of s.g.events.slice(from)) s.evNext.push(event(e));
+  }
+  s.slots[i] = { id, n };
   if (!s.host) s.host = id;
   return true;
 }
@@ -73,8 +83,9 @@ export function stand(s, id) {
   if (s.host === id) s.host = seatedIds(s)[0] || null;
   const j = s.ids.indexOf(id);
   if (s.ph === 'play' && j >= 0) {
+    const from = s.g.events.length;
     s.g.retire(j); s.ids[j] = null; s.hold[j] = still();
-    for (const e of s.g.events) s.evNext.push(event(e));
+    for (const e of s.g.events.slice(from)) s.evNext.push(event(e)); // (only leaving's: the last tick's have gone out)
     finished(s);
   }
   if (s.ph !== 'lobby' && !s.slots.some(Boolean)) toLobby(s);
@@ -211,9 +222,10 @@ export function tick(s) {
 
 export function seated(s) { return seatedIds(s); }
 
-// For a list of tables (see tables.js). Nobody can join a match that's on.
+// For a list of tables (see tables.js): open counts the spots free in the lobby or a match that's on
+// (none while the results are up), and a is the arena a match is on.
 export function brief(s) {
-  return { size: SIZE, ph: s.ph, who: s.slots.filter(Boolean).map((q) => q.n), open: s.ph === 'lobby' ? s.slots.filter((q) => !q).length : 0 };
+  return { size: SIZE, ph: s.ph, a: s.ph === 'lobby' ? -1 : s.arena, who: s.slots.filter(Boolean).map((q) => q.n), open: s.ph === 'over' ? 0 : s.slots.filter((q) => !q).length };
 }
 
 // What id sees. Always: ph, me (their spot in the lobby), av (js/afterhours.js's VERSION) and last (the

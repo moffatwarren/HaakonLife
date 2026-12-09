@@ -82,7 +82,13 @@ needs to be (see **Testing**), and if not, nothing goes up and GitHub emails you
     weapons. Esc gives the pointer back and pauses. On the screens after a level, at the end and
     when you're done for, a click goes on, like A. This is `ahMouse` and `ahLock` in `js/game.js`.
     The deathmatch works the same way, but Esc brings up its menu without stopping the match, and
-    the lobby's START and LEAVE take a click.
+    the lobby's START and LEAVE take a click. In Chrome, Edge and Opera that first click in a match
+    also goes fullscreen and locks the keyboard (`ahFull`), because crouching on Left Ctrl and
+    walking forward on W is Ctrl+W, which closes the tab, and a page can only keep that key for
+    itself while it's fullscreen with the keyboard locked. Every key then comes to the game, Esc too
+    (it still brings up the menu; hold it to come out of fullscreen), until you leave the deathmatch.
+    Anywhere else, Ctrl+W (or anything else that would leave the page) in a match that's on asks
+    whether you want to leave first.
   - **Poker:** point at Fold, Call, Raise or All in to pick it, and click to do it. Raising, click
     along the bar for how much (all the way right is all in), then the button with the amount on it
     to bet it; a click anywhere else puts it back. Between hands a click deals the next one, and on
@@ -371,11 +377,16 @@ Walk up to these and press A:
       (there's a party going on behind it) and a loose panel at the bottom of the stairs.
   - **The deathmatch:** the console asks PLAY SOLO or DEATHMATCH (when the game server's there).
     DEATHMATCH opens the sign-up sheet, with the matches waiting for players and START A NEW MATCH
-    (or straight into a new one, if there's nothing to join). Two to four players, every one for
+    (or straight into a new one, if there's nothing to join), and matches that are on with a spot
+    free. Two to four players, every one for
     themselves on THE SHOP FLOOR, and the first to 10 knockouts wins, or whoever has the most after
     10 minutes. Whoever starts the lobby is its host, and starts the match whenever they like once
     at least one other player is there (if the host leaves, it's the next player in the list).
-    Nobody can join a match once it's on. It's mouse and keyboard only (no controller, touch or
+    A match that's on can still be joined while there's a spot free: you come in away from
+    everybody, with no knockouts yet and what everyone starts with, in the place of someone who's
+    left or after everyone else, and the others see you join in the top left. Nobody can join while
+    the results are up. The arena doesn't change partway through, so a third or fourth player who
+    joins a match that started with two plays THE SHOP FLOOR. It's mouse and keyboard only (no controller, touch or
     on-screen buttons): the mouse aims, the left button fires, W, A, S and D walk at a steady
     walking pace, Shift toggles sprint, C or Left Ctrl (held) crouches — or launches into a boosted
     slide when you're running, Space or scrolling down jumps (and wall-jumps or mantles ledges),
@@ -2089,7 +2100,10 @@ on as they were going until the server says otherwise), the views saying which r
 (`av`, `AFTERHOURS.VERSION`), and `VERSION` in `server/tables/afterhours.js` kept the same as the
 rules by `tools/check_games.mjs`. What happened (shots, hits, knockouts, doors, pickups) comes in each
 view as `ev`, so the hits you see are the server's. The lobby has a host, who sends `{ go: true }` to
-start, rather than everyone pressing start. To try it, open
+start, rather than everyone pressing start. Sitting down at a match that's on (`sit` with `ph`
+`'play'`) puts you in it straight away with the rules' `g.join`, and `brief` counts its free spots
+too, so the sign-up sheet lists it; a browser that sees somebody new in `who` starts its copy of the
+match afresh from the next view. To try it, open
 `tools/test.html#play&game=signahdm&server=ws://localhost:8080` in two tabs, one a few seconds after
 the other, or `game=ahdm` in both.
 
