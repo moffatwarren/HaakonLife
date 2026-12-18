@@ -73,7 +73,7 @@ needs to be (see **Testing**), and if not, nothing goes up and GitHub emails you
     a new card turning over), the office computers' desktop and SDG, chess and checkers, and poker
     (Spring Roll Hold'em and Live Hold'em), which take the mouse as their menus do, and Haakon
     After Hours, where the mouse turns you and fires. Humbug Sweeper stays on the keys on purpose:
-    its times go on a leaderboard and the Christmas Cup, and a mouse would beat the D-pad on a phone. So do Galaxy Guard and Sales Ski Trip, the computers' other games.
+    its times go on a leaderboard and the Christmas Cup, and a mouse would beat the D-pad on a phone. So do Galaxy Guard, Sales Ski Trip and Deadline, the computers' other games.
   - **Chess and checkers:** the cursor follows the pointer round the board. Click a piece of yours to
     pick it up, then a square it can go to. A click anywhere else on the board puts it back, and the
     right button is B (the menu). A click off the side picker at the start doesn't walk you away.
@@ -188,6 +188,11 @@ Walk up to these and press A:
 - **Office computers**: SDG, lay out an air handling unit. It works with the mouse too, like any
   program: click a component (in the list or the drawing) to pick it and a button to press it,
   with Move a click puts the component where you clicked, and the wheel goes up and down the list
+  - **The desktop:** each computer has its own program's icon first, then Galaxy Guard, Sales Ski
+    Trip, Deadline and Humbugs (Humbug Sweeper), three over two. Left and Right go along the icons and
+    on to Exit, Up and Down go between the rows (and from the bottom row to Exit), and A opens the one
+    that's picked. The bar along the bottom says which that is, and has Exit. With the mouse, click an
+    icon to open it. It's `ComputerScreen` in `js/game.js`, with the programs in `PROGRAMS`.
 - **Galaxy Guard** (every office computer, beside its own program): a neon space shooter over a
   glowing grid floor. Rows of aliens march back and forth above you, a step lower each time they
   reach the side and quicker the fewer are left. Steer your ship along the bottom with the arrows
@@ -266,6 +271,35 @@ Walk up to these and press A:
     (once it's after you) in `js/music.js`. It was tuned by simulation, not by hand: a computer
     skier that sees the whole screen scores about 28,000 and is caught about 3.6 km down, and one
     that only sees 6 m ahead scores about 4,000 and is caught about 1.6 km down.
+- **Deadline** (every office computer, beside its own program, Galaxy Guard and Sales Ski Trip):
+  the walls are closing in. A clock sits in the middle of the screen, and your pointer (the one on
+  every office computer) goes round it. Walls come in from the edges on all six sides, and one that
+  reaches you on your side catches you.
+  - **Playing:** hold Left or Right to go round the clock to the gaps (Right goes the way the hands
+    go). A wall on the side next to you only stops you going that way until it's gone past. The whole
+    thing turns as it goes, every so often back the other way, and pulses gently to the beat of the
+    song. Nothing flashes.
+  - **The days:** you start on Monday. Tuesday comes at 10 seconds, Wednesday at 20, Thursday at 30,
+    Friday at 45, overtime at 60, the weekend at 90 and an all-nighter at 2 minutes, each in its own
+    colours. Each day the walls come quicker, with less time to spare between them, it turns faster,
+    and new patterns come in: the gap going round a side at a time on Tuesday, the spiral you keep
+    ahead of on Wednesday, the long way round on Thursday and the quick zigzag on Friday. After the
+    all-nighter the walls keep on getting quicker, every 10 seconds, so there's no top score.
+  - **Fair walls:** every pattern is laid out in beats, a beat being long enough to cross a side with
+    time to spare, so each one can be got through however quick the walls are. Between two patterns
+    there's always time to get from wherever you could be to the next gap.
+  - **The end:** once you're caught your pointer turns into an hourglass, and your time, to the
+    hundredth of a second, goes on the **DEADLINE** board. Space plays again and X leaves. During a
+    game X or Enter brings up the menu (keep going, start again, leave), which stops the clock. It
+    keeps to the keys, like Galaxy Guard.
+  - **The code:** the rules are `js/deadline.js` (`DEADLINE`), with no drawing or keys, so two players
+    could face the same walls live one day, and `server/test/deadline.test.js` plays them.
+    `DeadlineGame` in `js/game.js` draws it: the clock is `dlClock`, the walls `dlWall`, your pointer
+    `dlPointer` and each day's colours `DL_DAYS`. Its song is `deadline` in `js/music.js`. It was
+    tuned by simulation, not by hand. A computer player that sees everything and never hesitates is
+    never caught, which shows every pattern can be got through. One that thinks again every fifth of a
+    second lasts about 75 seconds, one that's a fifth slower about 50, and one at nearly half a second
+    about 30.
 - **Zin's computer** (office 126): Spring Roll Hold'em, no-limit Texas Hold'em against Cody and Dmitriy, played for spring rolls. The arrows pick Fold, Call, Raise or All in and A does it; or click, or tap, the button (see **The mouse** and **Tapping the screen**)
 - **Cody's casino** (cubicle 142): see below
 - **Your Secret Lair** (the empty room by the ground floor's elevator): see below
@@ -1253,7 +1287,7 @@ The scores live in a free Firebase Realtime Database. To set one up:
         ".indexOn": ["score"],
         "$player": {
           ".write": "newData.exists() && (!data.exists() || newData.child('score').val() > data.child('score').val()) && ($game !== 'humbug26' || (now >= 1795766400000 && now < 1798790400000))",
-          ".validate": "$game.matches(/^(afterhours|ball|blackjack|bob|brawl|brickpts|cable|candy|cards|cardwins|carrotpts|carve|catchrun|checkers|chess|chop|cocoa|coffee|coil|cookies|costumepts|cprpts|damper|dancepts|dark|desk|engrave|eotm|fan|filter|forklift|forms|galaxy|ghosts|golf9|hockey|humbug|humbug26|jam|laundry|legopts|linda|lunch|mallow|mummy|paint|parts|pinball|poker|pokerlivelost|pokerlivewon|pong|pullreps|punch5|racelake|racemaple|raceplant|raceprairie|racesnow|run|simon|ski|slots|snake|snowball|snowman|spruce|squat|stack|toss|treat|trophy|wokpieces)$/) && $player.length <= 12 && $player.matches(/^[a-z0-9_]+$/) && newData.hasChildren(['name','score','t']) && newData.child('score').isNumber() && newData.child('score').val() >= -100000 && newData.child('score').val() <= 10000000 && newData.child('t').val() == now",
+          ".validate": "$game.matches(/^(afterhours|ball|blackjack|bob|brawl|brickpts|cable|candy|cards|cardwins|carrotpts|carve|catchrun|checkers|chess|chop|cocoa|coffee|coil|cookies|costumepts|cprpts|damper|dancepts|dark|deadline|desk|engrave|eotm|fan|filter|forklift|forms|galaxy|ghosts|golf9|hockey|humbug|humbug26|jam|laundry|legopts|linda|lunch|mallow|mummy|paint|parts|pinball|poker|pokerlivelost|pokerlivewon|pong|pullreps|punch5|racelake|racemaple|raceplant|raceprairie|racesnow|run|simon|ski|slots|snake|snowball|snowman|spruce|squat|stack|toss|treat|trophy|wokpieces)$/) && $player.length <= 12 && $player.matches(/^[a-z0-9_]+$/) && newData.hasChildren(['name','score','t']) && newData.child('score').isNumber() && newData.child('score').val() >= -100000 && newData.child('score').val() <= 10000000 && newData.child('t').val() == now",
           "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12 && newData.val().toLowerCase().replace(' ', '_').replace('.', '_').replace(\"'\", '_').replace('-', '_') === $player" },
           "score": { ".validate": true },
           "t": { ".validate": true },
@@ -2502,9 +2536,8 @@ From November 27 to December 31 (by your device's date) the office does Christma
   They're in `js/game.js` after `yardTalk` (ChopGame, MallowGame, SpruceGame, SnowmanGame,
   CocoaGame and SnowballGame), and `YARD_GAMES` says which prop starts which.
 - **Humbug Sweeper**: from the day Christmas first starts (`SEASON_FROM`, November 27 2026)
-  every office computer has a third icon on its desktop, **Humbugs**, and it stays there
-  for good, all year round, after the holidays are over. (With three programs on the desktop,
-  the options along the bottom are just their names.)
+  every office computer has an icon for it on its desktop, **Humbugs**, and it stays there
+  for good, all year round, after the holidays are over.
   Humbugs (grumpy little green gremlins out to spoil Christmas) are hiding under a field of
   snow. Each time you come in you pick how big: **Small** (9 by 9 with 10 humbugs, on bigger
   squares), **Medium** (16 by 16 with 40) or **Full** (30 by 16 with 99). It starts on the
@@ -2771,7 +2804,7 @@ pants and their colours.
 | --- | --- |
 | Office and lunch room | `coffee`, `cookies` (Jenn's Cookie Showdown), `pinball` (Haakon Pinball), `toss`, `lunch`, `candy`, `chess` and `checkers` (against a coworker; add `&fen=` and a position to start from there), `stack`, `jam`, `desk`, `filter`, `simon` |
 | Fitness room | `punch`, `squat`, `run`, `pulldown`, `ball`, `laundry` |
-| TVs and computers | `pong`, `snake`, `galaxy` (Galaxy Guard), `ski` (Sales Ski Trip), `poker`, `blackjack`, `computer` (the desktop) |
+| TVs and computers | `pong`, `snake`, `galaxy` (Galaxy Guard), `ski` (Sales Ski Trip), `deadline` (Deadline), `poker`, `blackjack`, `computer` (the desktop) |
 | Boardroom and 2nd floor | `afterhours` (Haakon After Hours; add `&level=2` to start on THE 2ND FLOOR), `signahdm` (the deathmatch's sign-up sheet) and `ahdm` (straight into a deathmatch lobby), both with `&server=`, `fan`, `coil`, `damper`, `parts`, `cable`, `cpr`, `engrave`, `golf`, `build` (Joe's Lego shelf) |
 | Coworkers | `dark` (Damir), `battle` (Richard), `dance` (Patrick), `nathan`, `wade`, `jar` (Kiki), `forms` (Jhonna), `wok` (Nik), `carrot` (Dmitriy), `lego` (Joe) |
 | Morale Madness | `deck` (MY CARDS), and `cards` (a game). `&deck=` is your deck (`plant`, `sales`, `office`, `engineering` or `starter`, the usual, or a version of your own card, like `youwall`, for the best deck of every card with that and a legendary in it), `&foe=` who you play, `&level=` how good they are (1 to 4), `&first=0` or `1` who goes first, `&seed=` the same deal every time |
@@ -2819,7 +2852,7 @@ for working on the game live.
 Best scores are saved in the browser, and sent to the online leaderboards when
 `BOARD_URL` is set. For testing, `index.html#play&game=punch`
 (or `run`, `pong`, `toss`, `stack`, `simon`, `lunch`, `candy`, `squat`, `golf`,
-`dark`, `coffee`, `battle`, `afterhours`, `fan`, `coil`, `damper`, `filter`, `snake`, `galaxy`, `ski`, `parts`,
+`dark`, `coffee`, `battle`, `afterhours`, `fan`, `coil`, `damper`, `filter`, `snake`, `galaxy`, `ski`, `deadline`, `parts`,
 `cable`, `cpr`, `engrave`, `pulldown`, `ball`, `desk`, `jam`, `laundry`,
 `forms`, `nathan`, `wade`, `lego`, `wok`, `carrot`, `jar`, `dance`, `party`, `race`, `brawl`, `pinball`, `poker`, `pokerlive`, `hockey1`, `hockey2` and `hockey3` (live hockey, with `&yard=1` to be out at the rink), `racelive`, `brawllive`, `ahdm` (the Haakon After Hours deathmatch), `signhockey`, `signpoker`, `signrace`, `signbrawl` and `signahdm` (the sign-up sheets; all of these from `pokerlive` on need `&server=`), `blackjack`, `build`, `forklift`, `paint`,
 `chop`, `mallow`, `spruce`, `snowman`, `cocoa`, `snowball`, `hockey`, `chess`, `checkers`) opens a game straight away. With `chess`, `&fen=` and a position in the usual chess notation starts from there, which is the quick way to try a checkmate or a promotion. It works with `checkers` too, for trying a double jump or a crowning: the ranks from 8 down to 1 written the same way (`M` a black man, `K` a black king, the same in lower case for red), whose turn (`b` or `r`), a `-` and a count of moves since a jump or a man moved, like `7k/8/5m2/8/3m4/2M5/8/6M1 b - 0`.

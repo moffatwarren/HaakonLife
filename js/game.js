@@ -4,7 +4,7 @@
   // only whatever uses that script would break, much later on. Stop here instead: with no
   // window.GAME, index.html reloads the page, and a reload always asks for the newest index.html.
   // (tools/check_games.mjs makes sure every script has a name in this list.)
-  if (['FONT', 'Art', 'LotArt', 'OFFICE_MAPS', 'PEOPLE', 'MUSIC', 'HOCKEY', 'RACE', 'TrackArt', 'BRAWL', 'CHESS', 'CHECKERS', 'SWEEPER', 'COOKIES', 'PINBALL', 'SKI', 'AFTERHOURS', 'AfterArt', 'CARD_LIST', 'CARDS', 'CARD_ART'].some((name) => !window[name])) return;
+  if (['FONT', 'Art', 'LotArt', 'OFFICE_MAPS', 'PEOPLE', 'MUSIC', 'HOCKEY', 'RACE', 'TrackArt', 'BRAWL', 'CHESS', 'CHECKERS', 'SWEEPER', 'COOKIES', 'PINBALL', 'SKI', 'DEADLINE', 'AFTERHOURS', 'AfterArt', 'CARD_LIST', 'CARDS', 'CARD_ART'].some((name) => !window[name])) return;
 
   // View: 20 x 15 tiles of 16px.
   const SW = 320, SH = 240;
@@ -1667,23 +1667,31 @@
     humbug: { label: 'Humbugs', App: () => HumbugGame(), icon: (x, y) => drawHumbugIcon(x, y) },
     galaxy: { label: 'Galaxy', App: () => GalaxyGame(), icon: (x, y) => drawGalaxyIcon(x, y) },
     ski: { label: 'Ski Trip', App: () => SkiGame(), icon: (x, y) => drawSkiIcon(x, y) },
+    deadline: { label: 'Deadline', App: () => DeadlineGame(), icon: (x, y) => drawDeadlineIcon(x, y) },
   };
-  // Every computer has Galaxy Guard and Sales Ski Trip on its desktop too, beside its own program.
-  // From the first Christmas on (SEASON_FROM) it has Humbug Sweeper as well, for good; &christmas=1
-  // puts it there early.
+  // Every computer has Galaxy Guard, Sales Ski Trip and Deadline on its desktop too, beside its own
+  // program. From the first Christmas on (SEASON_FROM) it has Humbug Sweeper as well, for good;
+  // &christmas=1 puts it there early. The icons sit in rows of up to three, as even as they'll go
+  // (five is three over two), and the bar along the bottom opens whichever one's picked, or exits.
   function ComputerScreen(program) {
     const humbugs = CHRISTMAS || Date.now() >= SEASON_FROM.CHRISTMAS;
-    const progs = [PROGRAMS[program] || PROGRAMS.sdg, PROGRAMS.galaxy, PROGRAMS.ski].concat(humbugs ? [PROGRAMS.humbug] : []);
-    let sel = 0, state = 'desktop', t = 0;
-    // (with three programs there's only room for their names along the bottom)
-    const OPTIONS = progs.map((p) => (progs.length > 2 ? '' : 'Open ') + p.label).concat('Exit'), EXIT = progs.length;
-    // the options spread evenly along the bottom, each with room for the pointer in front of it
-    const OPT_W = OPTIONS.map((o) => o.length * 6 + 10), GAP = (SW - OPT_W.reduce((a, b) => a + b)) / (OPTIONS.length + 1);
-    const OPT_X = OPT_W.map((w, i) => Math.round(GAP * (i + 1) + OPT_W.slice(0, i).reduce((a, b) => a + b, 0) + 10));
-    // The icons in a row: their left edges, how big they're drawn (ICON_K: four only fit a little
-    // smaller) and where their tops are. An icon is 62 x 64 at full size.
-    const ICON_X = progs.length > 3 ? [45, 105, 165, 225] : progs.length > 2 ? [59, 129, 199] : [83, 175];
-    const ICON_K = progs.length > 3 ? 0.8 : 1, ICON_Y = progs.length > 3 ? 60 : 54, ICON_W = Math.round(62 * ICON_K), ICON_H = Math.round(64 * ICON_K);
+    const progs = [PROGRAMS[program] || PROGRAMS.sdg, PROGRAMS.galaxy, PROGRAMS.ski, PROGRAMS.deadline].concat(humbugs ? [PROGRAMS.humbug] : []);
+    const N = progs.length, EXIT = N; // (sel is an icon, or EXIT on the bar)
+    let sel = 0, last = 0, state = 'desktop', t = 0; // last: the icon picked last, which the bar opens
+    // Where each icon is: its row, and its top left corner. An icon is 62 x 64 at full size, and a
+    // little smaller (ICON_K) with more than one row of them. Each row is in the middle of the screen.
+    const ROWS = Math.ceil(N / 3), PER = Math.ceil(N / ROWS);
+    const ICON_K = ROWS > 1 ? 0.75 : 1, ICON_W = Math.round(62 * ICON_K), ICON_H = Math.round(64 * ICON_K), ROW_H = ICON_H + 20;
+    const TOP = 24 + Math.round((148 - ROWS * ROW_H) / 2);
+    const ICONS = progs.map((p, i) => {
+      const row = Math.floor(i / PER), across = Math.min(PER, N - row * PER), k = i - row * PER;
+      return { row, x: Math.round(SW / 2 + (k - (across - 1) / 2) * 82 - ICON_W / 2), y: TOP + row * ROW_H };
+    });
+    // the icon in a row nearest to x
+    const nearest = (row, x) => ICONS.reduce((best, ic, i) => (ic.row === row && (best < 0 || Math.abs(ic.x - x) < Math.abs(ICONS[best].x - x)) ? i : best), -1);
+    const pick = (i) => { sel = i; if (i < N) last = i; sfx('select'); };
+    // the bar along the bottom
+    const openText = () => 'Open ' + progs[last].label, OPEN_X = 40, EXIT_X = SW - 64;
     const self = {
       update() {
         t++;
@@ -1691,8 +1699,13 @@
           if (t > 90) { state = 'desktop'; ui.push(progs[sel].App(self)); }
           return;
         }
-        if (pressed.has('left') || pressed.has('up')) { sel = (sel + OPTIONS.length - 1) % OPTIONS.length; sfx('select'); }
-        if (pressed.has('right') || pressed.has('down')) { sel = (sel + 1) % OPTIONS.length; sfx('select'); }
+        // Left and Right go along the icons and on to Exit; Up and Down go between the rows, and
+        // from the bottom row to Exit
+        const ic = ICONS[sel];
+        if (pressed.has('left')) pick((sel + N) % (N + 1));
+        else if (pressed.has('right')) pick((sel + 1) % (N + 1));
+        else if (pressed.has('up')) pick(sel === EXIT ? last : ic.row ? nearest(ic.row - 1, ic.x) : EXIT);
+        else if (pressed.has('down')) pick(sel === EXIT ? nearest(0, ICONS[last].x) : ic.row < ROWS - 1 ? nearest(ic.row + 1, ic.x) : EXIT);
         if (pressed.has('b')) { sfx('select'); remove(self); return; }
         if (pressed.has('a')) {
           sfx('select');
@@ -1700,14 +1713,16 @@
           else { state = 'loading'; t = 0; }
         }
       },
-      // the mouse: click a program's icon, or an option along the bottom
+      // the mouse: click a program's icon, or Open or Exit along the bottom
       point(x, y, button) {
         if (state === 'loading') return null;
         if (button === 'b') return 'b';
-        let at = progs.findIndex((p, i) => inBox(x, y, ICON_X[i] - 3, ICON_Y - 3, ICON_W + 6, ICON_H + 18));
-        if (at < 0) at = OPTIONS.findIndex((o, i) => inBox(x, y, OPT_X[i] - 10, SH - 24, o.length * 6 + 14, 20));
+        let at = ICONS.findIndex((ic) => inBox(x, y, ic.x - 3, ic.y - 3, ICON_W + 6, ICON_H + 18));
+        if (at < 0 && inBox(x, y, OPEN_X - 10, SH - 24, openText().length * 6 + 14, 20)) at = last;
+        if (at < 0 && inBox(x, y, EXIT_X - 10, SH - 24, 4 * 6 + 14, 20)) at = EXIT;
         if (at < 0) return null;
         sel = at;
+        if (at < N) last = at;
         return 'a';
       },
       draw() {
@@ -1735,10 +1750,9 @@
         fine(37.5, 169.5, 34, 0.5, '#f8f8f8'); fine(37.5, 169.5, 0.5, 10, '#f8f8f8'); fine(71, 170, 0.5, 9.5, '#585868'); fine(38, 179, 33.5, 0.5, '#585868');
         fine(250.5, 169.5, 32, 0.5, '#888898'); fine(250.5, 170, 0.5, 9.5, '#888898'); fine(251, 179, 32, 0.5, '#f8f8f8'); fine(282.5, 170, 0.5, 9.5, '#f8f8f8');
         text('START', 40, 170); text('9:41', 254, 170);
-        // the programs' icons
-        const iy = ICON_Y;
+        // the programs' icons, each with its name under it
         progs.forEach((p, i) => {
-          const ix = ICON_X[i];
+          const { x: ix, y: iy } = ICONS[i];
           if (ICON_K === 1) p.icon(ix, iy);
           else { // (made smaller, smoothly)
             ctx.save(); ctx.translate(ix, iy); ctx.scale(ICON_K, ICON_K); ctx.imageSmoothingEnabled = true;
@@ -1757,13 +1771,11 @@
           ctx.fillStyle = col.dark; ring(96, 104, 128, 10);
           ctx.fillStyle = '#58a848'; ctx.fillRect(98, 106, Math.round(124 * Math.min(1, t / 80)), 6);
         }
-        // options
+        // the bar: open the icon that's picked (or was last), or exit
         box(0, SH - 28, SW, 28);
-        OPTIONS.forEach((o, i) => {
-          const x = OPT_X[i];
-          text(o, x, SH - 18);
-          if (sel === i) text('>', x - 10, SH - 18);
-        });
+        text(openText(), OPEN_X, SH - 18);
+        text('Exit', EXIT_X, SH - 18);
+        text('>', (sel === EXIT ? EXIT_X : OPEN_X) - 10, SH - 18);
       },
     };
     return self;
@@ -3649,6 +3661,261 @@
           lines.forEach((l, i) => ctext(l, 78 + i * 16, i === 2 && record ? GOLD : undefined));
           ctext(me.crashes + (me.crashes === 1 ? ' crash, ' : ' crashes, ') + me.gates + (me.gates === 1 ? ' gate, ' : ' gates, ') + me.tricks + (me.tricks === 1 ? ' trick' : ' tricks'), 126, '#686878');
           if (t > 30 && (tick >> 4) & 1) ctext('Space: ski again  X: leave', 146);
+        }
+      },
+    };
+    return self;
+  }
+
+  // ---------- Deadline: the walls close in, on every office computer ----------
+  // The clock is in the middle and your pointer goes round it. Walls come in from every side, and one
+  // that reaches you on your side catches you, so Left and Right take you round to the gaps. Every
+  // day of the week they come quicker (Monday to Friday, then overtime, the weekend and an
+  // all-nighter), and after that they keep on getting quicker, so there's no top score: it's how
+  // long you last, to the hundredth of a second. The rules are js/deadline.js. DeadlineGame feeds it
+  // your keys, plays its sounds and draws it, turning as it goes, with everything pulsing to the
+  // beat of the song (gently: nothing flashes).
+  const DL_X = 160, DL_Y = 126; // the middle of it all, on the screen
+  const DL_EDGE = 1 / Math.cos(DEADLINE.SIDE / 2); // (a side's corners are this much further out than its middle)
+  // Each day's colours: the two kinds of slice in the background, the walls (with their light near
+  // edge and shaded far edge) and the clock's rim, which is also the colour of the day's name.
+  const DL_DAYS = [
+    { a: '#1e3050', b: '#27405f', wall: '#e8eef8', hi: '#ffffff', lo: '#a8b8d0', rim: '#58a0e8' }, // Monday: blue
+    { a: '#123c40', b: '#194a4e', wall: '#e0f4ee', hi: '#ffffff', lo: '#98c8c0', rim: '#38c0b0' }, // Tuesday: teal
+    { a: '#1c3a1c', b: '#244724', wall: '#eef6dc', hi: '#ffffff', lo: '#b0c890', rim: '#78c048' }, // Wednesday: green
+    { a: '#3e2c10', b: '#4c3716', wall: '#fff2d4', hi: '#ffffff', lo: '#d8b880', rim: '#f0b030' }, // Thursday: amber
+    { a: '#46180f', b: '#561f13', wall: '#ffe6d8', hi: '#ffffff', lo: '#e0a888', rim: '#f06838' }, // Friday: orange
+    { a: '#2a1640', b: '#351d4e', wall: '#efe0ff', hi: '#ffffff', lo: '#b8a0d8', rim: '#a868e8' }, // overtime: purple
+    { a: '#40102c', b: '#4e1738', wall: '#ffe0f0', hi: '#ffffff', lo: '#d898b8', rim: '#e848a0' }, // the weekend: pink
+    { a: '#0c1018', b: '#141c28', wall: '#d8f4ff', hi: '#ffffff', lo: '#88b8cc', rim: '#40d8f0' }, // the all-nighter: night
+  ];
+  const dlTime = (n) => (n / 100).toFixed(2); // (a score is hundredths of a second)
+  // A band of a side from r0 out to r1 (pixels from the middle, to the middle of the side), its near
+  // edge at the angle a0 and its far at a1: the path, ready to fill or stroke.
+  function dlBand(c, a0, a1, r0, r1) {
+    const x0 = Math.cos(a0) * DL_EDGE, y0 = Math.sin(a0) * DL_EDGE, x1 = Math.cos(a1) * DL_EDGE, y1 = Math.sin(a1) * DL_EDGE;
+    c.beginPath(); c.moveTo(x0 * r0, y0 * r0); c.lineTo(x1 * r0, y1 * r0); c.lineTo(x1 * r1, y1 * r1); c.lineTo(x0 * r1, y0 * r1); c.closePath();
+  }
+  // a wall on side s from r0 to r1, the whole thing turned by spin: lit on its near edge, shaded on
+  // its far one, and outlined
+  function dlWall(c, s, r0, r1, spin, pal) {
+    const a0 = s * DEADLINE.SIDE + spin, a1 = a0 + DEADLINE.SIDE;
+    dlBand(c, a0, a1, r0, r1); c.fillStyle = pal.wall; c.fill();
+    if (r1 - r0 > 3) {
+      dlBand(c, a0, a1, r0, r0 + 1.5); c.fillStyle = pal.hi; c.fill();
+      dlBand(c, a0, a1, r1 - 1.5, r1); c.fillStyle = pal.lo; c.fill();
+    }
+    dlBand(c, a0, a1, r0, r1); c.lineJoin = 'round'; c.lineWidth = 1; c.strokeStyle = col.dark; c.stroke();
+  }
+  // the background: six slices, every other one a shade lighter
+  function dlSlices(c, spin, pal, far) {
+    for (let s = 0; s < DEADLINE.SIDES; s++) {
+      const a0 = s * DEADLINE.SIDE + spin, a1 = a0 + DEADLINE.SIDE;
+      c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a0) * far, Math.sin(a0) * far); c.lineTo(Math.cos(a1) * far, Math.sin(a1) * far); c.closePath();
+      c.fillStyle = s & 1 ? pal.b : pal.a; c.fill();
+    }
+  }
+  // The clock in the middle: a six-sided case in the day's colour, round a clock face whose minute
+  // hand goes round once a day (10 seconds) and hour hand once a minute. r is the case's size.
+  function dlClock(c, spin, pal, ticks, r) {
+    const corner = (k, rr) => [Math.cos(k * DEADLINE.SIDE + spin) * rr * DL_EDGE, Math.sin(k * DEADLINE.SIDE + spin) * rr * DL_EDGE];
+    const hex = (rr) => { c.beginPath(); for (let k = 0; k < DEADLINE.SIDES; k++) c.lineTo(...corner(k, rr)); c.closePath(); };
+    hex(r + 1); c.fillStyle = col.dark; c.fill();
+    hex(r - 0.5); c.fillStyle = pal.rim; c.fill();
+    hex(r - 3); c.fillStyle = mixHex(pal.rim, '#000000', 0.35); c.fill();
+    const face = r - 6.5;
+    c.beginPath(); c.arc(0, 0, face + 1, 0, Math.PI * 2); c.fillStyle = col.dark; c.fill();
+    c.beginPath(); c.arc(0, 0, face, 0, Math.PI * 2); c.fillStyle = '#f8f4e8'; c.fill();
+    c.beginPath(); c.arc(-0.8, -0.8, face - 1.5, Math.PI * 0.9, Math.PI * 1.6); c.lineWidth = 0.8; c.strokeStyle = '#ffffff'; c.stroke();
+    c.strokeStyle = col.dark;
+    for (let k = 0; k < 12; k++) {
+      const a = k * Math.PI / 6 + spin, r1 = face - 1, r0 = k % 3 ? face - 2.5 : face - 4;
+      c.lineWidth = k % 3 ? 0.6 : 1; c.beginPath(); c.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); c.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); c.stroke();
+    }
+    const hand = (a, len, w, colr) => { c.lineCap = 'round'; c.lineWidth = w; c.strokeStyle = colr; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a) * len, Math.sin(a) * len); c.stroke(); c.lineCap = 'butt'; };
+    hand(spin - Math.PI / 2 + ticks / 3600 * Math.PI * 2, face * 0.5, 1.6, col.dark);
+    hand(spin - Math.PI / 2 + ticks / 600 * Math.PI * 2, face * 0.8, 1, '#c83030');
+    c.beginPath(); c.arc(0, 0, 1.2, 0, Math.PI * 2); c.fillStyle = col.dark; c.fill();
+  }
+  // Your pointer, the one on every office computer, its tip at angle a and r out, pointing out
+  // from the clock. Caught, it's the hourglass instead: busy, and too late.
+  function dlPointer(c, a, r, busy) {
+    c.save();
+    if (busy) {
+      c.translate(Math.cos(a) * (r - 3), Math.sin(a) * (r - 3));
+      const glass = () => { c.beginPath(); c.moveTo(-3, -4); c.lineTo(3, -4); c.lineTo(0.6, 0); c.lineTo(3, 4); c.lineTo(-3, 4); c.lineTo(-0.6, 0); c.closePath(); };
+      glass(); c.fillStyle = '#d8ecf8'; c.fill();
+      c.beginPath(); c.moveTo(-2, 4); c.lineTo(2, 4); c.lineTo(0, 1.5); c.closePath(); c.fillStyle = '#f0b030'; c.fill();
+      glass(); c.lineWidth = 0.8; c.strokeStyle = col.dark; c.stroke();
+      c.fillStyle = col.dark; c.fillRect(-4, -5, 8, 1.4); c.fillRect(-4, 3.6, 8, 1.4);
+      c.restore();
+      return;
+    }
+    c.rotate(a); c.translate(r, 0); c.rotate(Math.PI * 5 / 8); c.scale(0.8, 0.8);
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 10.5); c.lineTo(2.6, 8); c.lineTo(4.5, 12); c.lineTo(6.2, 11.2); c.lineTo(4.3, 7.4); c.lineTo(7.6, 7.4); c.closePath();
+    c.fillStyle = '#f8f8f8'; c.fill();
+    c.lineJoin = 'round'; c.lineWidth = 1.25; c.strokeStyle = col.dark; c.stroke();
+    c.restore();
+  }
+  function drawDeadlineIcon(x, y) {
+    ctx.drawImage(finePic('dlIcon', 124, 128, (c) => {
+      c.scale(2, 2);
+      c.fillStyle = col.dark; c.beginPath(); rrPath(c, 3, 1, 56, 58, 7); c.fill();
+      c.save(); c.beginPath(); rrPath(c, 5, 3, 52, 54, 6); c.clip();
+      c.translate(31, 30);
+      const pal = DL_DAYS[4], spin = 0.25;
+      dlSlices(c, spin, pal, 50);
+      dlWall(c, 0, 13, 17, spin, pal); dlWall(c, 1, 13, 17, spin, pal); dlWall(c, 2, 13, 17, spin, pal); dlWall(c, 4, 13, 17, spin, pal); dlWall(c, 5, 13, 17, spin, pal);
+      dlWall(c, 2, 23, 28, spin, pal); dlWall(c, 3, 23, 28, spin, pal); dlWall(c, 4, 23, 28, spin, pal); dlWall(c, 0, 23, 28, spin, pal);
+      dlClock(c, spin, pal, 1300, 10);
+      dlPointer(c, 3.5 * DEADLINE.SIDE + spin, 12, false);
+      c.restore();
+      crispEdges(c, 124, 128);
+    }), x, y);
+  }
+
+  let deadlineNow = null; // (the game on the screen, for testing: GAME.deadline)
+  function DeadlineGame() {
+    let g = null, me = null, state = 'title', t = 0, record = false, sitting = 0;
+    let banner = null, was = 0, fade = 0, view = 0, turning = 0.006, shake = 0;
+    // a new game, from Monday morning
+    function fresh() {
+      g = deadlineNow = DEADLINE.create({ seed: (Math.random() * 2 ** 31) | 0, players: [{ name: playerName || 'You' }] });
+      me = g.players[0];
+      state = 'play'; t = 0; record = false; banner = { s: 'MONDAY', t: 90 }; was = 0; fade = 0; shake = 0; view = g.spin;
+    }
+    function leave() { remove(self); deadlineNow = null; }
+    // the time you've got, on the leaderboard (where the board that comes up as you leave is your
+    // best while you were sat down, not your last)
+    function keep(score) {
+      if (score <= 0) return;
+      record = saveBest('deadline', score);
+      sitting = Math.max(sitting, score);
+      if (sitting > score) boardNote('deadline', sitting);
+    }
+    function hear(e) {
+      if (e.e === 'day') { sfx('power'); banner = { s: DEADLINE.DAYS[e.n].name, t: 110 }; was = e.n - 1; fade = 60; }
+      else if (e.e === 'faster') { sfx('ding'); banner = { s: 'EVEN FASTER!', t: 90 }; }
+      else if (e.e === 'bump') sfx('tap');
+      else if (e.e === 'caught') {
+        state = 'caught'; t = 0; shake = 14; banner = null;
+        sfx('boom'); sfx('buzz');
+        keep(g.score(me));
+      }
+    }
+    // this day's colours, mixed from the last day's as a new one starts
+    function colours() {
+      const now = DL_DAYS[g ? Math.min(g.day, DL_DAYS.length - 1) : 0];
+      if (!fade) return now;
+      const then = DL_DAYS[Math.max(0, Math.min(was, DL_DAYS.length - 1))], k = 1 - fade / 60, out = {};
+      for (const key in now) out[key] = mixHex(then[key], now[key], k);
+      return out;
+    }
+    // how far through a beat of the song it is: 1 on the beat, falling to 0 (and with the music
+    // off, a beat at the song's speed anyway)
+    function beat() {
+      const pos = musicPos('deadline'), b = pos === null ? tick / 24 : pos / 2;
+      return 1 - (b - Math.floor(b));
+    }
+    const self = {
+      doing: 'deadline', music: 'deadline',
+      update() {
+        t++;
+        if (shake) shake--;
+        if (fade) fade--;
+        if (banner && !--banner.t) banner = null;
+        if (state === 'title') {
+          view += turning;
+          if (pressed.has('a')) { sfx('menu'); fresh(); }
+          else if (pressed.has('b') || pressed.has('start')) { sfx('menu'); leave(); }
+          return;
+        }
+        if (state === 'caught' || state === 'done') {
+          // (it winds down to a stop)
+          turning *= 0.94; view += turning;
+          if (state === 'caught' && t >= 50) { state = 'done'; t = 0; }
+          if (t > 15 && pressed.has('a')) { sfx('menu'); fresh(); }
+          else if (state === 'done' && t > 15 && (pressed.has('b') || pressed.has('start'))) { sfx('menu'); leave(); }
+          return;
+        }
+        if (pressed.has('b') || pressed.has('start')) {
+          sfx('menu');
+          ui.push(Choice(['KEEP GOING', 'START AGAIN', 'LEAVE'], -1, 30, (i) => {
+            if (i < 1) return;
+            keep(g.score(me));
+            if (i === 1) fresh(); else leave();
+          }, { startCloses: true }));
+          return;
+        }
+        // Right takes you round the way the clock's hands go, and Left the other way
+        const before = g.spin;
+        g.step([{ turn: (held.right ? 1 : 0) - (held.left ? 1 : 0) }]);
+        turning = g.spin - before; view = g.spin;
+        g.events.forEach(hear);
+      },
+      draw() {
+        const pal = colours(), pulse = 1 + 0.03 * Math.pow(beat(), 3);
+        ctx.save();
+        ctx.beginPath(); ctx.rect(0, 0, SW, SH); ctx.clip();
+        ctx.translate(DL_X + (shake ? ((tick % 4) - 1.5) * Math.min(shake, 8) / 5 : 0), DL_Y);
+        ctx.scale(pulse, pulse);
+        dlSlices(ctx, view, pal, 300);
+        if (g && state !== 'title') {
+          if (state !== 'play') ctx.globalAlpha = Math.max(0.35, 1 - t / 40);
+          for (const w of g.walls) {
+            const r0 = Math.max(w.r, DEADLINE.CORE), r1 = w.r + w.len;
+            if (r0 < 260 && r1 > r0) dlWall(ctx, w.s, r0, r1, view, pal);
+          }
+          ctx.globalAlpha = 1;
+        }
+        dlClock(ctx, view, pal, g && state !== 'title' ? g.t : tick, DEADLINE.CORE);
+        if (state === 'title') dlPointer(ctx, -tick * 0.03, DEADLINE.R + DEADLINE.H + 1, false);
+        else dlPointer(ctx, me.a + view, DEADLINE.R + DEADLINE.H + 1, state !== 'play');
+        ctx.restore();
+        if (state === 'title') {
+          // the program's title screen
+          fine(0, 14, SW, 40, 'rgba(8, 10, 18, 0.72)');
+          text('DEADLINE', (SW - 8 * FONT.ADV * 3) >> 1, 20, 3, '#f8f8f8');
+          ctext('The walls are closing in.', 44, '#c8d0e0');
+          fine(0, SH - 52, SW, 52, 'rgba(8, 10, 18, 0.72)');
+          ctext('Left/Right: go round the clock to the gaps', SH - 46, '#f8f8f8');
+          ctext('Get through the week, and keep going!', SH - 34, '#c8d0e0');
+          const best = getBest('deadline');
+          if (best) ctext('Best ' + dlTime(best) + ' seconds', SH - 22, DL_DAYS[0].rim);
+          if ((tick >> 4) & 1) ctext('Space: start   X: leave', SH - 10, '#f8f8f8');
+          return;
+        }
+        // your time, big, at the top left, with the day under it and how far through it you are
+        const day = Math.min(g.day, DEADLINE.DAYS.length - 1), next = DEADLINE.DAYS[day + 1];
+        roundBox(3, 3, 88, 39, 3, col.dark); roundBox(4, 4, 86, 37, 2.5, 'rgba(14, 16, 26, 0.86)');
+        text(dlTime(g.score(me)), 9, 8, 2, '#f8f8f8');
+        text(DEADLINE.DAYS[day].name, 9, 24, 1, pal.rim);
+        const k = next ? (g.t / 60 - DEADLINE.DAYS[day].at) / (next.at - DEADLINE.DAYS[day].at) : ((g.t / 60) % 10) / 10;
+        fine(9, 34, 76, 3, '#383c4c'); fine(9, 34, Math.round(76 * Math.min(1, k) * 2) / 2, 3, pal.rim);
+        const best = getBest('deadline');
+        if (best) {
+          const s = 'Best ' + dlTime(best);
+          roundBox(SW - s.length * 6 - 13, 3, s.length * 6 + 10, 15, 3, col.dark); roundBox(SW - s.length * 6 - 12, 4, s.length * 6 + 8, 13, 2.5, 'rgba(14, 16, 26, 0.86)');
+          text(s, SW - s.length * 6 - 8, 7, 1, '#c8d0e0');
+        }
+        if (banner && state === 'play') {
+          ctx.globalAlpha = Math.min(1, banner.t / 20);
+          const w = banner.s.length * FONT.ADV * 2;
+          fine(0, 52, SW, 22, 'rgba(8, 10, 18, 0.6)');
+          text(banner.s, (SW - w) >> 1, 57, 2, pal.rim);
+          ctx.globalAlpha = 1;
+        }
+        if (state === 'play' && g.t < 180) {
+          fine(0, SH - 18, SW, 18, 'rgba(8, 10, 18, 0.6)');
+          ctext('Left/Right: go round   X: menu', SH - 13, '#f8f8f8');
+        }
+        if (state === 'done') {
+          const score = g.score(me), lines = ['You missed the deadline!', dlTime(score) + ' seconds, into ' + (DEADLINE.DAYS[day].name === 'THE WEEKEND' ? 'the weekend' : DEADLINE.DAYS[day].name === 'ALL-NIGHTER' ? 'the all-nighter' : DEADLINE.DAYS[day].name === 'OVERTIME' ? 'overtime' : DEADLINE.DAYS[day].name[0] + DEADLINE.DAYS[day].name.slice(1).toLowerCase()),
+            record ? 'New record!' : 'Best ' + dlTime(getBest('deadline')) + ' seconds'];
+          // (low down, so the clock and your hourglass still show)
+          box(44, 158, 232, 76);
+          lines.forEach((l, i) => ctext(l, 167 + i * 14, i === 2 && record ? GOLD : undefined));
+          if ((tick >> 4) & 1) ctext('Space: try again   X: leave', 215);
         }
       },
     };
@@ -5668,7 +5935,7 @@
     stack: { title: 'PHOTOCOPIER' }, simon: { title: 'CONTROL PANEL' }, lunch: { title: 'FIND MY LUNCH' },
     candy: { title: 'CANDY TABLE' }, squat: { title: 'SQUAT RACK', unit: ' lb' }, fan: { title: 'FAN BALANCING' },
     coil: { title: 'COOLING COIL', unit: 's' }, damper: { title: 'DAMPERS' }, filter: { title: 'FILTER CHANGE' },
-    snake: { title: 'SNAKE' }, galaxy: { title: 'GALAXY GUARD' }, ski: { title: 'SALES SKI TRIP' }, pong: { title: 'BEAT THE TV AT PONG', unit: times, count: true }, chess: { title: 'CHESS CHECKMATES', unit: times, count: true }, checkers: { title: 'CHECKERS WINS', unit: times, count: true }, parts: { title: 'PARTS SORTING' }, cable: { title: 'CABLE TIDY' },
+    snake: { title: 'SNAKE' }, galaxy: { title: 'GALAXY GUARD' }, ski: { title: 'SALES SKI TRIP' }, deadline: { title: 'DEADLINE', unit: (n) => dlTime(n) + 's' }, pong: { title: 'BEAT THE TV AT PONG', unit: times, count: true }, chess: { title: 'CHESS CHECKMATES', unit: times, count: true }, checkers: { title: 'CHECKERS WINS', unit: times, count: true }, parts: { title: 'PARTS SORTING' }, cable: { title: 'CABLE TIDY' },
     engrave: { title: 'ENGRAVER', unit: '%' }, ball: { title: 'EXERCISE BALL', unit: 's' },
     desk: { title: 'FRONT DESK' }, jam: { title: 'PAPER JAM' }, laundry: { title: 'LAUNDRY' },
     forms: { title: 'JHONNA\'S FORMS' }, trophy: { title: 'NATHAN\'S TROPHIES' }, brickpts: { title: 'JOE\'S BRICK BATTLE' },
@@ -5991,7 +6258,7 @@
   const FAME_GROUPS = [
     ['OFFICE', ['coffee', 'cookies', 'toss', 'lunch', 'candy', 'stack', 'simon', 'desk', 'jam', 'filter']],
     ['FITNESS ROOM', ['punch5', 'squat', 'run', 'pullreps', 'ball', 'laundry']],
-    ['SCREENS AND CODY\'S CASINO', ['pong', 'snake', 'galaxy', 'ski', 'brawl', 'pinball', 'poker', 'pokerlive', 'blackjack', 'slots']],
+    ['SCREENS AND CODY\'S CASINO', ['pong', 'snake', 'galaxy', 'ski', 'deadline', 'brawl', 'pinball', 'poker', 'pokerlive', 'blackjack', 'slots']],
     ['BOARDROOM AND 2ND FLOOR', ['afterhours', 'fan', 'coil', 'damper', 'parts', 'cable', 'cprpts', 'engrave', 'golf9', 'legopts']],
     ['COWORKERS AND DOGS', ['dark', 'dancepts', 'trophy', 'forms', 'wokpieces', 'carrotpts', 'brickpts', 'catchrun']],
     ['BOARD AND CARD GAMES', ['chess', 'checkers', 'cards', 'cardwins']],
@@ -6886,8 +7153,9 @@
         text(BOARDS[r.key].title + '  ' + (r.rank ? nth(r.rank + 1) : 'TOP SPOT') + '  ' + ago(r.t), 20, y + 9, 1, hi ? '#c8ccd8' : '#686878');
       });
     }
-    // (a page of more than nine boards has them closer together, to keep clear of the line under them)
-    const rowGap = (list) => (list.length > 9 ? 13 : 15);
+    // (a page of more than nine boards has them closer together, and of more than ten closer
+    // still, to keep clear of the line under them)
+    const rowGap = (list) => (list.length > 10 ? 12 : list.length > 9 ? 13 : 15);
     function drawGroup(list) {
       list.forEach((key, i) => {
         const y = 50 + i * rowGap(list), rows = boards[key], hi = i === sel, c = hi ? col.light : col.dark;
@@ -19450,7 +19718,7 @@
     cards: 'Playing Morale Madness',
     deck: 'Sorting their cards',
     dark: 'Playing Damir\'s Lights', duel: 'Playing Air Duel', fan: 'Playing Fan Balancing', coil: 'Playing Cooling Coil',
-    damper: 'Playing Dampers', filter: 'Playing Filter Change', snake: 'Playing Snake', galaxy: 'Playing Galaxy Guard', ski: 'Playing Sales Ski Trip', parts: 'Playing Parts Sorting',
+    damper: 'Playing Dampers', filter: 'Playing Filter Change', snake: 'Playing Snake', galaxy: 'Playing Galaxy Guard', ski: 'Playing Sales Ski Trip', deadline: 'Playing Deadline', parts: 'Playing Parts Sorting',
     cable: 'Playing Cable Tidy', cpr: 'Playing CPR', engrave: 'Playing Engraver', pulldown: 'Playing Lat Pulldown',
     ball: 'Playing Exercise Ball', desk: 'Playing Front Desk', jam: 'Playing Paper Jam', laundry: 'Playing Laundry',
     elevator: 'Riding the elevator', forms: 'Playing Jhonna\'s Forms', trophy: 'Playing Nathan\'s Trophies',
@@ -30118,7 +30386,7 @@
     }
     const GAME = { coffee: CoffeeGame, cookies: CookieGame, punch: PunchGame, run: RunGame, pong: PongGame, toss: TossGame, stack: StackGame, simon: SimonGame, lunch: LunchGame, candy: CandyGame, squat: SquatGame, golf: GolfGame, dark: DarkGame, battle: BattleGame,
       fan: FanGame, coil: CoilGame, damper: DamperGame, filter: FilterGame,
-      snake: SnakeGame, galaxy: GalaxyGame, ski: SkiGame, parts: PartsGame, cable: CableGame, cpr: CprGame,
+      snake: SnakeGame, galaxy: GalaxyGame, ski: SkiGame, deadline: DeadlineGame, parts: PartsGame, cable: CableGame, cpr: CprGame,
       engrave: EngraveGame, pulldown: PulldownGame, ball: BallGame,
       desk: FrontDeskGame, jam: JamGame, laundry: LaundryGame, forms: FormsGame,
       dance: DanceGame, party: PartyTime, nathan: NathanGame, wade: WadeGolfGame, lego: LegoGame, build: () => LegoGame(true), wok: WokGame, carrot: CarrotGame, jar: CandyJarGame, poker: PokerApp, blackjack: BlackjackApp, slots: SlotsGame,
@@ -30257,5 +30525,5 @@
   requestAnimationFrame(frame);
 
   // Expose a little state for debugging in the console.
-  window.GAME = { P, MAPS, warpTo, npcs, critters, questNote, stapler, mp, press, release, get quest() { return quest; }, get hockey() { return hockey; }, get brawl() { return brawlNow; }, get cookies() { return cookieNow; }, get pinball() { return pinballNow; }, get afterhours() { return afterhoursNow; }, get ski() { return skiNow; }, get cards() { return cardsNow; }, get playtime() { return { unsent: playUnsent(), since: playSince, part: playPart }; }, get open() { return ui.length; }, talkTo, cardEarned, cardDeck, cardWhere, get myCards() { return [...cardsMine()]; }, get lair() { return lairText(lair); } };
+  window.GAME = { P, MAPS, warpTo, npcs, critters, questNote, stapler, mp, press, release, get quest() { return quest; }, get hockey() { return hockey; }, get brawl() { return brawlNow; }, get cookies() { return cookieNow; }, get pinball() { return pinballNow; }, get afterhours() { return afterhoursNow; }, get ski() { return skiNow; }, get deadline() { return deadlineNow; }, get cards() { return cardsNow; }, get playtime() { return { unsent: playUnsent(), since: playSince, part: playPart }; }, get open() { return ui.length; }, talkTo, cardEarned, cardDeck, cardWhere, get myCards() { return [...cardsMine()]; }, get lair() { return lairText(lair); } };
 })();

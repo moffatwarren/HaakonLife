@@ -613,4 +613,27 @@ window.MUSIC = {
       { type: 'drums', vol: 0.45, notes: 'k . h k s . h k | k k h . s . h h' },
     ],
   },
+
+  // Deadline: quick and driving, in D minor, with the hi-hat ticking like a clock
+  deadline: {
+    bpm: 150,
+    voices: [
+      { type: 'square', vol: 0.026, notes:
+        'D5 - F5 - A5 - G5 F5 | E5 - D5 - A4 - - - | D5 - F5 - Bb5 - A5 G5 | F5 - - - D5 - - - |' +
+        'C5 - F5 - A5 - C6 - | A5 - G5 - F5 - - - | E5 - G5 - C6 - Bb5 A5 | G5 - - - E5 - - - |' +
+        'D5 - F5 - A5 - G5 F5 | E5 - D5 - A5 - D6 - | D6 - C6 - Bb5 - A5 - | Bb5 - A5 - G5 - F5 - |' +
+        'G5 - Bb5 - D6 - C6 Bb5 | A5 - G5 - F5 - G5 - | A5 - C#6 - E6 - C#6 - | A5 - - - E5 - . . |' },
+      { type: 'square', vol: 0.012, notes:
+        'D4 F4 A4 F4 D4 F4 A4 F4 | D4 F4 A4 F4 D4 F4 A4 F4 | D4 F4 Bb4 F4 D4 F4 Bb4 F4 | D4 F4 Bb4 F4 D4 F4 Bb4 F4 |' +
+        'C4 F4 A4 F4 C4 F4 A4 F4 | C4 F4 A4 F4 C4 F4 A4 F4 | C4 E4 G4 E4 C4 E4 G4 E4 | C4 E4 G4 E4 C4 E4 G4 E4 |' +
+        'D4 F4 A4 F4 D4 F4 A4 F4 | D4 F4 A4 F4 D4 F4 A4 F4 | D4 F4 Bb4 F4 D4 F4 Bb4 F4 | D4 F4 Bb4 F4 D4 F4 Bb4 F4 |' +
+        'D4 G4 Bb4 G4 D4 G4 Bb4 G4 | D4 G4 Bb4 G4 D4 G4 Bb4 G4 | C#4 E4 A4 E4 C#4 E4 A4 E4 | C#4 E4 A4 E4 C#4 E4 A4 E4 |' },
+      { type: 'triangle', vol: 0.1, notes:
+        'D2 D2 D3 D2 D2 D2 D3 D2 | D2 D2 D3 D2 D2 D2 D3 D2 | Bb1 Bb1 Bb2 Bb1 Bb1 Bb1 Bb2 Bb1 | Bb1 Bb1 Bb2 Bb1 Bb1 Bb1 Bb2 Bb1 |' +
+        'F2 F2 F3 F2 F2 F2 F3 F2 | F2 F2 F3 F2 F2 F2 F3 F2 | C2 C2 C3 C2 C2 C2 C3 C2 | C2 C2 C3 C2 C2 C2 C3 C2 |' +
+        'D2 D2 D3 D2 D2 D2 D3 D2 | D2 D2 D3 D2 D2 D2 D3 D2 | Bb1 Bb1 Bb2 Bb1 Bb1 Bb1 Bb2 Bb1 | Bb1 Bb1 Bb2 Bb1 Bb1 Bb1 Bb2 Bb1 |' +
+        'G1 G1 G2 G1 G1 G1 G2 G1 | G1 G1 G2 G1 G1 G1 G2 G1 | A1 A1 A2 A1 A1 A1 A2 A1 | A1 A1 A2 A1 A1 A1 A2 A1 |' },
+      { type: 'drums', vol: 0.42, notes: 'k h h k s h k h | k h h k s h s s' },
+    ],
+  },
 };
