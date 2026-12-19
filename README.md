@@ -524,6 +524,8 @@ Walk up to these and press A:
   coworkers on one of five tracks, or live against other players; see **Haakon Grand Prix** below
 - **Haakon Brawl** (the blue arcade cabinet beside it): a fighting game on a stage you can be knocked off. Take on
   coworkers one after another in the gauntlet, or fight other players live; see **Haakon Brawl** below
+- **Haakon Honk** (the green arcade cabinet by the lunch room's door): ride a Canada goose over a lake at night
+  and knock coworkers off their gulls, crows and loons, on your own or live with other players; see **Haakon Honk** below
 - **Haakon Pinball** (the pinball machine by the lunch room's door): pinball with a career on the table.
   Sink the ball in the WORK ORDER hole for a job and get it done in time, and you're promoted, from co-op
   student all the way to president; see **Haakon Pinball** below
@@ -697,7 +699,7 @@ Press A on it: **FIGHT COWORKERS**, or with a game server, **LIVE FIGHT** too.
   the 11th, all of them as good as they get by the 16th, and from then on they hit harder every round,
   so there's no last round. The stage goes round the three in turn. Coworkers on the same side can't hit
   each other. Your score is how many coworkers you knock out before your last life goes: the **HAAKON
-  BRAWL** board (`brawl`), on the Hall of Fame's SCREENS AND CODY'S CASINO page. Clear round 5 (all
+  BRAWL** board (`brawl`), on the Hall of Fame's SCREENS AND ARCADE page. Clear round 5 (all
   five coworkers who come at you one at a time) and you win the title belt for your Secret Lair, there
   and then. That was set by simulating whole runs with the computer playing you: about half of average
   players get that far, almost every good one, and hardly any beginners. Enter brings up KEEP
@@ -733,6 +735,56 @@ Press A on it: **FIGHT COWORKERS**, or with a game server, **LIVE FIGHT** too.
   lifted off their own picture and stretched out (`limbsOf` and `armPic`, as for snow angels), to
   where `brawlHands` says the hand is as the move goes on, and `BRAWL_SWOOSH` is each move's swoosh.
   The song is `brawl` in `js/music.js`.
+
+## Haakon Honk
+
+The green arcade cabinet by the lunch room's door, beside the pinball machine, with HONK lit up on top.
+Press A on it: **PLAY SOLO**, or with a game server, **PLAY LIVE** too.
+
+- **Flying:** you ride a Canada goose over a lake at night, as your own character, with a hockey stick
+  held out in front like a lance. Space (A) flaps, every press, and held it keeps flapping, a little
+  slower. The arrows steer: in the air they speed you up slowly, and a flap with a direction held
+  gives you a push that way; on a ledge your goose runs, and turning round skids. Off one side of the
+  lake you come back on at the other, and flying up into a ledge bounces you back down. X (B) honks,
+  which does nothing but make everyone hear it.
+- **Jousting:** coworkers on gulls, crows and loons come in on the ledges, a few at a time. Bump into
+  one and whoever's higher knocks the other off their bird; level, you bounce apart. Knocked off, a
+  coworker lands dazed on a ledge (or in the water, and that's them gone). Fly into them before they
+  get up and you've caught them, for 250, then 500, 750 and 1,000 for each one in a row. Leave them and
+  they whistle up a tougher bird and come back: a gull rider on a crow, a crow rider on a loon. Gulls
+  are worth 500 and wander about, crows 750 and come after you, and loons 1,500, quick and keen to get
+  above you.
+- **The waves:** each wave has more coworkers, on tougher birds, and it's cleared once all of them are
+  gone. Every third wave is a survival wave: get through it without losing a goose for 3,000. From the
+  second wave a pike lies in wait under the water: fly low over it for a moment and it grabs your
+  goose's feet, so flap (it says FLAP!) to get free before it pulls you under. Take more than 45
+  seconds over a wave and the angry swan comes for you. It knocks anybody off, unless you meet it head
+  on, facing it with your stick level with it, which drives it off for 1,000 (and it's back 25 seconds
+  later if the wave's still going). There's no last wave.
+- **Geese and points:** you have three geese, and another for every 20,000 points (five at most). Lose
+  one (knocked off, in the water, to the pike or to the swan) and you're back on the island a moment
+  later, safe until you move, or for two and a half seconds. Your points and geese are on the sign on
+  the front of the island. On your own, your best goes on the **HAAKON HONK** board (`honk`), on the
+  Hall of Fame's SCREENS AND ARCADE page. Enter brings up KEEP FLYING, START AGAIN and LEAVE.
+- **Live:** PLAY LIVE opens the sign-up sheet (as the other cabinets' do): every game with a spot left
+  in its lobby, and START A NEW GAME. Two to four players share the waves: the same coworkers come for
+  all of you, each of you has three geese, and you can knock each other off too (750 for it). Once at
+  least two of you are there and you've all pressed start, it starts five seconds later, unless someone
+  else turns up first (straight away with all four). Nobody can join a game that's on. It goes on until
+  everyone's out of geese, run a little ahead of the server on your screen as a live fight is. Enter
+  brings up a menu but doesn't pause. Leave partway (or drop out for too long) and you're out of it.
+  The results come up with everyone's points, and eight seconds later it's back to the lobby. Live
+  games don't go on the board.
+- **How it's made:** the game itself (the ledges, the flying, who knocks who off, the waves, the pike,
+  the swan and how the coworkers fly) is `js/honk.js`, with no drawing or keys in it, so the game
+  server runs the same file for a live game (`server/tables/honk.js`) and `server/test/honk.test.js`
+  plays it with no browser. `HonkGame` and `LiveHonk` in `js/game.js` are the screens, and
+  `honkScreen` draws the lake for both. The birds are painted with paths at double resolution
+  (`hkBirdPic` and `hkWingPic`, in the colours in `HONK_BIRDS`), each rider is their own character
+  sat on top, and the lake and its granite ledges are `hkLakePic`. The cabinet is `honkTop` and
+  `honkBottom` in `js/art.js`, and the song is `honk` in `js/music.js`. It was tuned by
+  simulation, not by hand: a computer player at its sharpest averages about 21,000 points and gets to
+  wave 3 or 4, and a middling one about 4,600, on wave 1 or 2.
 
 ## Haakon Pinball
 
@@ -773,7 +825,7 @@ missions are jobs that get you promoted.
   for every fan you hit. The second and fifth jobs light **OVERTIME** on the loop: shoot it for an extra
   ball.
 - **The score:** three balls (and any OVERTIME), with the bonus counted up after each one. Your best is
-  the **HAAKON PINBALL** board (`pinball`), on the Hall of Fame's SCREENS AND CODY'S CASINO page. A game
+  the **HAAKON PINBALL** board (`pinball`), on the Hall of Fame's SCREENS AND ARCADE page. A game
   you leave before the last ball's gone doesn't count.
 - **How it's made:** the table and its rules are `js/pinball.js` (`PINBALL`), with no drawing or keys in
   it, so `server/test/pinball.test.js` plays it with no browser, and it could go on the game server one
@@ -1221,10 +1273,10 @@ shows every leaderboard at once. Left and right flip between its pages:
   The order comes from play time (see "Play time").
 - **Live Hold'em**: the live poker table's top ten, with each name's spring rolls won,
   spring rolls lost and the difference, in order of the difference. Underneath you see
-  your place and your own totals. (Live Hold'em is on the casino page too, like the
+  your place and your own totals. (Live Hold'em is on the Cody's Casino page too, like the
   other games.)
-- **One page per area** (Office, Fitness Room, Screens and Cody's Casino, Boardroom and 2nd Floor,
-  Coworkers and Dogs, Kingston Plant, Halloween and Christmas):
+- **One page per area** (Office, Fitness Room, Screens and Arcade, Cody's Casino, Boardroom and 2nd
+  Floor, Coworkers and Dogs, Board and Card Games, Haakon Grand Prix, Kingston Plant, Halloween and Christmas):
   each game's champion and their score, or "up for grabs" if nobody has played it.
   Up and down pick a game, which shows what it takes to climb: the score to beat for the
   next place up, or how far ahead you are if you hold the crown. A opens that game's
@@ -1287,7 +1339,7 @@ The scores live in a free Firebase Realtime Database. To set one up:
         ".indexOn": ["score"],
         "$player": {
           ".write": "newData.exists() && (!data.exists() || newData.child('score').val() > data.child('score').val()) && ($game !== 'humbug26' || (now >= 1795766400000 && now < 1798790400000))",
-          ".validate": "$game.matches(/^(afterhours|ball|blackjack|bob|brawl|brickpts|cable|candy|cards|cardwins|carrotpts|carve|catchrun|checkers|chess|chop|cocoa|coffee|coil|cookies|costumepts|cprpts|damper|dancepts|dark|deadline|desk|engrave|eotm|fan|filter|forklift|forms|galaxy|ghosts|golf9|hockey|humbug|humbug26|jam|laundry|legopts|linda|lunch|mallow|mummy|paint|parts|pinball|poker|pokerlivelost|pokerlivewon|pong|pullreps|punch5|racelake|racemaple|raceplant|raceprairie|racesnow|run|simon|ski|slots|snake|snowball|snowman|spruce|squat|stack|toss|treat|trophy|wokpieces)$/) && $player.length <= 12 && $player.matches(/^[a-z0-9_]+$/) && newData.hasChildren(['name','score','t']) && newData.child('score').isNumber() && newData.child('score').val() >= -100000 && newData.child('score').val() <= 10000000 && newData.child('t').val() == now",
+          ".validate": "$game.matches(/^(afterhours|ball|blackjack|bob|brawl|brickpts|cable|candy|cards|cardwins|carrotpts|carve|catchrun|checkers|chess|chop|cocoa|coffee|coil|cookies|costumepts|cprpts|damper|dancepts|dark|deadline|desk|engrave|eotm|fan|filter|forklift|forms|galaxy|ghosts|golf9|hockey|honk|humbug|humbug26|jam|laundry|legopts|linda|lunch|mallow|mummy|paint|parts|pinball|poker|pokerlivelost|pokerlivewon|pong|pullreps|punch5|racelake|racemaple|raceplant|raceprairie|racesnow|run|simon|ski|slots|snake|snowball|snowman|spruce|squat|stack|toss|treat|trophy|wokpieces)$/) && $player.length <= 12 && $player.matches(/^[a-z0-9_]+$/) && newData.hasChildren(['name','score','t']) && newData.child('score').isNumber() && newData.child('score').val() >= -100000 && newData.child('score').val() <= 10000000 && newData.child('t').val() == now",
           "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12 && newData.val().toLowerCase().replace(' ', '_').replace('.', '_').replace(\"'\", '_').replace('-', '_') === $player" },
           "score": { ".validate": true },
           "t": { ".validate": true },
@@ -2127,6 +2179,13 @@ the server's views saying which rules it has (`bv`, `BRAWL.VERSION`), and `VERSI
 `tools/test.html#play&game=signbrawl&server=ws://localhost:8080` in two tabs, one a few seconds after
 the other, or `game=brawllive&stage=1` in both.
 
+Live Haakon Honk is another, `honk`, in `server/tables/honk.js`, made the same way as live fights:
+`js/honk.js`'s game at 60 ticks a second, sent out 30 times a second, each browser running it ahead,
+the server's views saying which rules it has (`hv`, `HONK.VERSION`), and `VERSION` in
+`server/tables/honk.js` kept the same as the rules by `tools/check_games.mjs`. To try it, open
+`tools/test.html#play&game=signhonk&server=ws://localhost:8080` in two tabs, one a few seconds after
+the other, or `game=honklive` in both.
+
 The Haakon After Hours deathmatch is another, `ahdm`, in `server/tables/afterhours.js`, made the same
 way again: `js/afterhours.js`'s match at 60 ticks a second, sent out 30 times a second, each browser
 running it ahead (you're always just where your own keys and mouse put you, and everyone else carries
@@ -2813,6 +2872,7 @@ pants and their colours.
 | Leaderboards | `board` with `&key=snake` (or any name from `BOARDS` in `js/game.js`), `fame` (the Hall of Fame) |
 | Halloween | `contest`, `bob`, `mummy`, `carve`, `treat`, `ghosts`, `hsplash` (the closing screen) |
 | Haakon Brawl | `brawl` (the gauntlet; add `&round=` to start a run at that round, for trying the later ones), `signbrawl` (the live sign-up sheet) and `brawllive` (straight into a live fight's lobby, `&stage=` 0 to 2 for a new one's stage), both with `&server=` |
+| Haakon Honk | `honk` (on your own), `signhonk` (the live sign-up sheet) and `honklive` (straight into a live game's lobby), both with `&server=` |
 | Haakon Grand Prix | `race` (add `&track=` 0 to 4 and `&car=` 0 to 4 to go straight into a race, and `&auto=1` to have the computer drive your car too, for trying the end of a race), `signrace` (the live sign-up sheet) and `racelive` (straight into a live race's lobby, `&track=` for a new one's track), both with `&server=` |
 | Christmas | `chop`, `mallow`, `spruce`, `snowman`, `cocoa`, `snowball`, `humbug` (Humbug Sweeper: it asks what size, or add `&field=small`, `medium` or `full` to go straight in), `hockey` (against whoever's minding the gate; add `&yard` to see the rink) |
 
@@ -2854,7 +2914,7 @@ Best scores are saved in the browser, and sent to the online leaderboards when
 (or `run`, `pong`, `toss`, `stack`, `simon`, `lunch`, `candy`, `squat`, `golf`,
 `dark`, `coffee`, `battle`, `afterhours`, `fan`, `coil`, `damper`, `filter`, `snake`, `galaxy`, `ski`, `deadline`, `parts`,
 `cable`, `cpr`, `engrave`, `pulldown`, `ball`, `desk`, `jam`, `laundry`,
-`forms`, `nathan`, `wade`, `lego`, `wok`, `carrot`, `jar`, `dance`, `party`, `race`, `brawl`, `pinball`, `poker`, `pokerlive`, `hockey1`, `hockey2` and `hockey3` (live hockey, with `&yard=1` to be out at the rink), `racelive`, `brawllive`, `ahdm` (the Haakon After Hours deathmatch), `signhockey`, `signpoker`, `signrace`, `signbrawl` and `signahdm` (the sign-up sheets; all of these from `pokerlive` on need `&server=`), `blackjack`, `build`, `forklift`, `paint`,
+`forms`, `nathan`, `wade`, `lego`, `wok`, `carrot`, `jar`, `dance`, `party`, `race`, `brawl`, `honk`, `pinball`, `poker`, `pokerlive`, `hockey1`, `hockey2` and `hockey3` (live hockey, with `&yard=1` to be out at the rink), `racelive`, `brawllive`, `honklive`, `ahdm` (the Haakon After Hours deathmatch), `signhockey`, `signpoker`, `signrace`, `signbrawl`, `signhonk` and `signahdm` (the sign-up sheets; all of these from `pokerlive` on need `&server=`), `blackjack`, `build`, `forklift`, `paint`,
 `chop`, `mallow`, `spruce`, `snowman`, `cocoa`, `snowball`, `hockey`, `chess`, `checkers`) opens a game straight away. With `chess`, `&fen=` and a position in the usual chess notation starts from there, which is the quick way to try a checkmate or a promotion. It works with `checkers` too, for trying a double jump or a crowning: the ranks from 8 down to 1 written the same way (`M` a black man, `K` a black king, the same in lower case for red), whose turn (`b` or `r`), a `-` and a count of moves since a jump or a man moved, like `7k/8/5m2/8/3m4/2M5/8/6M1 b - 0`.
 `&dog=Bella` puts that dog right in front of you; `game=catch` plays catch with it
 and `game=dogs` shows the frisbee leaderboard.

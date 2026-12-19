@@ -18,6 +18,7 @@ changing, and update it in the same change.
 | `js/cookies.js` | Jenn's Cookie Showdown's rules (the cookie eating contest), with no drawing or keys. Only played against the computer so far |
 | `js/pinball.js` | Haakon Pinball's table and rules, with no drawing or keys. Only played on your own so far |
 | `js/ski.js` | Sales Ski Trip's rules (the skiing game on every office computer, with the abominable snowman), with no drawing or keys. Only played on your own so far |
+| `js/honk.js` | Haakon Honk's rules (the lunch room's third arcade cabinet: riding Canada geese and knocking coworkers off their birds), with no drawing or keys. Played on your own, or live on the game server |
 | `js/deadline.js` | Deadline's rules (the game on every office computer where walls close in on a clock and you go round it to the gaps), with no drawing or keys. Only played on your own so far |
 | `js/afterhours.js`, `js/afterart.js` | Haakon After Hours (the first-person shooter on the games console in Boardroom 114): its rules, with no drawing or keys, and its pictures. Played on your own, or as a deathmatch on the game server |
 | `server/` | The game server (Node + `ws`): who's here, messages, `games/` (two-player matches), `tables/` (anyone can join) |
@@ -41,10 +42,11 @@ changing, and update it in the same change.
 - **The card game's rules on the server:** a change to `js/cards.js` or `js/cardlist.js` also needs
   `VERSION` in `server/games/cards.js` updated, which redeploys the server. `check_games.mjs` blocks the
   site deploy until it is, and says what to set it to.
-- **The racing, fighting and shooting games' rules on the server:** the same goes for `js/race.js` and
-  `VERSION` in `server/tables/race.js`, `js/brawl.js` and `VERSION` in `server/tables/brawl.js`, and
-  `js/afterhours.js` and `VERSION` in `server/tables/afterhours.js` (the deathmatch). A browser only
-  races, fights or plays a deathmatch live against a server with the very same rules.
+- **The racing, fighting, shooting and flying games' rules on the server:** the same goes for `js/race.js`
+  and `VERSION` in `server/tables/race.js`, `js/brawl.js` and `VERSION` in `server/tables/brawl.js`,
+  `js/afterhours.js` and `VERSION` in `server/tables/afterhours.js` (the deathmatch), and `js/honk.js`
+  and `VERSION` in `server/tables/honk.js`. A browser only races, fights, plays a deathmatch or flies
+  live against a server with the very same rules.
 - **Hosting limit:** the game server can't run on the Namecheap shared hosting, which doesn't allow
   long-running processes or WebSockets.
 
@@ -168,7 +170,7 @@ keep their own copy of the rules, which has to be kept in step by hand. Don't co
   and from Node 22 or newer connect a `WebSocket` to `ws://127.0.0.1:PORT/session`. That's WebDriver
   BiDi: `session.new`, `script.addPreloadScript`, `browsingContext.create`, `.navigate` and
   `.captureScreenshot`, `script.evaluate`. In the page, `window.GAME` has `press`, `release`, `warpTo`,
-  `P`, `mp`, `hockey`, `brawl` (the fight on the screen), `cookies` (the cookie contest), `pinball` (the pinball game), `ski` (the run down the hill), `deadline` (the walls closing in) and `afterhours` (the shooter's rules), and `problemWhere()` says what's open.
+  `P`, `mp`, `hockey`, `brawl` (the fight on the screen), `honk` (the geese on the lake), `cookies` (the cookie contest), `pinball` (the pinball game), `ski` (the run down the hill), `deadline` (the walls closing in) and `afterhours` (the shooter's rules), and `problemWhere()` says what's open.
 - **Random input for every game:** in a preload script, replace `requestAnimationFrame` and
   `performance.now` with a fake clock running 100 ms a frame, and press random keys through
   `GAME.press` and `GAME.release`. 1800 frames a game takes about 2 minutes for all of them. Count

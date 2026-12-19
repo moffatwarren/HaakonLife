@@ -4,7 +4,7 @@
   // only whatever uses that script would break, much later on. Stop here instead: with no
   // window.GAME, index.html reloads the page, and a reload always asks for the newest index.html.
   // (tools/check_games.mjs makes sure every script has a name in this list.)
-  if (['FONT', 'Art', 'LotArt', 'OFFICE_MAPS', 'PEOPLE', 'MUSIC', 'HOCKEY', 'RACE', 'TrackArt', 'BRAWL', 'CHESS', 'CHECKERS', 'SWEEPER', 'COOKIES', 'PINBALL', 'SKI', 'DEADLINE', 'AFTERHOURS', 'AfterArt', 'CARD_LIST', 'CARDS', 'CARD_ART'].some((name) => !window[name])) return;
+  if (['FONT', 'Art', 'LotArt', 'OFFICE_MAPS', 'PEOPLE', 'MUSIC', 'HOCKEY', 'RACE', 'TrackArt', 'BRAWL', 'HONK', 'CHESS', 'CHECKERS', 'SWEEPER', 'COOKIES', 'PINBALL', 'SKI', 'DEADLINE', 'AFTERHOURS', 'AfterArt', 'CARD_LIST', 'CARDS', 'CARD_ART'].some((name) => !window[name])) return;
 
   // View: 20 x 15 tiles of 16px.
   const SW = 320, SH = 240;
@@ -665,6 +665,9 @@
     plunge: (p) => { noise(0.08, 1100, 0.05 + 0.05 * (p || 0)); tone(160, 0.06, 'square', 0.04, 80); },
     drain: () => { tone(520, 0.5, 'triangle', 0.06, -380); tone(260, 0.5, 'triangle', 0.04, -190, 0.1); },
     alarm: () => { for (let i = 0; i < 6; i++) tone(i & 1 ? 660 : 880, 0.11, 'square', 0.035, 0, i * 0.12); },
+    // Haakon Honk: a wingbeat, and a goose's honk (quieter for somebody else's)
+    flap: () => noise(0.07, 700, 0.03),
+    honk: (v = 1) => { tone(392, 0.15, 'square', 0.05 * v, -60); tone(196, 0.15, 'sawtooth', 0.03 * v, -30); },
     // Sales Ski Trip: the abominable snowman's roar
     roar: () => { tone(98, 0.8, 'sawtooth', 0.06, -40); tone(131, 0.7, 'sawtooth', 0.04, -60, 0.05); noise(0.7, 360, 0.09); },
     // Haakon After Hours, each as loud as v (0 to 1) says, for how far off it is: a foam dart, the
@@ -4806,8 +4809,8 @@
 
   // ---------- the sign-up sheet: which live game to join, or start a new one ----------
   // At the booth by the rink's gate (g: 'hockey'), the casino's poker table ('poker'), the
-  // lunch room's racing cabinet ('race'), the fighting cabinet beside it ('brawl') or the games console in
-  // Boardroom 114 (a Haakon After Hours deathmatch, 'ahdm'). The game server has as many games going at once as
+  // lunch room's racing cabinet ('race'), the fighting cabinet beside it ('brawl'), the Haakon Honk cabinet
+  // by the door ('honk') or the games console in Boardroom 114 (a Haakon After Hours deathmatch, 'ahdm'). The game server has as many games going at once as
   // people start (see server/tables.js), so this asks it what's on, every second while it's up,
   // and lists the ones with room: a lobby still filling up, a game on with a skater the
   // computer's playing (see sit in server/tables/hockey.js), a table with a seat free, or a deathmatch
@@ -4818,9 +4821,9 @@
   // (a deathmatch: still in its lobby, or on, on one of the arenas, with a spot free to join it partway)
   const ahLine = (x) => (x.ph === 'play' ? ((AH.ARENAS[x.a] || {}).name || 'A MATCH') + '  On now: ' : 'In the lobby: ') + x.open + ' spot' + (x.open > 1 ? 's' : '') + ' open';
   function SignUp(g) {
-    const hk = g === 'hockey', rc = g === 'race', br = g === 'brawl', ah = g === 'ahdm', sheet = mp.sheet = { g, list: null }, SHOWN = 5;
-    // (a new table with nothing to pick first: a poker table, or a deathmatch)
-    const plain = () => (ah ? LiveDeathmatch(newTable('ahdm')) : LivePoker(newTable('poker')));
+    const hk = g === 'hockey', rc = g === 'race', br = g === 'brawl', ah = g === 'ahdm', hn = g === 'honk', sheet = mp.sheet = { g, list: null }, SHOWN = 5;
+    // (a new table with nothing to pick first: a poker table, a deathmatch or a game of Haakon Honk)
+    const plain = () => (ah ? LiveDeathmatch(newTable('ahdm')) : hn ? LiveHonk(newTable('honk')) : LivePoker(newTable('poker')));
     const SIZES = rc ? RACE.TRACKS.map((tr) => [tr.name, tr.about]) : br ? BRAWL.STAGES.map((st) => [st.name, st.about])
       : [['1 ON 1', 'You and one other player'], ['2 ON 2', '2 to 4 players, and the computer fills in'], ['3 ON 3', '2 to 6 players, and the computer fills in']];
     // t: ticks it's been up; pick: the game picked (null for starting a new one); at: where that
@@ -4874,7 +4877,7 @@
         if (pressed.has('a')) {
           const x = games[i];
           if (!x) startNew();
-          else go(() => (hk ? LiveHockey(x.size, x.t, true) : rc ? LiveRace(x.t, true) : br ? LiveBrawl(x.t, true) : ah ? LiveDeathmatch(x.t, true) : LivePoker(x.t, true)));
+          else go(() => (hk ? LiveHockey(x.size, x.t, true) : rc ? LiveRace(x.t, true) : br ? LiveBrawl(x.t, true) : ah ? LiveDeathmatch(x.t, true) : hn ? LiveHonk(x.t, true) : LivePoker(x.t, true)));
         } else if (pressed.has('b')) { sfx('select'); close(); }
       },
       // the mouse: point at a size, a game or START A NEW one to pick it, and click to go
@@ -4899,7 +4902,7 @@
       wheel(d) { pressed.add(d > 0 ? 'down' : 'up'); },
       draw() {
         box(0, 0, SW, SH);
-        const title = hk ? 'LIVE HOCKEY SIGN-UP' : rc ? 'LIVE RACE SIGN-UP' : br ? 'LIVE FIGHT SIGN-UP' : ah ? 'DEATHMATCH SIGN-UP' : 'LIVE HOLD\'EM TABLES';
+        const title = hk ? 'LIVE HOCKEY SIGN-UP' : rc ? 'LIVE RACE SIGN-UP' : br ? 'LIVE FIGHT SIGN-UP' : ah ? 'DEATHMATCH SIGN-UP' : hn ? 'LIVE HONK SIGN-UP' : 'LIVE HOLD\'EM TABLES';
         text(title, (SW - title.length * 6) >> 1, 10);
         if (!sheet.list || !begun) {
           ctext('Checking the sheet' + '.'.repeat(1 + ((tick >> 4) % 3)), 104);
@@ -4921,19 +4924,19 @@
           text('Arrows: choose  Space: OK  Esc: back', 10, SH - 18);
           return;
         }
-        ctext(hk ? 'Join a game, or start a new one' : rc ? 'Join a race, or start a new one' : br ? 'Join a fight, or start a new one' : ah ? 'Join a match, or start a new one' : 'Pull up a chair, or start a new table', 26);
+        ctext(hk ? 'Join a game, or start a new one' : rc ? 'Join a race, or start a new one' : br ? 'Join a fight, or start a new one' : ah ? 'Join a match, or start a new one' : hn ? 'Join a game, or start a new one' : 'Pull up a chair, or start a new table', 26);
         // (with more than fit, the scroll bar goes down the right, beside them)
         const lots = games.length > SHOWN;
-        games.slice(first, first + SHOWN).forEach((x, i) => row(44 + i * 28, x.t === pick, rc ? raceLine(x) : br ? brawlLine(x) : ah ? ahLine(x) : sheetLine(x, hk), sheetNames(x.who), SW - 24 - (lots ? 8 : 0)));
+        games.slice(first, first + SHOWN).forEach((x, i) => row(44 + i * 28, x.t === pick, rc ? raceLine(x) : br ? brawlLine(x) : ah ? ahLine(x) : hn ? honkLine(x) : sheetLine(x, hk), sheetNames(x.who), SW - 24 - (lots ? 8 : 0)));
         scrollBar(SW - 13, 41, 44 + (SHOWN - 1) * 28 + 22, first, SHOWN, games.length);
         if (lots) {
           const more = first + 1 + '-' + (first + SHOWN) + ' of ' + games.length;
           text(more, SW - 12 - more.length * 6, 10, 1, col.mid);
         }
         const y = 44 + Math.min(SHOWN, games.length) * 28 + 2, full = sheet.list.length - games.length;
-        row(y, !pick, hk ? 'START A NEW GAME' : rc ? 'START A NEW RACE' : br ? 'START A NEW FIGHT' : ah ? 'START A NEW MATCH' : 'START A NEW TABLE');
+        row(y, !pick, hk ? 'START A NEW GAME' : rc ? 'START A NEW RACE' : br ? 'START A NEW FIGHT' : ah ? 'START A NEW MATCH' : hn ? 'START A NEW GAME' : 'START A NEW TABLE');
         if (!games.length) ctext('Nothing to join right now.', y + 20, col.mid);
-        else if (full) ctext(full + ' more ' + (hk ? (full > 1 ? 'games are' : 'game is') : rc ? (full > 1 ? 'races are' : 'race is') : br ? (full > 1 ? 'fights are' : 'fight is') : ah ? (full > 1 ? 'matches are' : 'match is') : (full > 1 ? 'tables are' : 'table is')) + ' going, with no room.', y + 20, col.mid);
+        else if (full) ctext(full + ' more ' + (hk ? (full > 1 ? 'games are' : 'game is') : rc ? (full > 1 ? 'races are' : 'race is') : br ? (full > 1 ? 'fights are' : 'fight is') : ah ? (full > 1 ? 'matches are' : 'match is') : hn ? (full > 1 ? 'games are' : 'game is') : (full > 1 ? 'tables are' : 'table is')) + ' going, with no room.', y + 20, col.mid);
         text('Arrows: choose  Space: OK  Esc: back', 10, SH - 18);
       },
     };
@@ -4953,6 +4956,8 @@
     const tr = RACE.TRACKS[x.tr] || RACE.TRACKS[0];
     return tr.name + '  In the lobby: ' + x.open + ' spot' + (x.open > 1 ? 's' : '') + ' open';
   }
+  // ...or for a game of Haakon Honk: how many spots are left in its lobby
+  const honkLine = (x) => 'In the lobby: ' + x.open + ' spot' + (x.open > 1 ? 's' : '') + ' open';
   // ...or for a fight: which stage, and how many spots are left in its lobby
   function brawlLine(x) {
     const st = BRAWL.STAGES[x.st] || BRAWL.STAGES[0];
@@ -5971,6 +5976,8 @@
     raceplant: { title: 'KINGSTON PLANT GP', unit: racetime, low: true },
     // Haakon Brawl: the most coworkers you've knocked out in one run of the gauntlet
     brawl: { title: 'HAAKON BRAWL', unit: (n) => n + (n === 1 ? ' KO' : ' KOs') },
+    // Haakon Honk: the most points in one game on your own, wave after wave until your geese are gone
+    honk: { title: 'HAAKON HONK' },
     // Haakon Pinball: your best score in a game, three balls and any you win back
     pinball: { title: 'HAAKON PINBALL', unit: (n) => PINBALL.fmt(n) },
     // Haakon After Hours: the most points in one run, from the first floor until you're done for or out
@@ -6258,7 +6265,8 @@
   const FAME_GROUPS = [
     ['OFFICE', ['coffee', 'cookies', 'toss', 'lunch', 'candy', 'stack', 'simon', 'desk', 'jam', 'filter']],
     ['FITNESS ROOM', ['punch5', 'squat', 'run', 'pullreps', 'ball', 'laundry']],
-    ['SCREENS AND CODY\'S CASINO', ['pong', 'snake', 'galaxy', 'ski', 'deadline', 'brawl', 'pinball', 'poker', 'pokerlive', 'blackjack', 'slots']],
+    ['SCREENS AND ARCADE', ['pong', 'snake', 'galaxy', 'ski', 'deadline', 'brawl', 'honk', 'pinball']],
+    ['CODY\'S CASINO', ['poker', 'pokerlive', 'blackjack', 'slots']],
     ['BOARDROOM AND 2ND FLOOR', ['afterhours', 'fan', 'coil', 'damper', 'parts', 'cable', 'cprpts', 'engrave', 'golf9', 'legopts']],
     ['COWORKERS AND DOGS', ['dark', 'dancepts', 'trophy', 'forms', 'wokpieces', 'carrotpts', 'brickpts', 'catchrun']],
     ['BOARD AND CARD GAMES', ['chess', 'checkers', 'cards', 'cardwins']],
@@ -19708,6 +19716,7 @@
     hockeywait: 'Waiting for hockey players',
     race: 'Playing Haakon Grand Prix', racelive: (n) => 'In a live race (' + n + ' players)', racewait: 'Waiting for racers',
     brawl: 'Playing Haakon Brawl', brawllive: (n) => 'In a live fight (' + n + ' players)', brawlwait: 'Waiting for fighters',
+    honk: 'Playing Haakon Honk', honklive: (n) => 'In a live game of Haakon Honk (' + n + ' players)', honkwait: 'Waiting for geese',
     coffee: 'Playing Coffee Machine', catch: 'Playing Frisbee Catch', punch: 'Playing Punching Bag', run: 'Playing Treadmill',
     pong: 'Playing Pong', toss: 'Playing Paper Toss', stack: 'Playing Photocopier', simon: 'Playing Control Panel',
     lunch: 'Playing Find My Lunch', candy: 'Playing Candy Table', squat: 'Playing Squat Rack', golf: 'Playing mini golf',
@@ -25728,6 +25737,675 @@
     return self;
   }
 
+  // ---------- Haakon Honk: the flying game on the lunch room's third arcade cabinet ----------
+  // You ride a Canada goose over a lake at night, with a hockey stick for a lance, and coworkers on
+  // gulls, crows and loons come at you in waves. The rules (the ledges, the flying, who knocks who
+  // off, the pike and the angry swan, and how the coworkers fly) are js/honk.js. HonkGame is on your
+  // own, wave after wave, for the HAAKON HONK board; LiveHonk is two to four players sharing the waves
+  // on the game server (server/tables/honk.js), picked from the sign-up sheet (SignUp). Both draw it
+  // with honkScreen. A flaps (held, it keeps flapping), Left and Right steer and B honks.
+  const HONK_COLS = BRAWL_COLS; // (each player's scarf: red, blue, yellow, green)
+  const HT = 16; // pixels to one of js/honk.js's tiles
+  const honkNum = (n) => String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  let honkNow = null; // the game on the screen (js/honk.js's), for testing: window.GAME.honk
+  // The birds' colours. neck: how long the neck is (the goose's is longest), and the rest as named.
+  const HONK_BIRDS = {
+    goose: { body: '#8c7c68', shade: '#66584a', belly: '#e0d6c4', wing: '#6e604e', hi: '#a89880', tip: '#3a3028', neck: '#1e1e24', head: '#1e1e24', cheek: '#f6f4ee', beak: '#1e1e24', legs: '#2c2c34', tail: '#1e1e24', len: 1 },
+    gull: { body: '#f0f2f6', shade: '#c4cad6', belly: '#ffffff', wing: '#aab2c2', hi: '#d4dae4', tip: '#202028', neck: '#f0f2f6', head: '#f0f2f6', beak: '#f0c030', legs: '#e8a040', tail: '#f0f2f6', eye: '#202028', len: 0.45 },
+    crow: { body: '#2a2a34', shade: '#18181e', belly: '#34343e', wing: '#202028', hi: '#4a5068', tip: '#101014', neck: '#2a2a34', head: '#2a2a34', beak: '#44444e', legs: '#202028', tail: '#18181e', eye: '#d0d0d8', len: 0.45 },
+    loon: { body: '#1e2622', shade: '#111816', belly: '#f2f2f2', wing: '#1c2420', hi: '#46524c', tip: '#0c1010', neck: '#1c2c26', head: '#1c2c26', beak: '#24282c', legs: '#24282c', tail: '#111816', eye: '#e02020', len: 0.75, spots: '#f2f2f2' },
+    swan: { body: '#f4f4f8', shade: '#c8ccd8', belly: '#ffffff', wing: '#e0e2ea', hi: '#ffffff', tip: '#b8bcc8', neck: '#f4f4f8', head: '#f4f4f8', beak: '#e87020', legs: '#303038', tail: '#e0e2ea', eye: '#181820', len: 1.5, knob: true },
+  };
+  const HONK_KINDS = ['gull', 'crow', 'loon'];
+  // draw a shape with the dark outline round it first, then its colour, as the other pictures are
+  function hkPart(c, path, fill, w = 2) {
+    c.beginPath(); path(); c.lineJoin = 'round'; c.lineCap = 'round'; c.lineWidth = w; c.strokeStyle = col.dark; c.stroke();
+    c.beginPath(); path(); c.fillStyle = fill; c.fill();
+  }
+  // A bird's body, legs, neck and head, facing right with its feet at (16, 24) in a 32 x 26 picture
+  // (made at double resolution): flying ('air'), or on a ledge, running ('run0', 'run1') or still.
+  function hkBirdPic(kind, pose) {
+    return finePic('hkBird' + kind + pose, 64, 52, (c) => {
+      const B = HONK_BIRDS[kind];
+      c.scale(2, 2); c.translate(16, 24);
+      // legs: down to the ledge, or tucked back in the air
+      c.lineCap = 'round';
+      const leg = (x0, y0, x1, y1) => { c.lineWidth = 2.2; c.strokeStyle = col.dark; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.lineWidth = 1; c.strokeStyle = B.legs; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
+      if (pose === 'air') { leg(-3, -5, -7, -4); leg(-1, -5, -5, -3.5); }
+      else {
+        const k = pose === 'run0' ? 2 : pose === 'run1' ? -2 : 0;
+        leg(-1, -5, -1 - k, -0.5); leg(1, -5, 1 + k, -0.5);
+        c.fillStyle = B.legs; c.fillRect(-2.5 - k, -1, 3, 1); c.fillRect(0 + k, -1, 3, 1);
+      }
+      // the tail, the body and its pale belly
+      hkPart(c, () => { c.moveTo(-7, -10); c.lineTo(-12.5, -11); c.lineTo(-11, -7); c.lineTo(-7, -6.5); c.closePath(); }, B.tail);
+      hkPart(c, () => c.ellipse(-1, -8.5, 8, 4.6, 0, 0, Math.PI * 2), B.body);
+      c.save(); c.beginPath(); c.ellipse(-1, -8.5, 8, 4.6, 0, 0, Math.PI * 2); c.clip();
+      c.fillStyle = B.belly; c.beginPath(); c.ellipse(1, -5, 6.5, 2.6, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = B.shade; c.beginPath(); c.ellipse(-4, -4.5, 6, 1.6, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = B.hi; c.fillRect(-6, -12.6, 8, 0.8);
+      if (B.spots) for (const [x, y] of [[-6, -10], [-4, -11], [-2, -10.2], [-5, -8.6], [-3, -9.2], [0, -11]]) c.fillRect(x, y, 0.8, 0.8);
+      c.restore();
+      // the neck up to the head, and the beak
+      const L = B.len, hx = 6 + 3.5 * L, hy = -10 - 7.5 * L;
+      c.lineCap = 'round';
+      c.lineWidth = 5; c.strokeStyle = col.dark; c.beginPath(); c.moveTo(4, -10); c.quadraticCurveTo(6 + 3 * L, -10, hx, hy); c.stroke();
+      c.lineWidth = 3; c.strokeStyle = B.neck; c.beginPath(); c.moveTo(4, -10); c.quadraticCurveTo(6 + 3 * L, -10, hx, hy); c.stroke();
+      if (kind === 'loon') { c.strokeStyle = '#f2f2f2'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(hx - 2.2, hy + 4); c.lineTo(hx - 0.2, hy + 4.6); c.moveTo(hx - 2.4, hy + 5.2); c.lineTo(hx - 0.4, hy + 5.8); c.stroke(); }
+      hkPart(c, () => { c.moveTo(hx + 2, hy - 0.6); c.lineTo(hx + 5.5, hy + 0.4); c.lineTo(hx + 2, hy + 1.2); c.closePath(); }, B.beak);
+      if (B.knob) { c.fillStyle = col.dark; c.beginPath(); c.arc(hx + 2.2, hy - 0.5, 0.9, 0, Math.PI * 2); c.fill(); }
+      hkPart(c, () => c.ellipse(hx, hy, 2.8, 2.2, 0, 0, Math.PI * 2), B.head);
+      if (kind === 'goose') { c.fillStyle = B.cheek; c.beginPath(); c.ellipse(hx - 0.3, hy + 0.7, 1.5, 0.9, -0.3, 0, Math.PI * 2); c.fill(); }
+      else { c.fillStyle = B.eye; c.fillRect(hx + 0.2, hy - 0.9, 1, 1); }
+      if (kind === 'swan') { c.strokeStyle = col.dark; c.lineWidth = 0.7; c.beginPath(); c.moveTo(hx - 0.8, hy - 1.9); c.lineTo(hx + 1.6, hy - 1.1); c.stroke(); } // (its angry brow)
+      crispEdges(c, 64, 52);
+    });
+  }
+  // A bird's near wing, in the same picture as the bird: up, half way or down as it flaps, or
+  // folded on its back on a ledge.
+  function hkWingPic(kind, pose) {
+    return finePic('hkWing' + kind + pose, 64, 52, (c) => {
+      const B = HONK_BIRDS[kind];
+      c.scale(2, 2); c.translate(16, 24);
+      const shape = {
+        up: [[-3, -11], [-9, -21.5], [-5.5, -21], [-1, -17], [3, -11.5]],
+        mid: [[-3, -11], [-13, -13.5], [-11, -10], [-6, -8.5], [3, -9.5]],
+        down: [[-3, -10.5], [-8, -1.5], [-4.5, -2], [-1, -5], [3, -9]],
+        fold: [[-6.5, -10.5], [-11, -9.5], [-6, -7], [3, -8.5], [2, -11]],
+      }[pose];
+      const path = () => { c.moveTo(shape[0][0], shape[0][1]); for (const [x, y] of shape.slice(1)) c.lineTo(x, y); c.closePath(); };
+      hkPart(c, path, B.wing);
+      // (its tip darker, and a lighter edge along the front)
+      c.save(); c.beginPath(); path(); c.clip();
+      c.fillStyle = B.tip; c.beginPath(); c.arc(shape[1][0], shape[1][1], 3.2, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = B.hi; c.lineWidth = 1; c.beginPath(); c.moveTo(shape[0][0], shape[0][1]); c.lineTo(shape[shape.length - 1][0], shape[shape.length - 1][1]); c.stroke();
+      c.restore();
+      crispEdges(c, 64, 52);
+    });
+  }
+  // a hockey stick, held out in front like a lance, from the rider's hands (x, y), facing D
+  function hkStick(x, y, D) {
+    const tx = x + D * 13, ty = y + 1;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = col.dark; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(x - D * 2, y - 0.5); ctx.lineTo(tx, ty); ctx.lineTo(tx + D * 3, ty + 1.5); ctx.stroke();
+    ctx.strokeStyle = '#d8b070'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(x - D * 2, y - 0.5); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.strokeStyle = '#202028'; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + D * 3, ty + 1.5); ctx.stroke(); // (the blade, taped)
+    ctx.lineCap = 'butt';
+  }
+  // A rider on their bird, the bird's feet at (x, y) on the screen: the bird's kind, which way it
+  // faces (D), its pose ('air' flapping, or on a ledge) and the flap (0 to 3), the rider's sprite
+  // sheet, their scarf colour (or null), and alpha.
+  function hkRider(x, y, kind, D, pose, flap, sheet, scarf, alpha = 1) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(realPx(x), realPx(y));
+    // the rider, sat on its back (their legs behind the bird), then the bird, the stick and the
+    // wing (a wing raised goes behind the rider)
+    const wing = pose !== 'air' ? 'fold' : ['mid', 'up', 'mid', 'down'][flap & 3];
+    if (wing === 'up') { ctx.save(); ctx.scale(D, 1); ctx.drawImage(hkWingPic(kind, wing), -16, -24); ctx.restore(); }
+    if (sheet) ctx.drawImage(sheet[D > 0 ? 'right' : 'left'][0], D > 0 ? -10 : -6, -25, 16, 16);
+    ctx.scale(D, 1);
+    ctx.drawImage(hkBirdPic(kind, pose), -16, -24);
+    if (scarf) { ctx.fillStyle = col.dark; ctx.fillRect(3.5, -13, 4, 3); ctx.fillStyle = scarf; ctx.fillRect(4, -12.5, 3, 2); }
+    if (sheet) hkStick(-1, -14.5, 1);
+    if (wing !== 'up') ctx.drawImage(hkWingPic(kind, wing), -16, -24);
+    ctx.restore();
+  }
+  // The lake at night: the sky with the northern lights, the far shore and its pines, and the
+  // granite ledges (js/honk.js's LEDGES), mossy on top. The water's drawn as it moves (honkScreen).
+  function hkLakePic() {
+    return finePic('hkLake', SW * 2, SH * 2, (c) => {
+      c.scale(2, 2);
+      const sky = c.createLinearGradient(0, 0, 0, 200);
+      sky.addColorStop(0, '#08102a'); sky.addColorStop(0.6, '#173058'); sky.addColorStop(1, '#2c5878');
+      c.fillStyle = sky; c.fillRect(0, 0, SW, SH);
+      // stars, and the northern lights in soft bands
+      let h = 7;
+      const rnd = () => { h = (h * 16807) % 2147483647; return h / 2147483647; };
+      for (let i = 0; i < 70; i++) { c.fillStyle = rnd() < 0.2 ? '#fff6c8' : '#c8d4f0'; c.fillRect(Math.floor(rnd() * SW), Math.floor(rnd() * 150), rnd() < 0.15 ? 1 : 0.5, rnd() < 0.15 ? 1 : 0.5); }
+      for (const [y0, amp, colr] of [[38, 10, 'rgba(80, 230, 160, 0.13)'], [52, 14, 'rgba(60, 200, 190, 0.1)'], [30, 8, 'rgba(150, 110, 230, 0.08)']]) {
+        c.fillStyle = colr; c.beginPath(); c.moveTo(0, y0);
+        for (let x = 0; x <= SW; x += 8) c.lineTo(x, y0 + Math.sin(x / 37 + y0) * amp);
+        for (let x = SW; x >= 0; x -= 8) c.lineTo(x, y0 + 26 + Math.sin(x / 29 + y0) * amp * 0.7);
+        c.fill();
+      }
+      // the moon
+      c.fillStyle = '#f4ecc8'; c.beginPath(); c.arc(268, 30, 11, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#e0d4a8'; for (const [x, y, r] of [[264, 27, 2.2], [271, 34, 1.6], [273, 25, 1.1]]) { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); }
+      // the far shore: hills, then a ragged line of pines along the water
+      c.fillStyle = '#102030'; c.beginPath(); c.moveTo(0, 190);
+      for (let x = 0; x <= SW; x += 10) c.lineTo(x, 176 + Math.sin(x / 41) * 9 + Math.sin(x / 13) * 3);
+      c.lineTo(SW, 230); c.lineTo(0, 230); c.fill();
+      c.fillStyle = '#0a1620';
+      for (let x = -4; x < SW + 8; x += 7 + Math.floor(rnd() * 6)) {
+        const th = 14 + rnd() * 16, base = 200 + rnd() * 6;
+        c.beginPath(); c.moveTo(x, base - th);
+        for (let k = 1; k <= 4; k++) { c.lineTo(x - k * 1.6, base - th + k * th / 4.4); c.lineTo(x - k * 0.6, base - th + k * th / 4.4 - 1); }
+        for (let k = 4; k >= 1; k--) { c.lineTo(x + k * 0.6, base - th + k * th / 4.4 - 1); c.lineTo(x + k * 1.6, base - th + k * th / 4.4); }
+        c.lineTo(x + 1, base); c.lineTo(x - 1, base); c.fill();
+      }
+      c.fillStyle = '#0e2234'; c.fillRect(0, 204, SW, 30);
+      // the ledges: granite, speckled pink, mossy on top, lit from the top left (and wrapping
+      // round: a ledge off one side carries on at the other)
+      HONK.LEDGES.forEach((L, k) => {
+        for (const off of [0, -SW, SW]) {
+          const x0 = L.x0 * HT + off, x1 = L.x1 * HT + off, y0 = L.y * HT, hh = (k === 0 ? (SH / HT - L.y) : L.h) * HT;
+          if (x1 < -4 || x0 > SW + 4) continue;
+          const r = k === 0 ? 6 : 3;
+          hkPart(c, () => rrPath(c, x0, y0, x1 - x0, hh + (k === 0 ? 8 : 0), r), '#8c8692');
+          c.save(); c.beginPath(); rrPath(c, x0, y0, x1 - x0, hh + (k === 0 ? 8 : 0), r); c.clip();
+          c.fillStyle = '#6a6472'; c.fillRect(x0, y0 + hh * 0.55, x1 - x0, hh);
+          c.fillStyle = '#a8a2ae'; c.fillRect(x0 + 1, y0 + 2.5, x1 - x0 - 2, 1);
+          for (let i = 0; i < (x1 - x0) * hh / 18; i++) { c.fillStyle = rnd() < 0.5 ? '#c09890' : '#5a5462'; c.fillRect(x0 + rnd() * (x1 - x0), y0 + 3 + rnd() * (hh - 3), 1, 0.5); }
+          // the moss along the top, a little ragged underneath
+          c.fillStyle = '#3e6a34'; c.fillRect(x0, y0, x1 - x0, 2.5);
+          for (let x = x0; x < x1; x += 3) c.fillRect(x, y0 + 2.5, 2, rnd() < 0.5 ? 1 : 0.5);
+          c.fillStyle = '#6ca04c'; c.fillRect(x0 + 1, y0, x1 - x0 - 2, 0.8);
+          c.restore();
+        }
+      });
+      crispEdges(c, SW * 2, SH * 2);
+    });
+  }
+  // the pike, its head up out of the water with its jaws open (or shut on a goose's feet)
+  function hkPikePic(shut) {
+    return finePic('hkPike' + (shut ? 1 : 0), 40, 56, (c) => {
+      c.scale(2, 2); c.translate(10, 28);
+      const jaw = shut ? 0.5 : 3.2;
+      hkPart(c, () => { c.moveTo(-5, 0); c.lineTo(-4, -14); c.lineTo(-1.5, -22); c.lineTo(-0.5, -14); c.lineTo(0, 0); c.closePath(); }, '#5a7a3c');
+      hkPart(c, () => { c.moveTo(0, 0); c.lineTo(0.5, -14); c.lineTo(1.5 + jaw, -21); c.lineTo(3.5 + jaw * 0.3, -13); c.lineTo(5, 0); c.closePath(); }, '#6e8c48');
+      c.fillStyle = '#e8e4c8'; for (let y = -19; y < -9; y += 2.5) { c.fillRect(-1.2, y, 0.8, 1.2); c.fillRect(0.8 + jaw * (y + 21) / 12 * 0.2, y + 1, 0.8, 1.2); }
+      c.fillStyle = '#b8c87c'; for (const [x, y] of [[-3.5, -6], [-2.5, -10], [3, -7], [2.5, -4], [-3, -2]]) c.fillRect(x, y, 1, 1);
+      c.fillStyle = '#f0d040'; c.beginPath(); c.arc(-2.6, -13, 1.1, 0, Math.PI * 2); c.fill();
+      c.fillStyle = col.dark; c.fillRect(-2.9, -13.4, 0.8, 0.8);
+      crispEdges(c, 40, 56);
+    });
+  }
+  const HONK_HELP = ['Space: flap (hold it to keep flapping)', 'Arrows: steer   X: honk', 'Bump them from higher up to knock them off!', 'Then fly into them before they get up again.'];
+  // what to hear of the game's events. me: your player, or -1.
+  function honkSounds(events, me) {
+    for (const e of events) {
+      const mine = e.o && e.o.lives !== undefined && e.o.i === me, byMe = e.by && e.by.lives !== undefined && e.by.i === me;
+      if (e.e === 'flap' && mine) sfx('flap');
+      else if (e.e === 'honk') sfx('honk', mine ? 1 : 0.6);
+      else if (e.e === 'unseat') { sfx('hit', 60); if (e.o.lives !== undefined) sfx('boom'); }
+      else if (e.e === 'clash') sfx('bump');
+      else if (e.e === 'tag') sfx('pickup');
+      else if (e.e === 'splash') sfx('splash');
+      else if (e.e === 'pike') sfx('chomp');
+      else if (e.e === 'free' && mine) sfx('jump');
+      else if (e.e === 'eaten') sfx('gulp');
+      else if (e.e === 'swan') sfx('alarm');
+      else if (e.e === 'swanoff') sfx('fanfare');
+      else if (e.e === 'whistle') sfx('whistle');
+      else if (e.e === 'land') sfx('thump');
+      else if (e.e === 'spawn') sfx('pop');
+      else if (e.e === 'clear') sfx('cup');
+      else if (e.e === 'wave' && e.n > 1) sfx('ding');
+      else if ((e.e === 'survived' || e.e === 'life') && mine) sfx('power');
+      else if ((e.e === 'out' || e.e === 'lost') && mine) sfx('buzz');
+      else if (byMe && e.e === 'swanoff') sfx('power');
+    }
+  }
+  // The screen for a game: the lake, everyone on it, and what happens. hear(events) after each
+  // tick for the points flying up, feathers and splashes; tick() moves those on; draw(g, me, o)
+  // draws it all, with o.sheets each player's picture, o.names what to call each over their head
+  // (null for you) and o.off how far out of place each player is drawn (in tiles: LiveHonk slides
+  // players over to where they really are).
+  function honkScreen() {
+    const lake = hkLakePic();
+    let fx = [], talk = {};
+    const pool = npcs.filter((n) => !n.ghost && !n.extra && !n.guest).sort((a, b) => (a.name < b.name ? -1 : 1));
+    const foeSheet = (f) => (pool.length ? pool[f.w % pool.length].sprites : charSprites.male[f.w % 2]);
+    const pos = (o) => [o.x * HT, o.y * HT];
+    function float(s, o, c) { const [x, y] = pos(o); fx.push({ k: 'float', s, x, y: y - 30, c: c || '#f8d040', t: 0, life: 60 }); }
+    function feathers(o, colr, n = 8) {
+      const [x, y] = pos(o);
+      for (let i = 0; i < n; i++) fx.push({ k: 'feather', x: x + (Math.random() - 0.5) * 10, y: y - 10, vx: (Math.random() - 0.5) * 1.6, vy: -Math.random() * 1.2, c: colr, t: 0, life: 50 + Math.random() * 30 });
+    }
+    return {
+      foeSheet,
+      hear(events) {
+        for (const e of events) {
+          if (e.e === 'unseat') {
+            const foe = e.o.lives === undefined, kind = foe ? HONK_KINDS[e.o.tier] : 'goose';
+            feathers(e.o, HONK_BIRDS[kind].body);
+            fx.push({ k: 'flyoff', kind, x: e.o.x * HT, y: e.o.y * HT, D: e.o.face || 1, t: 0, life: 70 });
+            if (e.pts) float('+' + honkNum(e.pts), e.by);
+          } else if (e.e === 'tag') float('+' + honkNum(e.pts), e.by, '#78e098');
+          else if (e.e === 'swanoff') float('SWAN! +' + honkNum(e.pts), e.by, '#f8f8f8');
+          else if (e.e === 'survived') float('SURVIVED! +' + honkNum(e.pts), e.o, '#88c8f8');
+          else if (e.e === 'life') float('EXTRA GOOSE!', e.o, '#f8a0c0');
+          else if (e.e === 'clash') { const [x, y] = pos(e.a), [x2] = pos(e.b); fx.push({ k: 'spark', x: (x + x2) / 2, y: y - 14, t: 0, life: 14 }); }
+          else if (e.e === 'splash' || e.e === 'eaten') { const x = e.o.x * HT; for (let i = 0; i < 10; i++) fx.push({ k: 'drop', x: x + (Math.random() - 0.5) * 12, y: 228, vx: (Math.random() - 0.5) * 1.5, vy: -1.5 - Math.random() * 2, c: '#9cd0f0', t: 0, life: 40 }); }
+          else if (e.e === 'honk') talk[(e.o.i || 0)] = 40;
+          else if (e.e === 'swanhit') feathers(e.o, HONK_BIRDS.goose.body, 12);
+        }
+      },
+      tick() {
+        for (const k in talk) if (--talk[k] <= 0) delete talk[k];
+        fx = fx.filter((f) => {
+          f.t++;
+          if (f.k === 'feather') { f.x += f.vx + Math.sin(f.t / 6) * 0.3; f.y += f.vy; f.vy = Math.min(0.6, f.vy + 0.05); }
+          else if (f.k === 'drop') { f.x += f.vx; f.y += f.vy; f.vy += 0.15; }
+          else if (f.k === 'float') f.y -= 0.5;
+          else if (f.k === 'flyoff') { f.x += f.D * 2.2; f.y -= 1.4; }
+          return f.t < f.life;
+        });
+      },
+      draw(g, me, o) {
+        ctx.drawImage(lake, 0, 0);
+        const off = o.off || [], wave = (tick / 8) % 16;
+        // a ledge where a coworker's coming in glows
+        for (const f of g.foes) if (f.st === HONK.ST.SPAWN) { const a = 0.25 + 0.2 * Math.sin(tick / 3); fine(f.x * HT - 10, f.y * HT - 2, 20, 2, 'rgba(250, 230, 140, ' + a + ')'); }
+        // the coworkers: on their birds, falling, dazed on a ledge or waiting for a bird
+        for (const f of g.foes) {
+          const x = f.x * HT, y = f.y * HT, sheet = foeSheet(f), kind = HONK_KINDS[f.tier] || 'gull';
+          for (const sx of x < 16 ? [x, x + SW] : x > SW - 16 ? [x, x - SW] : [x]) {
+            if (f.st === HONK.ST.SPAWN) hkRider(sx, y, kind, f.face, 'stand', 0, sheet, null, 0.3 + 0.7 * (f.t / 50) * ((tick >> 1) & 1));
+            else if (f.st === HONK.ST.FLY || f.st === HONK.ST.PIKE) hkRider(sx, y, kind, f.face, f.gnd >= 0 ? (Math.abs(f.vx) > 0.5 ? ((tick >> 3) & 1 ? 'run0' : 'run1') : 'stand') : 'air', f.fl < 12 ? Math.floor(f.fl / 3) : 0, sheet, null);
+            else if (f.st === HONK.ST.FALL) { ctx.save(); ctx.translate(realPx(sx), realPx(y - 8)); ctx.rotate(f.t * 0.3); ctx.drawImage(sheet.down[0], -8, -8, 16, 16); ctx.restore(); }
+            else if (f.st === HONK.ST.DAZED || f.st === HONK.ST.CALL) {
+              ctx.drawImage(sheet.down[0], realPx(sx - 8), realPx(y - 16), 16, 16);
+              if (f.st === HONK.ST.DAZED) for (let k = 0; k < 3; k++) { const a = tick / 10 + k * 2.1; fine(realPx(sx + Math.cos(a) * 6 - 1), realPx(y - 19 + Math.sin(a) * 2), 2, 2, '#f8e070'); }
+              else {
+                // whistling for a bird, which swoops in from above
+                if ((tick >> 3) & 1) text('!', sx - 2, y - 26, 1, '#f8e070');
+                const k = f.t / 70, bx = sx - f.face * (1 - k) * 60, by = y - (1 - k) * 90;
+                hkRider(bx, by, HONK_KINDS[Math.min(2, f.tier + 1)], f.face, 'air', tick >> 2, null, null);
+              }
+            }
+          }
+        }
+        // the players, each in their scarf's colour, and a word over the others
+        g.players.forEach((p, j) => {
+          if (p.st === HONK.ST.GONE || p.st === HONK.ST.OUT) return;
+          const ox = (off[j] || [0, 0])[0] * HT, oy = (off[j] || [0, 0])[1] * HT, x = p.x * HT + ox, y = p.y * HT + oy;
+          const blink = (p.safe || p.st === HONK.ST.SPAWN) && (tick >> 2) & 1 ? 0.45 : 1;
+          const pose = p.gnd >= 0 || p.st === HONK.ST.SPAWN ? (Math.abs(p.vx) > 0.5 ? ((tick >> 3) & 1 ? 'run0' : 'run1') : 'stand') : 'air';
+          for (const sx of x < 16 ? [x, x + SW] : x > SW - 16 ? [x, x - SW] : [x]) hkRider(sx, y, 'goose', p.face, pose, p.fl < 12 ? Math.floor(p.fl / 3) : 0, o.sheets[j] || charSprites.male[0], (HONK_COLS[j] || HONK_COLS[0])[0], blink);
+          if (talk[j]) { const s = 'HONK!'; roundBox(x - 16, y - 40, 32, 11, 3, col.dark); roundBox(x - 15, y - 39, 30, 9, 2.5, '#f8f8f8'); text(s, x - 15, y - 38, 1, col.dark); }
+          else if (o.names && o.names[j]) { const s = o.names[j], c = (HONK_COLS[j] || HONK_COLS[0])[0]; text(s, x - s.length * 3 + 1, y - 35, 1, col.dark); text(s, x - s.length * 3, y - 36, 1, c); }
+          else if (j === me && g.players.length > 1) { ctx.fillStyle = (HONK_COLS[j] || HONK_COLS[0])[0]; ctx.beginPath(); ctx.moveTo(x - 3, y - 33); ctx.lineTo(x + 3, y - 33); ctx.lineTo(x, y - 29); ctx.fill(); }
+        });
+        // the angry swan
+        if (g.swan) {
+          const s = g.swan;
+          ctx.save(); ctx.translate(realPx(s.x * HT), realPx(s.y * HT)); ctx.scale(1.3, 1.3);
+          hkRider(0, 0, 'swan', s.face, 'air', tick >> 2, null, null);
+          ctx.restore();
+        }
+        // the water, rippling, and the pike up out of it with somebody's goose
+        fine(0, 226, SW, 14, '#14344c');
+        fine(0, 226, SW, 1, '#4a86a8');
+        for (let k = 0; k < 22; k++) fine((k * 16 + wave) % (SW + 8) - 4, 230 + (k % 3) * 3, 5, 0.5, '#3a6e90');
+        for (const q of g.players.concat(g.foes)) {
+          if (q.st !== HONK.ST.PIKE) continue;
+          ctx.drawImage(hkPikePic(true), realPx(q.x * HT - 10), realPx(q.y * HT - 6));
+          if (q.lives !== undefined && q.i === me) { const s = 'FLAP!'; text(s, q.x * HT - 14 + 1, q.y * HT - 42 + 1, 2, col.dark); text(s, q.x * HT - 14, q.y * HT - 42, 2, (tick >> 2) & 1 ? '#f8e070' : '#f05040'); }
+        }
+        // feathers, splashes, points, sparks, and birds flying off without their riders
+        for (const f of fx) {
+          const a = Math.max(0, 1 - f.t / f.life);
+          if (f.k === 'feather') { ctx.globalAlpha = a; fine(realPx(f.x), realPx(f.y), 2, 1, f.c); }
+          else if (f.k === 'drop') { ctx.globalAlpha = a; fine(realPx(f.x), realPx(f.y), 1, 1, f.c); }
+          else if (f.k === 'spark') { ctx.globalAlpha = a; for (let k = 0; k < 6; k++) { const ang = k * Math.PI / 3; fine(realPx(f.x + Math.cos(ang) * f.t * 0.8), realPx(f.y + Math.sin(ang) * f.t * 0.8), 1.5, 1.5, '#f8f0a0'); } }
+          else if (f.k === 'flyoff') hkRider(f.x, f.y, f.kind, f.D, 'air', tick >> 2, null, null, a);
+          else if (f.k === 'float') { ctx.globalAlpha = Math.min(1, a * 2); const x = Math.max(2, Math.min(SW - 3 - f.s.length * 6, f.x - f.s.length * 3)); text(f.s, x + 1, f.y + 1, 1, col.dark); text(f.s, x, f.y, 1, f.c); }
+          ctx.globalAlpha = 1;
+        }
+        ctx.globalAlpha = 1;
+      },
+    };
+  }
+  // the wave's name as it starts, and the wave cleared
+  function honkNotes(g, me) {
+    const big = (str, y, scale, c) => { const x = (SW - str.length * 6 * scale) >> 1; text(str, x + 1, y + 1, scale, col.dark); text(str, x, y, scale, c || '#f8f8f8'); };
+    if (g.phase === 'ready') {
+      big('WAVE ' + g.wave, 62, 3, '#f8d040');
+      if (g.wave % 3 === 0) big('SURVIVAL WAVE: don\'t lose a goose!', 92, 1, '#88c8f8');
+      else if (g.wave === 2) big('Look out for the pike under the water!', 92, 1, '#a8e070');
+    } else if (g.phase === 'clear') big('WAVE ' + g.wave + ' CLEARED', 70, 2, '#78e098');
+    else if (g.swan && g.swan.t < 120) big('THE ANGRY SWAN!', 70, 2, '#f8f8f8');
+    const p = g.players[me];
+    if (p && p.st === HONK.ST.SPAWN && g.phase === 'play' && (tick >> 4) & 1) big('Flap to go!', 180, 1);
+  }
+  // Everyone's points and geese, on a sign on the front of the island (where nobody's ever
+  // flying), a share each, and the wave up top. me: your player (its points darker), or -1.
+  function honkHud(g, me) {
+    const L = HONK.LEDGES[0], x0 = L.x0 * HT + 6, w = (L.x1 - L.x0) * HT - 12, n = g.players.length, bw = w / n;
+    roundBox(x0, 211, w, 15, 3, col.dark); roundBox(x0 + 1, 212, w - 2, 13, 2.5, '#d8d0bc');
+    g.players.forEach((p, j) => {
+      const x = Math.round(x0 + j * bw + 3);
+      if (n > 1) { fine(x, 214, 4, 4, col.dark); fine(x + 0.5, 214.5, 3, 3, (HONK_COLS[j] || HONK_COLS[0])[0]); }
+      const s = honkNum(p.score), sx = x + (n > 1 ? 6 : 2);
+      text(s, sx, 214, 1, j === me || n === 1 ? col.dark : '#585868');
+      if (p.st === HONK.ST.OUT) text(p.left ? 'LEFT' : 'OUT', x + bw - 30, 214, 1, '#686878');
+      else if (n === 1) hkLives(x + bw - 52, 215, p.lives);
+      else for (let k = 0; k < Math.min(p.lives, 5); k++) fine(sx + k * 4, 222, 3, 1.5, '#1e1e24'); // (a dash for each goose)
+    });
+    const wv = 'WAVE ' + g.wave;
+    text(wv, (SW - wv.length * 6) / 2 + 1, 4, 1, col.dark); text(wv, (SW - wv.length * 6) / 2, 3, 1, '#f8f8f8');
+  }
+  // little goose heads for lives: a black neck and head, the white chinstrap and the beak
+  function hkLives(x, y, n) {
+    for (let k = 0; k < Math.min(n, 5); k++) {
+      const gx = x + k * 10;
+      roundBox(gx - 2.5, y + 4.5, 9, 4.5, 2, col.dark); roundBox(gx - 2, y + 5, 8, 3.5, 1.5, '#8c7c68'); // (its body, sat down)
+      fine(gx + 3.5, y + 1.5, 1.5, 4, '#1e1e24'); roundBox(gx + 3, y, 4, 3, 1.2, '#1e1e24');
+      fine(gx + 7, y + 1, 1.5, 1, '#1e1e24'); fine(gx + 3.5, y + 1.2, 1.5, 1, '#f6f4ee');
+    }
+  }
+
+  // On your own: wave after wave of coworkers, three geese to start with (and another every
+  // 20,000 points), until you've lost them all. Your score goes on the HAAKON HONK board.
+  function HonkGame() {
+    const ME = 0;
+    let state = 'title', t = 0, g = null, scr = null, record = false, sitting = 0;
+    function begin() {
+      g = honkNow = HONK.create({ seed: (Math.random() * 2 ** 31) | 0, players: [{ name: playerName || 'You' }] });
+      scr = honkScreen(); state = 'play'; t = 0; record = false;
+    }
+    function finish() {
+      const score = g.players[ME].score;
+      record = saveBest('honk', score);
+      sitting = Math.max(sitting, score);
+      // (the leaderboard that comes up when you leave is for your best game this time, not your last)
+      if (sitting > score) boardNote('honk', sitting);
+    }
+    const leave = () => { remove(self); honkNow = null; };
+    function menu(paused) {
+      sfx('menu');
+      const opts = paused ? ['KEEP FLYING', 'START AGAIN', 'LEAVE'] : ['PLAY AGAIN', 'LEAVE'];
+      ui.push(Choice(opts, 112, 150, (i) => {
+        if (opts[i] === 'START AGAIN' || opts[i] === 'PLAY AGAIN') {
+          if (paused && g.players[ME].score > 0) finish();
+          state = 'wait'; startFade(begin, col.dark);
+        } else if (opts[i] === 'LEAVE') { if (paused && g.players[ME].score > 0) finish(); leave(); }
+      }, { startCloses: paused }));
+    }
+    const self = {
+      music: 'honk', doing: 'honk',
+      get escStart() { return state !== 'title'; }, // (B honks: Esc brings up the menu in a game, and leaves from the title)
+      update() {
+        t++;
+        if (state === 'title') {
+          if (pressed.has('a') || pressed.has('start')) { sfx('menu'); state = 'wait'; startFade(begin, col.dark); }
+          else if (pressed.has('b')) { sfx('select'); leave(); }
+          return;
+        }
+        if (state === 'wait' || !g) return;
+        if (pressed.has('start')) { menu(state !== 'done'); return; }
+        if (state === 'done' && t > 60 && pressed.has('a')) { menu(false); return; }
+        const s = steer();
+        g.step([state === 'play' ? { x: brawlWay(s.x), a: held.a, b: held.b } : {}]);
+        honkSounds(g.events, ME);
+        scr.hear(g.events); scr.tick();
+        if (state === 'play' && g.over()) { state = 'done'; t = 0; finish(); }
+      },
+      draw() {
+        if (state === 'title' || !g) { drawTitle(); return; }
+        scr.draw(g, ME, { sheets: [sprites], names: [null] });
+        honkNotes(g, ME);
+        const p = g.players[ME];
+        honkHud(g, ME);
+        if (g.wave === 1 && g.phase === 'ready') { box(14, 104, SW - 28, 56); HONK_HELP.forEach((l, i) => ctext(l, 112 + i * 12)); }
+        if (state === 'done') {
+          box(44, 50, 232, 96);
+          ctext('GAME OVER', 60);
+          ctext(honkNum(p.score) + ' points, on wave ' + g.wave, 80);
+          ctext(p.kos + ' knocked off, ' + p.tags + ' caught', 94);
+          ctext(record && p.score ? 'Your best yet!' : getBest('honk') ? 'Your best: ' + honkNum(getBest('honk')) : '', 112, col.mid);
+          if (t > 60 && (tick >> 4) & 1) ctext('Space: go on', 128);
+        } else if (g.phase !== 'ready') { text('Enter: menu', 5, SH - 10, 1, col.dark); text('Enter: menu', 4, SH - 11, 1, '#f8f8f8'); }
+      },
+    };
+    function drawTitle() {
+      box(0, 0, SW, SH);
+      const title = 'HAAKON HONK';
+      text(title, (SW - title.length * 18) >> 1, 10, 3);
+      ctext('Coworkers on gulls, crows and loons are coming.', 38);
+      ctext('Ride your goose, and bump them off from above!', 50);
+      // a goose flying across, flapping
+      const x = 40 + ((tick * 1.2) % 240), y = 96 + Math.sin(tick / 12) * 6;
+      hkRider(x, y, 'goose', 1, 'air', tick >> 2, sprites, HONK_COLS[0][0]);
+      hkRider(300 - ((tick * 0.9) % 240), 92 + Math.cos(tick / 14) * 6, 'gull', -1, 'air', (tick >> 2) + 1, charSprites.male[1], null);
+      HONK_HELP.forEach((l, i) => ctext(l, 118 + i * 12));
+      ctext('Fly low over the water and the pike gets you.', 170, col.mid);
+      ctext('Take too long and the angry swan comes!', 182, col.mid);
+      const b = getBest('honk');
+      ctext(b ? 'Your best: ' + honkNum(b) : '', 200, col.mid);
+      ctext('Space: play  Esc: leave', SH - 18);
+    }
+    return self;
+  }
+
+  // ---------- live Haakon Honk: two to four players on the game server ----------
+  // The game server runs it (server/tables/honk.js, with js/honk.js) and this shows what it says
+  // (mp.table.view, see view() there). First the lobby, then, once there are two or more of you
+  // and you've all pressed start, the waves, shared: the same coworkers come for all of you, you
+  // each have three geese, and you can knock each other off too (for BUMP_PTS). It's run a little
+  // ahead of the server on this screen as a live fight is (see LiveBrawl): your goose does what you
+  // say straight away, and anyone else slides over to where they really are. table: which game
+  // (see server/tables.js), join: for one picked off the sign-up sheet, which has to still be there.
+  function LiveHonk(table, join) {
+    const tb = mp.table = { t: table || 'honk', j: !!join, view: null, out: null, asked: false, feed: (v) => got(v) };
+    // snaps: the game's views, oldest first. gn: which game. at: your player. pg: this screen's own
+    // copy, loaded from the newest view and run on with what you've done since (pend: { q, e
+    // ([x, a, b], as sent) }), loaded: the view it was last loaded from, q: your newest tick, out:
+    // ticks not sent yet, off: how far out of place each player is drawn
+    let snaps = [], gn = -1, at = -1, pg = null, loaded = -1, pend = [], q = 0, out = [], off = [], scr = null;
+    let t = 0, onLake = false, going = false, menu = -1, lobby = null;
+    function got(v) {
+      if (!v || v.ph === 'lobby' || !Array.isArray(v.who) || !Array.isArray(v.sv)) return;
+      if (v.gn !== gn) { gn = v.gn; snaps = []; pg = null; loaded = -1; pend = []; q = 0; out = []; off = []; }
+      if (snaps.length && v.n <= snaps[snaps.length - 1].n) return;
+      at = Number.isInteger(v.at) ? v.at : -1;
+      snaps.push(v);
+      if (snaps.length > 30) snaps.shift();
+    }
+    const who = () => (snaps.length ? snaps[snaps.length - 1].who : []);
+    const sheetOf = (j) => { const w = who()[j]; if (j === at) return sprites; const o = w && w.id && mp.others[w.id]; return o ? mpSprites(o) : charSprites.male[j % 2]; };
+    // one tick of pg: you doing e, everyone else carrying on as they were
+    function tickPg(e, live) {
+      pg.step(pg.players.map((p, j) => (j === at ? { x: e[0], a: !!e[1], b: !!e[2] } : { x: p.ix || 0, a: !!p.ia, b: !!p.ib })));
+      if (!live) return;
+      honkSounds(pg.events, at);
+      scr.hear(pg.events);
+    }
+    function show(e) {
+      const last = snaps[snaps.length - 1];
+      if (!last) return;
+      if (!pg) pg = honkNow = HONK.create({ players: last.who.map((w) => ({ name: String(w.n) })) });
+      for (const o of off) { o[0] *= 0.85; o[1] *= 0.85; }
+      if (e) tickPg(e, true);
+      if (last.n > loaded) {
+        const was = loaded >= 0 ? pg.players.map((p) => [p.x, p.y]) : null;
+        pend = pend.filter((p) => p.q > last.aq);
+        pg.load(last.sv); loaded = last.n;
+        for (const p of pend) tickPg(p.e, false);
+        if (was) off = pg.players.map((p, j) => {
+          const o = off[j] || [0, 0];
+          let x = o[0] + was[j][0] - p.x;
+          if (x > HONK.W / 2) x -= HONK.W; else if (x < -HONK.W / 2) x += HONK.W; // (the short way round the wrap)
+          const y = o[1] + was[j][1] - p.y;
+          return Math.hypot(x, y) > 2 ? [0, 0] : [x, y]; // (a long way: straight there)
+        });
+      }
+      scr.tick();
+    }
+    function queue(e, now) {
+      pend.push({ q: ++q, e }); out.push(e);
+      if (pend.length > 90) pend.shift();
+      const before = pend[pend.length - 2];
+      if (now || out.length >= 2 || !before || e.some((v, i) => v !== before.e[i])) {
+        wsSend({ k: 'tin', t: tb.t, d: { q: q - out.length + 1, i: out } });
+        out = [];
+      }
+    }
+    function act() {
+      const on = menu < 0, s = on ? steer() : { x: 0 };
+      const e = [brawlWay(s.x), on && held.a ? 1 : 0, on && held.b ? 1 : 0];
+      queue(e);
+      return e;
+    }
+    const hidden = () => { if (document.visibilityState === 'hidden' && tb.view && tb.view.ph === 'play' && snaps.length) queue([0, 0, 0], true); };
+    document.addEventListener('visibilitychange', hidden);
+    function gone(line) {
+      remove(self);
+      honkNow = null;
+      document.removeEventListener('visibilitychange', hidden);
+      if (mp.table === tb) mp.table = null;
+      if (line) say(line);
+    }
+    function leave() {
+      wsSend({ k: 'stand', t: tb.t });
+      sfx('select');
+      gone(onLake && tb.view && tb.view.ph === 'play' ? 'You fly off. You\'re out of that game.' : gn >= 0 ? 'Good flying! The cabinet will be here.' : '');
+    }
+    const self = {
+      music: 'honk',
+      get escStart() { return onLake; }, // Esc opens the menu in a game (B honks), and leaves the lobby
+      get enterA() { return menu >= 0; }, // (Enter picks in the menu, as Space does)
+      get doing() {
+        const v = tb.view;
+        return !v || (v.ph === 'lobby' && v.slots.includes(null)) ? 'honkwait' : 'honklive';
+      },
+      get seated() { const v = tb.view; return !v ? 0 : v.ph === 'lobby' ? v.slots.filter(Boolean).length : (v.who || []).filter((w) => w && w.id).length; },
+      update() {
+        t++;
+        if (tb.out) {
+          gone({
+            busy: 'That game started without you. Have another look at the sign-up sheet.',
+            full: 'That game is full now. Have another look at the sign-up sheet.',
+            ended: 'That game has finished. Have another look at the sign-up sheet.',
+            many: 'The cabinet is booked solid right now. Try again in a bit.',
+            off: 'Live games of Haakon Honk aren\'t set up on the game server yet. You can still play on your own.',
+          }[tb.out] || 'You lost your spot. The connection to the game server dropped.');
+          return;
+        }
+        const v = tb.view;
+        if (!v) {
+          if (!tb.asked && ws.sock && ws.sock.readyState === 1 && mp.sentKey) { tb.asked = true; wsSend({ k: 'sit', t: tb.t, j: tb.j }); }
+          if (pressed.has('b') || t > 600) {
+            if (tb.asked) wsSend({ k: 'stand', t: tb.t });
+            gone(t > 600 ? 'Nobody\'s answering about live games right now. Try again in a bit.' : '');
+            if (t <= 600) sfx('select');
+          }
+          return;
+        }
+        if (v.hv !== HONK.VERSION) {
+          wsSend({ k: 'stand', t: tb.t });
+          gone('This copy of the game and the game server have different Haakon Honk rules right now. Reload the page, or if you just have, try again in a few minutes.');
+          return;
+        }
+        if (v.ph === 'lobby') {
+          if (onLake) { if (!going) { going = true; startFade(() => { onLake = going = false; menu = -1; }, col.dark); } return; }
+          const mine = v.slots[v.me];
+          if (!mine) return;
+          if (pressed.has('b')) { leave(); return; }
+          if (pressed.has('a') || pressed.has('start')) { wsSend({ k: 'tin', t: tb.t, d: { go: !mine.r } }); sfx(mine.r ? 'select' : 'menu'); }
+          return;
+        }
+        const last = snaps[snaps.length - 1];
+        if (!last) return;
+        if (!onLake) {
+          if (!going) { going = true; startFade(() => { scr = honkScreen(); show(null); onLake = true; going = false; }, col.dark); }
+          return;
+        }
+        if (menu >= 0) {
+          if (pressed.has('up') || pressed.has('down')) { menu = 1 - menu; sfx('select'); }
+          if (pressed.has('a') && menu === 1) { leave(); return; }
+          if (pressed.has('a') || pressed.has('b') || pressed.has('start')) { menu = -1; sfx('select'); }
+        } else if (pressed.has('start')) { menu = 0; sfx('menu'); }
+        const flying = v.ph === 'play' && at >= 0 && pg && pg.players[at].st !== HONK.ST.OUT;
+        show(flying ? act() : null);
+      },
+      draw() {
+        const v = tb.view;
+        if (v && v.ph === 'lobby') lobby = v;
+        if (!onLake || !pg || !scr) { drawLobby(lobby); return; }
+        const w = who(), names = pg.players.map((p, j) => (j === at ? null : String((w[j] || {}).n || p.name).toUpperCase().slice(0, 9)));
+        scr.draw(pg, at, { sheets: pg.players.map((p, j) => sheetOf(j)), names, off });
+        honkNotes(pg, at);
+        honkHud(pg, at);
+        if (v.ph === 'over' && Array.isArray(v.last)) drawResults(v.last, w);
+        else if (at >= 0 && pg.players[at].st === HONK.ST.OUT && pg.phase !== 'over') { box(70, 44, 180, 30); ctext('You\'re out of geese. Watch the rest!', 55); }
+        if (menu >= 0) {
+          box(SW - 118, 40, 118, 40);
+          ['KEEP FLYING', 'LEAVE GAME'].forEach((o2, i) => { text(o2, SW - 102, 48 + i * 16); if (i === menu) text('>', SW - 110, 48 + i * 16); });
+        }
+        text('Enter: menu', 5, SH - 10, 1, col.dark); text('Enter: menu', 4, SH - 11, 1, '#f8f8f8');
+      },
+    };
+    // the results, most points first: each { n, score, kos, tags, bumps, left }
+    function drawResults(rows, w) {
+      const h = 50 + rows.length * 14;
+      box(30, 40, 260, h);
+      ctext('GAME OVER: WAVE ' + (snaps.length ? pg.wave : ''), 48);
+      text('POINTS', 172, 62, 1, col.mid); text('OFF', 222, 62, 1, col.mid); text('CAUGHT', 246, 62, 1, col.mid);
+      rows.forEach((r, i) => {
+        const y = 74 + i * 14, j = w.findIndex((x) => x && x.n === r.n), c = HONK_COLS[Math.max(0, j)];
+        if (j === at) pickBar(36, y - 3, 248, 12, 'rgba(120, 110, 90, 0.16)');
+        fine(42, y + 0.5, 6, 6, col.dark); fine(42.5, y + 1, 5, 5, c[0]);
+        text(['1ST', '2ND', '3RD', '4TH'][i] || '', 54, y);
+        text(String(r.n).slice(0, 12) + (r.left ? ' (LEFT)' : ''), 80, y);
+        text(honkNum(r.score), 172, y);
+        text(String(r.kos + r.bumps), 222, y);
+        text(String(r.tags), 252, y);
+      });
+      if ((tick >> 4) & 1) ctext('Back to the lobby in a moment', 40 + h - 14, col.mid);
+    }
+    // The lobby: the players down the left, and start underneath.
+    function drawLobby(v) {
+      box(0, 0, SW, SH);
+      const dots = '.'.repeat(1 + ((tick >> 4) % 3));
+      if (!v) {
+        ctext('LIVE HAAKON HONK', 10);
+        ctext('Finding you a spot' + dots, 104);
+        text('Esc: never mind', 10, SH - 18);
+        return;
+      }
+      const mine = v.slots[v.me];
+      ctext('LIVE HAAKON HONK', 10);
+      v.slots.forEach((qq, i) => {
+        const y = 26 + i * 34;
+        box(8, y, 192, 30);
+        if (i === v.me && (tick >> 4) & 1) { ctx.fillStyle = HONK_COLS[i][0]; ring(6, y - 2, 196, 34); ring(7, y - 1, 194, 32); }
+        fine(14, y + 6, 6, 6, col.dark); fine(14.5, y + 6.5, 5, 5, HONK_COLS[i][0]);
+        text('PLAYER ' + (i + 1), 24, y + 6);
+        if (!qq) { text('Waiting' + dots, 100, y + 12, 1, col.mid); return; }
+        const o2 = mp.others[qq.id], sheet = i === v.me ? sprites : o2 ? mpSprites(o2) : charSprites.male[0];
+        ctx.drawImage(sheet.right[0], 14, y + 13, 16, 16);
+        text(String(qq.n).slice(0, 12), 34, y + 15);
+        const tags = (i === v.me ? 'YOU  ' : '') + (qq.r ? 'READY' : '');
+        if (tags) text(tags.trim(), 100, y + 6, 1, qq.r ? '#2c8a3c' : col.mid);
+      });
+      // a goose and a gull, flying by, on the right
+      roundBox(206, 28, 104, 80, 3, col.dark);
+      ctx.save(); ctx.beginPath(); ctx.rect(208, 30, 100, 76); ctx.clip();
+      for (let y = 30; y < 98; y += 4) fine(208, y, 100, 4, mixHex('#0c1634', '#2c5878', (y - 30) / 68));
+      fine(208, 98, 100, 8, '#14344c'); fine(208, 98, 100, 1, '#4a86a8');
+      hkRider(232 + Math.sin(tick / 30) * 6, 80 + Math.sin(tick / 9) * 3, 'goose', 1, 'air', tick >> 2, sprites, HONK_COLS[Math.max(0, v.me)][0]);
+      hkRider(286, 64 + Math.cos(tick / 11) * 3, 'crow', -1, 'air', (tick >> 2) + 2, charSprites.male[1], null);
+      ctx.restore();
+      for (const [s, y] of [['Share the waves,', 114], ['and bump each other!', 126]]) text(s, 258 - s.length * 3, y, 1, col.mid);
+      const ready = mine && mine.r, by = 164;
+      box(206, by, 104, 24);
+      const lbl = ready ? 'READY!' : 'START';
+      text(lbl, 258 - lbl.length * 6, by + 6, 2);
+      if (!ready && (tick >> 4) & 1) text('>', 212, by + 9);
+      const here = v.slots.filter(Boolean), slow = here.filter((x) => !x.r), whom = slow.length === 1 ? slow[0].n : slow.length + ' players';
+      const note = v.cd ? 'The game starts in ' + v.cd
+        : here.length < 2 ? 'Waiting for someone to fly with' + dots
+          : !ready ? 'Press start when you\'re ready' : 'Waiting for ' + whom + ' to press start';
+      ctext(note, 200);
+      if (Array.isArray(v.last) && v.last[0]) ctext('Last game won by ' + v.last[0].n, 212, col.mid);
+      ctext('Space: ' + (ready ? 'not yet' : 'start') + '  Esc: leave', SH - 14);
+    }
+    return self;
+  }
+
   // ---------- Haakon Pinball: the pinball machine in the lunch room ----------
   // The table and its rules are js/pinball.js. PinballGame feeds it your keys, plays its sounds and
   // draws it: the table down the left of the screen, in the real pixels the rules work in, and the
@@ -28026,6 +28704,9 @@
       // Haakon Brawl: the gauntlet of coworkers, or with a game server, other players
       '}': MP_WS ? ['Another arcade cabinet: HAAKON BRAWL. Take on coworkers one after another, or fight other players?', ['FIGHT COWORKERS', 'LIVE FIGHT'], [() => BrawlGame(), () => SignUp('brawl')]]
         : ['Another arcade cabinet: HAAKON BRAWL. A line of coworkers is waiting to take you on.', 'FIGHT', () => BrawlGame()],
+      // Haakon Honk: on your own against the waves, or with a game server, with other players
+      '|': MP_WS ? ['An arcade cabinet with a goose on it: HAAKON HONK. Fly on your own, or with other players?', ['PLAY SOLO', 'PLAY LIVE'], [() => HonkGame(), () => SignUp('honk')]]
+        : ['An arcade cabinet with a goose on it: HAAKON HONK. The coworkers are already circling.', 'PLAY', () => HonkGame()],
       // Haakon Pinball
       '{': ['A pinball machine: HAAKON PINBALL. Work your way up from co-op student to president, one job at a time.', 'PLAY', PinballGame],
       // Haakon After Hours, on the games console in front of the boardroom's TV
@@ -30393,7 +31074,7 @@
       pokertable: () => PokerApp(null, true), pokerlive: LivePoker, bjtable: () => BlackjackApp(null, true),
       hockey: () => HockeyGame(gateKeeper || npcs.find((n) => !n.ghost && !n.extra)), hockey1: () => LiveHockey(2), hockey2: () => LiveHockey(4), hockey3: () => LiveHockey(6), signhockey: () => SignUp('hockey'), signpoker: () => SignUp('poker'),
       race: () => RaceGame(q.has('track') ? +q.get('track') : undefined, q.has('car') ? +q.get('car') : undefined, q.has('auto')), racelive: () => LiveRace(null, false, +q.get('track') || 0), signrace: () => SignUp('race'),
-      brawl: () => BrawlGame(q.has('round') ? +q.get('round') : undefined), brawllive: () => LiveBrawl(null, false, +q.get('stage') || 0), signbrawl: () => SignUp('brawl'), pinball: PinballGame, afterhours: () => AfterHoursGame(Math.max(0, (+q.get('level') || 1) - 1)), ahdm: () => LiveDeathmatch(), signahdm: () => SignUp('ahdm'),
+      brawl: () => BrawlGame(q.has('round') ? +q.get('round') : undefined), brawllive: () => LiveBrawl(null, false, +q.get('stage') || 0), signbrawl: () => SignUp('brawl'), honk: HonkGame, honklive: () => LiveHonk(null), signhonk: () => SignUp('honk'), pinball: PinballGame, afterhours: () => AfterHoursGame(Math.max(0, (+q.get('level') || 1) - 1)), ahdm: () => LiveDeathmatch(), signahdm: () => SignUp('ahdm'),
       chess: () => ChessGame(null, null, q.get('fen')), checkers: () => CheckersGame(null, null, q.get('fen')),
       deck: () => DeckApp(),
       cards: () => CardsGame(null, { deck: q.get('deck'), foe: q.get('foe'), level: +q.get('level') || 0, seed: +q.get('seed') || 0, first: q.has('first') ? +q.get('first') : undefined }),
@@ -30525,5 +31206,5 @@
   requestAnimationFrame(frame);
 
   // Expose a little state for debugging in the console.
-  window.GAME = { P, MAPS, warpTo, npcs, critters, questNote, stapler, mp, press, release, get quest() { return quest; }, get hockey() { return hockey; }, get brawl() { return brawlNow; }, get cookies() { return cookieNow; }, get pinball() { return pinballNow; }, get afterhours() { return afterhoursNow; }, get ski() { return skiNow; }, get deadline() { return deadlineNow; }, get cards() { return cardsNow; }, get playtime() { return { unsent: playUnsent(), since: playSince, part: playPart }; }, get open() { return ui.length; }, talkTo, cardEarned, cardDeck, cardWhere, get myCards() { return [...cardsMine()]; }, get lair() { return lairText(lair); } };
+  window.GAME = { P, MAPS, warpTo, npcs, critters, questNote, stapler, mp, press, release, get quest() { return quest; }, get hockey() { return hockey; }, get brawl() { return brawlNow; }, get honk() { return honkNow; }, get cookies() { return cookieNow; }, get pinball() { return pinballNow; }, get afterhours() { return afterhoursNow; }, get ski() { return skiNow; }, get deadline() { return deadlineNow; }, get cards() { return cardsNow; }, get playtime() { return { unsent: playUnsent(), since: playSince, part: playPart }; }, get open() { return ui.length; }, talkTo, cardEarned, cardDeck, cardWhere, get myCards() { return [...cardsMine()]; }, get lair() { return lairText(lair); } };
 })();

@@ -636,4 +636,27 @@ window.MUSIC = {
       { type: 'drums', vol: 0.42, notes: 'k h h k s h k h | k h h k s h s s' },
     ],
   },
+
+  // Haakon Honk: a quick, bouncy reel in D, like a kitchen party at the cottage
+  honk: {
+    bpm: 152,
+    voices: [
+      { type: 'square', vol: 0.026, notes:
+        'D5 - F#5 A5 D6 - A5 F#5 | G5 - B5 - A5 F#5 E5 D5 | E5 - G5 B5 E6 - B5 G5 | A5 - C#6 - B5 A5 G5 E5 |' +
+        'D5 - F#5 A5 D6 - A5 F#5 | G5 - B5 - A5 F#5 E5 D5 | E5 F#5 G5 E5 A5 - C#5 E5 | D5 - - - D5 . . . |' +
+        'F#5 - E5 D5 E5 - F#5 G5 | A5 - B5 A5 F#5 - D5 - | G5 - F#5 E5 F#5 - G5 A5 | B5 - A5 G5 E5 - - - |' +
+        'F#5 - E5 D5 E5 - F#5 G5 | A5 - D6 - B5 - A5 F#5 | G5 E5 C#5 E5 A5 G5 F#5 E5 | D5 - - - - - . . |' },
+      { type: 'square', vol: 0.011, notes:
+        'D4 F#4 A4 F#4 D4 F#4 A4 F#4 | D4 G4 B4 G4 D4 G4 B4 G4 | E4 G4 B4 G4 E4 G4 B4 G4 | C#4 E4 A4 E4 C#4 E4 A4 E4 |' +
+        'D4 F#4 A4 F#4 D4 F#4 A4 F#4 | D4 G4 B4 G4 D4 G4 B4 G4 | C#4 E4 A4 E4 C#4 E4 A4 E4 | D4 F#4 A4 F#4 D4 F#4 A4 F#4 |' +
+        'D4 F#4 A4 F#4 D4 F#4 A4 F#4 | D4 F#4 A4 F#4 D4 F#4 A4 F#4 | D4 G4 B4 G4 D4 G4 B4 G4 | E4 G4 B4 G4 E4 G4 B4 G4 |' +
+        'D4 F#4 A4 F#4 D4 F#4 A4 F#4 | D4 F#4 B4 F#4 D4 F#4 B4 F#4 | C#4 E4 A4 E4 C#4 E4 A4 E4 | D4 F#4 A4 F#4 D4 F#4 A4 F#4 |' },
+      { type: 'triangle', vol: 0.1, notes:
+        'D2 . A2 . D2 . A2 . | G2 . D3 . G2 . D3 . | E2 . B2 . E2 . B2 . | A2 . E2 . A2 . E2 . |' +
+        'D2 . A2 . D2 . A2 . | G2 . D3 . G2 . D3 . | A2 . E2 . A2 . E2 . | D2 . A2 . D2 . A2 . |' +
+        'D2 . A2 . D2 . A2 . | D2 . A2 . D2 . A2 . | G2 . D3 . G2 . D3 . | E2 . B2 . E2 . B2 . |' +
+        'D2 . A2 . D2 . A2 . | B1 . F#2 . B1 . F#2 . | A2 . E2 . A2 . E2 . | D2 . A2 . D2 . A2 . |' },
+      { type: 'drums', vol: 0.4, notes: 'k . h . s . h h | k . h k s . h . | k . h . s . h h | k k h . s . s h' },
+    ],
+  },
 };

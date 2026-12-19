@@ -365,6 +365,15 @@ for (const n of needs) if (!scriptNames.has(n)) say(`The list at the very top of
   if (!m || m[1] !== now) say(`js/brawl.js has changed, so the game server needs to know: set VERSION in server/tables/brawl.js to '${now}'.`);
 }
 
+// ---------- Haakon Honk's rules on the server ----------
+// And for js/honk.js: a browser only plays live against a server with the very same rules.
+{
+  const box = vm.createContext({ window: {} });
+  vm.runInContext(read('js/honk.js'), box, { filename: 'js/honk.js' });
+  const now = box.window.HONK.VERSION, m = /export const VERSION = '(\w+)'/.exec(read('server/tables/honk.js'));
+  if (!m || m[1] !== now) say(`js/honk.js has changed, so the game server needs to know: set VERSION in server/tables/honk.js to '${now}'.`);
+}
+
 // ---------- hockey's, chess's, checkers' and Haakon After Hours' rules on the server ----------
 // The server reads these from js/ too, so a change to one has to touch server/ to reach it: until
 // then, live hockey falls back to the slower way, live chess and checkers play the old rules, and
